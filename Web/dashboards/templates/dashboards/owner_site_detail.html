@@ -1,0 +1,74 @@
+{% extends "dashboards/base.html" %}
+{% block title %}{{ site.name }} · Firefighter Safety Net{% endblock %}
+{% block kicker %}Owner / manager · {{ site.type }}{% endblock %}
+{% block heading %}{{ site.name }}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-ghost btn-sm">← All sites</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <section class="rounded-2xl border border-line bg-card overflow-hidden">
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
+      <div>
+        <h2 class="font-bold text-lg">Zones and sensor placement</h2>
+        <p class="text-sm text-muted">Each factor is rated 1 (low) to 3 (high). A total of {{ critical_total }}+ or fuel and hazard = 3 means a camera + heat sensor.</p>
+      </div>
+      <span class="text-sm"><b>{{ site.camera_count }}</b> cameras · <b>{{ site.sensor_count }}</b> heat sensors</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-side text-white text-left">
+          <tr>
+            <th class="px-4 py-2">Zone</th><th class="px-3 py-2 text-center">Ignition</th><th class="px-3 py-2 text-center">Fuel &amp; hazard</th>
+            <th class="px-3 py-2 text-center">People</th><th class="px-3 py-2 text-center">Value &amp; spread</th><th class="px-3 py-2 text-center">Total</th>
+            <th class="px-3 py-2">Placement</th><th class="px-3 py-2 text-right">Now</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for z in site.zones %}
+          <tr class="{% if z.critical %}bg-fire/5{% endif %}">
+            <td class="px-4 py-2 font-semibold">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">simulated</span>{% endif %}</td>
+            <td class="px-3 py-2 text-center">{{ z.ignition }}</td>
+            <td class="px-3 py-2 text-center">{{ z.fuel }}</td>
+            <td class="px-3 py-2 text-center">{{ z.people }}</td>
+            <td class="px-3 py-2 text-center">{{ z.value }}</td>
+            <td class="px-3 py-2 text-center font-bold">{{ z.total }}</td>
+            <td class="px-3 py-2">
+              <span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{{ z.recommendation }}</span>
+            </td>
+            <td class="px-3 py-2 text-right tabular-nums {% if z.temp >= 40 %}text-fire font-bold{% endif %}">{{ z.temp }} °C</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-line bg-card overflow-hidden">
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
+      <div>
+        <h2 class="font-bold text-lg">Hazard profile</h2>
+        <p class="text-sm text-muted">Sent to firefighters with every escalation. Review it at least every 90 days.</p>
+      </div>
+      <button class="btn btn-fire btn-sm" disabled title="Coming soon">+ Add material</button>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="bg-cream text-left">
+        <tr><th class="px-4 py-2">Material</th><th class="px-3 py-2">Hazard class</th><th class="px-3 py-2">Quantity</th><th class="px-3 py-2">Zone</th></tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for h in site.hazards %}
+        <tr>
+          <td class="px-4 py-2 font-semibold">{{ h.material }}</td>
+          <td class="px-3 py-2"><span class="chip chip-fire">{{ h.hazard_class }}</span></td>
+          <td class="px-3 py-2">{{ h.quantity }}</td>
+          <td class="px-3 py-2 text-muted">{{ h.zone }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

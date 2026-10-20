@@ -1,0 +1,61 @@
+# Web — Firefighter Safety Net dashboards
+
+Django project for all web dashboards. The frontend lives in the `dashboards` app and
+currently runs on **sample data** (`dashboards/mock_data.py`) until the backend is ready.
+
+## Pages
+
+| URL | Who uses it |
+| --- | --- |
+| `/login/` | Everyone (preview links to each role for now) |
+| `/control-room/` | Safety Control Room duty operator — alert queue, 30 s verdict |
+| `/dispatch/` | Fire station officer — map, incidents, assign teams |
+| `/owner/` and `/owner/sites/<id>/` | Owner / manager — sites, zone scoring, hazard profile |
+| `/admin-panel/` | Platform admin — verifications and users |
+| `/django-admin/` | Django's built-in admin (backend) |
+
+## Light and dark mode
+
+Every page has a sun/moon button in the top right. The first visit follows the computer's
+setting; after a click, the choice is remembered in that browser. Colours live as CSS
+variables in `static/dashboards/css/app.css` (`:root` for light, `html.dark` for dark), so
+use the theme classes (`bg-card`, `bg-cream`, `text-ink`, `text-muted`, `border-line`,
+`bg-side`) instead of fixed ones like `bg-white`.
+
+## Run it locally (Windows)
+
+From the repo root (`F:\327_Project`):
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+cd Web
+python manage.py runserver
+```
+
+Then open http://127.0.0.1:8000/. Needs Python 3.12 or newer and an internet connection
+(Tailwind, Leaflet and map tiles load from CDNs).
+
+## For the backend (Fuad)
+
+- Put backend apps (models, REST API, Celery, escalation) in this same Django project,
+  e.g. `python manage.py startapp alerts`, and add them to `INSTALLED_APPS`.
+- `dashboards/models.py` is intentionally empty — models belong to the backend apps.
+- Each view in `dashboards/views.py` calls a `mock_data.*()` function. Replace that call
+  with a real query that returns the **same field names** and the templates keep working.
+- Field names the templates expect are documented by the dicts in `mock_data.py`.
+
+## Files
+
+```
+Web/
+  manage.py
+  firefighter/            project settings and root urls
+  dashboards/
+    mock_data.py          sample data (swap for real queries)
+    views.py, urls.py
+    templates/dashboards/ one template per page + base.html + partials/
+    static/dashboards/    app.css, app.js
+```

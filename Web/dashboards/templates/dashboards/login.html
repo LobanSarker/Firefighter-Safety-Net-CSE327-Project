@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Firefighter Safety Net</title>
+  {% include "dashboards/partials/theme_head.html" %}
+</head>
+<body class="bg-side text-ink min-h-screen flex items-center justify-center p-6 font-sans">
+  <div class="w-full max-w-4xl grid md:grid-cols-2 bg-card rounded-2xl overflow-hidden shadow-2xl">
+    <section class="bg-side text-white p-10 flex flex-col justify-between border-r border-white/10">
+      <div>
+        <p class="text-xs tracking-widest text-amber font-bold">CSE327 · GROUP 3</p>
+        <h1 class="text-4xl font-extrabold leading-tight mt-3">Firefighter<br>Safety Net</h1>
+        <p class="text-white/70 mt-4 text-sm leading-relaxed">
+          Spot the fire early. Tell the right people. Send every team in knowing what's inside.
+        </p>
+      </div>
+      <p class="text-white/40 text-xs mt-10">Frontend preview — login is not connected to the backend yet.</p>
+    </section>
+
+    <section class="p-10 relative">
+      {% include "dashboards/partials/theme_toggle.html" with extra_class="absolute top-6 right-6" %}
+      <h2 class="text-2xl font-bold">Sign in</h2>
+      <p class="text-muted text-sm mt-1">Use your account to open your dashboard.</p>
+
+      <form class="mt-6 space-y-4" method="get" action="{% url 'dashboards:control_room' %}">
+        <div>
+          <label class="block text-sm font-semibold mb-1" for="email">Email or phone</label>
+          <input id="email" type="text" placeholder="you@example.com"
+                 class="w-full rounded-lg border border-line bg-card px-3 py-2 focus:outline-none focus:ring-2 focus:ring-fire/40">
+        </div>
+        <div>
+          <label class="block text-sm font-semibold mb-1" for="password">Password</label>
+          <input id="password" type="password" placeholder="••••••••"
+                 class="w-full rounded-lg border border-line bg-card px-3 py-2 focus:outline-none focus:ring-2 focus:ring-fire/40">
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-fire text-white font-semibold py-2.5 hover:bg-fire/90">
+          Sign in
+        </button>
+      </form>
+
+      <div class="mt-8">
+        <p class="text-xs font-bold tracking-widest uppercase text-muted">Preview a role</p>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          {% for role in roles %}
+          <a href="{% url role.url_name %}" class="rounded-lg border border-line px-3 py-2 hover:border-fire hover:bg-cream">
+            <span class="block text-sm font-semibold">{{ role.label }}</span>
+            <span class="block text-xs text-muted">{{ role.hint }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="{% static 'dashboards/js/app.js' %}"></script>
+</body>
+</html>

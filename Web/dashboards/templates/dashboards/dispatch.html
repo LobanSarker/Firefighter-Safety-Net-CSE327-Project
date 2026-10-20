@@ -1,0 +1,100 @@
+{% extends "dashboards/base.html" %}
+{% block title %}Dispatch board · Firefighter Safety Net{% endblock %}
+{% block kicker %}{{ station.name }}{% endblock %}
+{% block heading %}Dispatch board{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="grid xl:grid-cols-3 gap-6">
+  <section class="xl:col-span-2 rounded-2xl overflow-hidden border border-line bg-card flex">
+    <div id="map" class="flex-1 min-h-[520px]"></div>
+  </section>
+
+  <section class="space-y-4">
+    <h2 class="font-bold">Active incidents <span class="text-muted font-normal">· sorted by severity, then distance</span></h2>
+    {% for inc in incidents %}
+    <div class="rounded-xl border border-line bg-card p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="font-bold">{{ inc.site }}</p>
+          <p class="text-sm text-muted">{{ inc.zone }}</p>
+        </div>
+        <span class="chip {% if inc.severity == 'High' %}chip-fire{% else %}chip-amber{% endif %}">{{ inc.severity }}{% if inc.spreading %} · spreading{% endif %}</span>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3 text-xs">
+        {% for b in inc.badges %}<span class="chip chip-gray">{{ b }}</span>{% endfor %}
+        <span class="chip chip-gray">{{ inc.distance_km }} km</span>
+        <span class="chip chip-gray">{{ inc.minutes_since }} min ago</span>
+      </div>
+      <div class="mt-3 flex items-center justify-between gap-2">
+        <p class="text-sm">
+          {% if inc.teams %}<b>Assigned:</b> {{ inc.teams|join:", " }}{% else %}<span class="text-fire font-semibold">No team assigned</span>{% endif %}
+        </p>
+        <button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}" data-site="{{ inc.site }}">Assign team</button>
+      </div>
+    </div>
+    {% endfor %}
+
+    <h2 class="font-bold pt-2">Teams</h2>
+    <div class="rounded-xl border border-line bg-card divide-y divide-line">
+      {% for t in teams %}
+      <div class="flex items-center justify-between px-4 py-2 text-sm">
+        <span><b>{{ t.name }}</b> · {{ t.members }} members</span>
+        <span class="chip {% if t.status == 'Available' %}chip-teal{% else %}chip-gray{% endif %}">{{ t.status }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{# ---------- Assign-team dialog ---------- #}
+<dialog id="assign-dialog" class="rounded-2xl p-0 w-full max-w-md bg-card text-ink border border-line backdrop:bg-black/60">
+  <form method="dialog" class="p-6 space-y-4">
+    <h3 class="text-lg font-bold">Assign a team</h3>
+    <p class="text-sm text-muted">To: <span id="assign-site" class="font-semibold text-ink"></span></p>
+    <div class="space-y-2">
+      {% for t in teams %}
+      <label class="flex items-center gap-3 rounded-lg border border-line px-3 py-2 {% if t.status != 'Available' %}opacity-50{% endif %}">
+        <input type="checkbox" name="team" value="{{ t.name }}" {% if t.status != 'Available' %}disabled{% endif %}>
+        <span class="text-sm"><b>{{ t.name }}</b> · {{ t.status }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="text-xs text-muted">Each assigned team gets this site's hazard card on their phone.</p>
+    <div class="flex justify-end gap-2">
+      <button value="cancel" class="btn btn-ghost">Cancel</button>
+      <button value="ok" class="btn btn-fire">Assign</button>
+    </div>
+  </form>
+</dialog>
+{{ incidents|json_script:"incidents-data" }}
+{{ station|json_script:"station-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const incidents = JSON.parse(document.getElementById("incidents-data").textContent);
+  const station = JSON.parse(document.getElementById("station-data").textContent);
+  const map = L.map("map").setView([station.lat, station.lng], 14);
+  // OpenStreetMap tiles. They need the page's origin as Referer; see SECURE_REFERRER_POLICY in settings.py.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+
+  L.circleMarker([station.lat, station.lng], { radius: 9, color: "#2E5A88", fillOpacity: 0.9 })
+    .addTo(map).bindPopup(`<b>${station.name}</b>`);
+
+  const bounds = [[station.lat, station.lng]];
+  incidents.forEach((inc) => {
+    const colour = inc.severity === "High" ? "#C2410C" : "#F2B705";
+    L.circleMarker([inc.lat, inc.lng], { radius: 12, color: colour, fillColor: colour, fillOpacity: 0.85 })
+      .addTo(map)
+      .bindPopup(`<b>${inc.site}</b><br>${inc.zone}<br>${inc.badges.join(", ")}<br>Severity: ${inc.severity}`);
+    bounds.push([inc.lat, inc.lng]);
+  });
+  map.fitBounds(bounds, { padding: [40, 40] });
+</script>
+{% endblock %}

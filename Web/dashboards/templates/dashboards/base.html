@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Firefighter Safety Net{% endblock %}</title>
+  {% include "dashboards/partials/theme_head.html" %}
+  {% block head %}{% endblock %}
+</head>
+<body class="bg-cream text-ink font-sans antialiased">
+  <div class="min-h-screen flex">
+    {% include "dashboards/partials/sidebar.html" %}
+    <main class="flex-1 min-w-0">
+      <header class="bg-card border-b border-line px-6 py-4 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-bold tracking-widest uppercase text-fire">{% block kicker %}{% endblock %}</p>
+          <h1 class="text-2xl font-bold">{% block heading %}{% endblock %}</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-semibold px-2 py-1 rounded bg-amber/20 text-ink">Sample data</span>
+          {% block header_actions %}{% endblock %}
+          {% include "dashboards/partials/theme_toggle.html" %}
+        </div>
+      </header>
+      <div class="p-6">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <script src="{% static 'dashboards/js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

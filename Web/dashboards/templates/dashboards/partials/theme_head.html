@@ -1,0 +1,32 @@
+{% load static %}
+{# Shared <head> setup for every page: theme (light/dark), Tailwind and our CSS. #}
+<script>
+  // Pick the theme before the page paints, so there is no white flash in dark mode.
+  // Saved choice wins; otherwise follow the computer's setting.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (e) {}
+    var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", dark);
+  })();
+</script>
+{# Tailwind Play CDN for development. Later we can switch to a compiled CSS file. #}
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+  // Colours are CSS variables (see app.css), so one class like bg-card works in both themes.
+  const c = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          ink: c("ink"), muted: c("muted"), line: c("line"), cream: c("cream"),
+          card: c("card"), side: c("side"),
+          fire: c("fire"), teal: c("teal"), navy: c("navy"), amber: c("amber"),
+        },
+        fontFamily: { sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"] },
+      },
+    },
+  };
+</script>
+<link rel="stylesheet" href="{% static 'dashboards/css/app.css' %}">

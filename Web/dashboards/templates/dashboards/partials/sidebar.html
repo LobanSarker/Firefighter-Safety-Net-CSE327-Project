@@ -1,0 +1,25 @@
+<aside class="w-60 shrink-0 bg-side text-white border-r border-white/5 hidden md:flex md:flex-col">
+  <a href="{% url 'dashboards:login' %}" class="px-5 py-5 border-b border-white/10 block">
+    <span class="block text-xs tracking-widest text-amber font-bold">CSE327 · GROUP 3</span>
+    <span class="block text-lg font-extrabold leading-tight mt-1">Firefighter<br>Safety Net</span>
+  </a>
+  <nav class="flex-1 px-3 py-4 space-y-1 text-sm">
+    {% with a=active %}
+    <a href="{% url 'dashboards:control_room' %}" class="nav-link {% if a == 'control_room' %}nav-active{% endif %}">
+      <span class="dot bg-teal"></span>Safety Control Room
+    </a>
+    <a href="{% url 'dashboards:dispatch' %}" class="nav-link {% if a == 'dispatch' %}nav-active{% endif %}">
+      <span class="dot bg-navy"></span>Dispatch board
+    </a>
+    <a href="{% url 'dashboards:owner_sites' %}" class="nav-link {% if a == 'owner' %}nav-active{% endif %}">
+      <span class="dot bg-fire"></span>Owner · my sites
+    </a>
+    <a href="{% url 'dashboards:admin_panel' %}" class="nav-link {% if a == 'admin' %}nav-active{% endif %}">
+      <span class="dot bg-white/60"></span>Platform admin
+    </a>
+    {% endwith %}
+  </nav>
+  <div class="px-5 py-4 text-xs text-white/50 border-t border-white/10">
+    Frontend preview · roles switch from the sidebar until login is connected
+  </div>
+</aside>

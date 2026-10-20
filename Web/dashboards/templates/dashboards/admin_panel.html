@@ -1,0 +1,51 @@
+{% extends "dashboards/base.html" %}
+{% block title %}Platform admin · Firefighter Safety Net{% endblock %}
+{% block kicker %}Platform admin{% endblock %}
+{% block heading %}Verifications and users{% endblock %}
+
+{% block content %}
+<div class="grid xl:grid-cols-2 gap-6">
+  <section class="rounded-2xl border border-line bg-card">
+    <div class="px-5 py-4 border-b border-line">
+      <h2 class="font-bold text-lg">Waiting for verification <span class="text-muted font-normal">({{ pending|length }})</span></h2>
+      <p class="text-sm text-muted">Check documents before a premises or fire station can go live.</p>
+    </div>
+    <div class="divide-y divide-line">
+      {% for p in pending %}
+      <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="chip {% if p.kind == 'Fire station' %}chip-navy{% else %}chip-gray{% endif %}">{{ p.kind }}</span>
+          <p class="font-bold mt-1">{{ p.name }}</p>
+          <p class="text-sm text-muted">{{ p.detail }} · {{ p.submitted }}</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-ghost btn-sm">Reject</button>
+          <button class="btn btn-fire btn-sm">Approve</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-line bg-card overflow-hidden">
+    <div class="px-5 py-4 border-b border-line">
+      <h2 class="font-bold text-lg">Users and roles</h2>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="bg-cream text-left">
+        <tr><th class="px-5 py-2">Name</th><th class="px-3 py-2">Role</th><th class="px-3 py-2">Site / unit</th><th class="px-3 py-2">Status</th></tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for u in users %}
+        <tr>
+          <td class="px-5 py-2 font-semibold">{{ u.name }}</td>
+          <td class="px-3 py-2">{{ u.role }}</td>
+          <td class="px-3 py-2 text-muted">{{ u.site }}</td>
+          <td class="px-3 py-2">{% if u.active %}<span class="chip chip-teal">Active</span>{% else %}<span class="chip chip-gray">Disabled</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

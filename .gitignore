@@ -6,6 +6,7 @@ __pycache__/
 venv/
 .env
 .pytest_cache/
+db.sqlite3
 
 # Node / Web
 node_modules/
