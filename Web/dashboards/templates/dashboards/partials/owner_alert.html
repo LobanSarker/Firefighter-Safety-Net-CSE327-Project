@@ -1,0 +1,44 @@
+{% comment %} A verified alert as the owner sees it (user story 1, slide 23).
+   Owners only see alerts the Safety Control Room has confirmed.
+   Pass `a` (an alert dict from mock_data.alerts_for_site).
+{% endcomment %}
+<div class="card overflow-hidden !border-fire/40 ring-4 ring-fire/5 grid grid-cols-1 md:grid-cols-5" data-owner-alert>
+  <div class="md:col-span-2 relative aspect-video md:aspect-auto bg-night min-h-[180px]">
+    <div class="snapshot-placeholder"></div>
+    <span class="absolute top-3 left-3 inline-flex items-center gap-2 text-xs font-semibold bg-black/60 backdrop-blur text-white px-2.5 py-1 rounded-lg">
+      {% icon "camera" "h-3.5 w-3.5" %}{{ a.camera }} · {% num a.detected %}
+    </span>
+  </div>
+  <div class="md:col-span-3 p-5 space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-fire">{% icon "alert" "h-4 w-4" %}{% t "Verified fire alert" %}</p>
+        <p class="text-lg font-semibold mt-1">{{ a.site }} · {{ a.zone }}</p>
+        <p class="text-sm text-muted">{% t "Confirmed by the Safety Control Room at {time}" time=a.verdict_at %}</p>
+      </div>
+      {% if a.status == 'guard' %}
+        <div class="text-right">
+          <p class="text-xs text-muted">{% t "Guard can cancel for" %}</p>
+          <p class="countdown text-3xl font-bold tabular-nums" data-seconds="{{ a.guard_seconds_left }}"
+             data-expired="{% t 'fire station alerted' %}">{% num a.guard_seconds_left %}{% t "s" %}</p>
+        </div>
+      {% else %}
+        <span class="chip chip-fire chip-dot">{% t "Fire service on the way" %}</span>
+      {% endif %}
+    </div>
+    <div class="grid grid-cols-3 gap-2 text-sm">
+      <div class="stat"><span>{% t "Temperature" %}</span><b>{% num a.temp %} °C</b></div>
+      <div class="stat"><span>{% t "AI confidence" %}</span><b>{% num a.confidence|floatformat:2 %}</b></div>
+      <div class="stat"><span>{% t "Severity" %}</span><b>{% t a.severity %}</b></div>
+    </div>
+    {% if a.status == 'guard' %}
+      <div class="flex flex-wrap items-center gap-3">
+        {# One-tap escalation (slide 6: the owner "can escalate in one tap"). #}
+        <button class="btn btn-fire btn-lg" data-action="owner_escalate">{% icon "zap" %}{% t "Emergency escalate" %}</button>
+        <span class="text-xs text-muted">{% t "Sends the fire service now, without waiting for the guard." %}</span>
+      </div>
+    {% else %}
+      <p class="text-sm flex items-center gap-2">{% icon "check" "h-4 w-4 text-teal" %}{% t "The nearest station has your hazard profile, floor plan and this snapshot." %}</p>
+    {% endif %}
+  </div>
+</div>

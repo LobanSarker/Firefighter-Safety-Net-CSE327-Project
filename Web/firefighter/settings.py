@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",  # number formatting in templates, e.g. 11800 -> "11,800"
     # Our apps
     "dashboards",  # frontend: web dashboards (control room, dispatch, owner, admin)
 ]
@@ -72,7 +73,12 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                # English / Bangla switch: adds `lang` and the JavaScript strings to every page.
+                "dashboards.context_processors.language",
+                "dashboards.context_processors.navigation",   # e.g. open-alert count in the menu
             ],
+            # Load our {% t %}, {% num %} and {% icon %} tags in every template without {% load %}.
+            "builtins": ["dashboards.templatetags.lang_tags", "dashboards.templatetags.ui_tags"],
         },
     },
 ]
