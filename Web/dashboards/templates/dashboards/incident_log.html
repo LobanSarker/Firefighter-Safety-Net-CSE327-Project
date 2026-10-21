@@ -1,0 +1,84 @@
+{% extends "dashboards/base.html" %}
+{% comment %} Incident log and basic analytics for the fire station (FR10, slide 12).
+   Top: four key numbers for the last 30 days. Middle: two simple bar charts.
+   Bottom: each incident's timeline, from detection to closure.
+{% endcomment %}
+{% block title %}{% t "Incident log" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{{ station.name }} · {{ station.code }}{% endblock %}
+{% block heading %}{% t "Incident log and analytics" %}{% endblock %}
+{% block subheading %}{% t "Every incident's timeline, from detection to closure." %}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'dashboards:dispatch' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "Dispatch board" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {# ---------- Key numbers (last 30 days) ---------- #}
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="kpi">
+      <span class="icon-badge is-fire is-sm mb-3">{% icon "flame" %}</span>
+      <span class="kpi-label">{% t "Escalations · 30 days" %}</span><span class="kpi-value">{% num stats.escalations %}</span>
+    </div>
+    <div class="kpi">
+      <span class="icon-badge is-navy is-sm mb-3">{% icon "clock" %}</span>
+      <span class="kpi-label">{% t "Detection → station alerted" %}</span><span class="kpi-value">{% t stats.median_to_dispatch %}</span>
+      <span class="kpi-note">{% t "median · target ~95 s" %}</span>
+    </div>
+    <div class="kpi">
+      <span class="icon-badge is-amber is-sm mb-3">{% icon "users" %}</span>
+      <span class="kpi-label">{% t "Escalation → team assigned" %}</span><span class="kpi-value">{% t stats.median_assign %}</span>
+      <span class="kpi-note">{% t "median" %}</span>
+    </div>
+    <div class="kpi">
+      <span class="icon-badge is-teal is-sm mb-3">{% icon "flask" %}</span>
+      <span class="kpi-label">{% t "Sent with hazard profile" %}</span><span class="kpi-value">{% num stats.with_hazard_profile %}</span>
+      <span class="kpi-note">{% t "target 100%" %}</span>
+    </div>
+  </section>
+
+  {# ---------- Bar charts: one colour, value printed beside each bar ---------- #}
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-5">
+      <h2 class="card-title">{% t "Incidents by main hazard" %}</h2>
+      <p class="card-subtitle mb-5">{% t "What crews faced most often" %}</p>
+      {% include "dashboards/partials/bar_list.html" with rows=stats.by_hazard unit="incidents" %}
+    </div>
+    <div class="card p-5">
+      <h2 class="card-title">{% t "Escalations by time of day" %}</h2>
+      <p class="card-subtitle mb-5">{% t "Helps plan crew shifts and inspections" %}</p>
+      {% include "dashboards/partials/bar_list.html" with rows=stats.by_hour unit="escalations" %}
+    </div>
+  </section>
+
+  {# ---------- Timelines ---------- #}
+  <section class="space-y-4">
+    <h2 class="font-semibold">{% t "Incidents" %}</h2>
+    {% for inc in log %}
+    <article class="card overflow-hidden">
+      <div class="card-header">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="icon-badge {% if inc.status == 'Active' %}is-fire{% else %}is-teal{% endif %}">{% if inc.status == 'Active' %}{% icon "flame" %}{% else %}{% icon "check" %}{% endif %}</span>
+          <div class="min-w-0">
+            <p class="font-semibold truncate">{{ inc.site }} <span class="text-muted font-normal">· {{ inc.zone }}</span></p>
+            <p class="text-xs text-muted">#{% num inc.id %} · {{ inc.teams }}</p>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <span class="chip {% if inc.severity == 'High' %}chip-fire{% else %}chip-amber{% endif %}">{% t inc.severity %}</span>
+          <span class="chip chip-dot {% if inc.status == 'Active' %}chip-fire{% else %}chip-teal{% endif %}">{% t inc.status %}</span>
+        </div>
+      </div>
+      <ol class="timeline px-5 py-4">
+        {% for time, event, detail in inc.timeline %}
+        <li>
+          <span class="tabular-nums text-muted text-sm w-20 shrink-0">{% num time %}</span>
+          <span class="text-sm"><b class="font-semibold">{% t event %}</b> <span class="text-muted">· {% t detail %}</span></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </article>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

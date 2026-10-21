@@ -1,51 +1,163 @@
 {% extends "dashboards/base.html" %}
-{% block title %}Platform admin · Firefighter Safety Net{% endblock %}
-{% block kicker %}Platform admin{% endblock %}
-{% block heading %}Verifications and users{% endblock %}
+{% comment %} Platform admin (our operations team, slide 12):
+   1. platform analytics      2. premises / station verification
+   3. users and roles         4. hazard-class catalogue      5. AI model versions
+{% endcomment %}
+{% block title %}{% t "Platform admin" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{% t "Platform admin" %}{% endblock %}
+{% block heading %}{% t "Operations overview" %}{% endblock %}
+{% block subheading %}{% t "Health of the whole platform, plus everything waiting for an admin." %}{% endblock %}
 
 {% block content %}
-<div class="grid xl:grid-cols-2 gap-6">
-  <section class="rounded-2xl border border-line bg-card">
-    <div class="px-5 py-4 border-b border-line">
-      <h2 class="font-bold text-lg">Waiting for verification <span class="text-muted font-normal">({{ pending|length }})</span></h2>
-      <p class="text-sm text-muted">Check documents before a premises or fire station can go live.</p>
+<div class="space-y-6">
+
+  {# ---------- 1. Platform analytics ---------- #}
+  <section class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="xl:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-4 content-start">
+      <div class="kpi"><span class="icon-badge is-navy is-sm mb-3">{% icon "building" %}</span><span class="kpi-label">{% t "Sites live" %}</span><span class="kpi-value">{% num stats.sites_live %}</span></div>
+      <div class="kpi"><span class="icon-badge is-navy is-sm mb-3">{% icon "camera" %}</span><span class="kpi-label">{% t "Cameras online" %}</span><span class="kpi-value">{% num stats.cameras_online %}</span></div>
+      <div class="kpi"><span class="icon-badge is-navy is-sm mb-3">{% icon "thermometer" %}</span><span class="kpi-label">{% t "Heat sensors online" %}</span><span class="kpi-value">{% num stats.sensors_online %}</span></div>
+      <div class="kpi"><span class="icon-badge is-navy is-sm mb-3">{% icon "shield" %}</span><span class="kpi-label">{% t "Fire stations" %}</span><span class="kpi-value">{% num stats.stations %}</span></div>
+      <div class="kpi"><span class="icon-badge is-fire is-sm mb-3">{% icon "bell" %}</span><span class="kpi-label">{% t "Alerts · 30 days" %}</span><span class="kpi-value">{% num stats.alerts_30d %}</span></div>
+      <div class="kpi"><span class="icon-badge is-teal is-sm mb-3">{% icon "check" %}</span><span class="kpi-label">{% t "Filtered before dispatch" %}</span><span class="kpi-value">{% num stats.false_filtered %}</span><span class="kpi-note">{% t "false alarm, monitor or guard cancel" %}</span></div>
+      <div class="kpi"><span class="icon-badge is-teal is-sm mb-3">{% icon "clock" %}</span><span class="kpi-label">{% t "Median time to verdict" %}</span><span class="kpi-value">{% t stats.median_verify %}</span><span class="kpi-note">{% t "target under 30 s" %}</span></div>
+      <div class="kpi"><span class="icon-badge is-amber is-sm mb-3">{% icon "clipboard" %}</span><span class="kpi-label">{% t "Pending verifications" %}</span><span class="kpi-value" id="pending-count">{% num pending|length %}</span></div>
     </div>
-    <div class="divide-y divide-line">
-      {% for p in pending %}
-      <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span class="chip {% if p.kind == 'Fire station' %}chip-navy{% else %}chip-gray{% endif %}">{{ p.kind }}</span>
-          <p class="font-bold mt-1">{{ p.name }}</p>
-          <p class="text-sm text-muted">{{ p.detail }} · {{ p.submitted }}</p>
-        </div>
-        <div class="flex gap-2">
-          <button class="btn btn-ghost btn-sm">Reject</button>
-          <button class="btn btn-fire btn-sm">Approve</button>
-        </div>
-      </div>
-      {% endfor %}
+    <div class="card p-5">
+      <h2 class="card-title">{% t "What happened to alerts" %}</h2>
+      <p class="card-subtitle mb-5">{% t "Last 30 days, all sites" %}</p>
+      {% include "dashboards/partials/bar_list.html" with rows=stats.outcomes unit="alerts" %}
     </div>
   </section>
 
-  <section class="rounded-2xl border border-line bg-card overflow-hidden">
-    <div class="px-5 py-4 border-b border-line">
-      <h2 class="font-bold text-lg">Users and roles</h2>
-    </div>
-    <table class="w-full text-sm">
-      <thead class="bg-cream text-left">
-        <tr><th class="px-5 py-2">Name</th><th class="px-3 py-2">Role</th><th class="px-3 py-2">Site / unit</th><th class="px-3 py-2">Status</th></tr>
-      </thead>
-      <tbody class="divide-y divide-line">
-        {% for u in users %}
-        <tr>
-          <td class="px-5 py-2 font-semibold">{{ u.name }}</td>
-          <td class="px-3 py-2">{{ u.role }}</td>
-          <td class="px-3 py-2 text-muted">{{ u.site }}</td>
-          <td class="px-3 py-2">{% if u.active %}<span class="chip chip-teal">Active</span>{% else %}<span class="chip chip-gray">Disabled</span>{% endif %}</td>
-        </tr>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    {# ---------- 2. Verifications ---------- #}
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{% t "Waiting for verification" %}</h2>
+          <p class="card-subtitle">{% t "Check documents before a premises or fire station can go live." %}</p>
+        </div>
+      </div>
+      <div class="divide-y divide-line" id="pending-list">
+        {% for p in pending %}
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3" data-pending-row>
+          <div class="flex items-start gap-3 min-w-0">
+            <span class="icon-badge {% if p.kind == 'Fire station' %}is-navy{% else %}is-gray{% endif %}">{% if p.kind == 'Fire station' %}{% icon "shield" %}{% else %}{% icon "building" %}{% endif %}</span>
+            <div class="min-w-0">
+              <p class="font-semibold">{{ p.name }} <span class="chip {% if p.kind == 'Fire station' %}chip-navy{% else %}chip-gray{% endif %} ml-1">{% t p.kind %}</span></p>
+              <p class="text-sm text-muted">{{ p.detail }} · {% t p.submitted %}</p>
+            </div>
+          </div>
+          {# app.js removes the row and shows a message; the backend will save the decision. #}
+          <div class="flex gap-2">
+            <button class="btn btn-outline btn-sm" data-verify="reject" data-name="{{ p.name }}">{% t "Reject" %}</button>
+            <button class="btn btn-fire btn-sm" data-verify="approve" data-name="{{ p.name }}">{% icon "tick" %}{% t "Approve" %}</button>
+          </div>
+        </div>
         {% endfor %}
-      </tbody>
-    </table>
-  </section>
+      </div>
+      <div class="px-5 py-10 text-center text-muted text-sm hidden" id="pending-empty">
+        {% icon "check" "h-8 w-8 mx-auto mb-2 text-teal" %}{% t "Nothing waiting. All caught up." %}
+      </div>
+    </section>
+
+    {# ---------- 3. Users and roles ---------- #}
+    <section class="card overflow-hidden">
+      <div class="card-header">
+        <div><h2 class="card-title">{% t "Users and roles" %}</h2><p class="card-subtitle">{% t "Change a role from the list." %}</p></div>
+        {# Filter: app.js hides rows whose role doesn't match. #}
+        <select id="role-filter" class="field !w-auto !py-1.5 text-sm" aria-label="{% t 'Filter by role' %}">
+          <option value="">{% t "All roles" %}</option>
+          {% for r in roles %}<option value="{{ r }}">{% t r %}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="data-table">
+          <thead>
+            <tr><th>{% t "Name" %}</th><th>{% t "Role" %}</th><th>{% t "Status" %}</th></tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr data-user-row data-role="{{ u.role }}">
+              <td>
+                <div class="flex items-center gap-3">
+                  {# Initials avatar #}
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fire/10 text-fire text-xs font-bold">{{ u.name|slice:":1" }}</span>
+                  <div class="min-w-0"><p class="font-medium">{{ u.name }}</p><p class="text-xs text-muted">{% t u.site %}</p></div>
+                </div>
+              </td>
+              <td>
+                <select class="field !py-1.5 text-sm min-w-[10rem]" data-role-select data-name="{{ u.name }}" aria-label="{% t 'Role' %}: {{ u.name }}">
+                  {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{% t r %}</option>{% endfor %}
+                </select>
+              </td>
+              <td>{% if u.active %}<span class="chip chip-teal chip-dot">{% t "Active" %}</span>{% else %}<span class="chip chip-gray chip-dot">{% t "Disabled" %}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {# ---------- 4. Hazard-class catalogue ---------- #}
+    <section class="card overflow-hidden">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{% t "Hazard-class catalogue" %}</h2>
+          <p class="card-subtitle">{% t "The classes owners choose from when they record a material." %}</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="data-table">
+          <thead>
+            <tr><th>{% t "Class" %}</th><th>{% t "Examples" %}</th><th class="!text-right">{% t "Materials" %}</th></tr>
+          </thead>
+          <tbody>
+            {% for c in hazard_classes %}
+            <tr>
+              <td class="font-medium whitespace-nowrap">{% t c.name %}</td>
+              <td class="text-muted">{% t c.examples %}{% if c.note %}<br><span class="text-fire font-semibold">{% t c.note %}</span>{% endif %}</td>
+              <td class="text-right tabular-nums">{% num c.materials %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {# ---------- 5. AI model versions ---------- #}
+    <section class="card overflow-hidden">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{% t "AI model versions" %}</h2>
+          <p class="card-subtitle">{% t "YOLOv8 fire and smoke detector. Target: recall ≥ {r}%, precision ≥ {p}% on the held-out test set." r=targets.recall p=targets.precision %}</p>
+        </div>
+      </div>
+      <div class="divide-y divide-line">
+        {% for m in models %}
+        <div class="px-5 py-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="flex items-center gap-2 font-semibold">{% icon "cpu" "h-4 w-4 text-muted" %}{{ m.version }}
+              {% if m.status == 'Live' %}<span class="chip chip-teal chip-dot">{% t "Live" %}</span>{% else %}<span class="chip chip-gray">{% t m.status %}</span>{% endif %}</p>
+            {% if m.meets_target %}<span class="chip chip-teal">{% t "Meets target" %}</span>{% else %}<span class="chip chip-amber">{% t "Below target" %}</span>{% endif %}
+          </div>
+          <p class="text-sm text-muted">{% t "Trained" %} {% num m.trained %} · {% t m.data %}</p>
+          {# Recall and precision as small bars; the tick marks the target #}
+          <div class="grid grid-cols-2 gap-4 text-xs">
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-muted">{% t "Recall" %}</span><b class="tabular-nums">{% num m.recall %}%</b></div>
+              <div class="bar-track relative"><span class="bar-fill" style="width: {{ m.recall }}%"></span><span class="absolute top-0 bottom-0 w-0.5 bg-ink/60" style="left: {{ targets.recall }}%"></span></div>
+            </div>
+            <div>
+              <div class="flex justify-between mb-1"><span class="text-muted">{% t "Precision" %}</span><b class="tabular-nums">{% num m.precision %}%</b></div>
+              <div class="bar-track relative"><span class="bar-fill" style="width: {{ m.precision }}%"></span><span class="absolute top-0 bottom-0 w-0.5 bg-ink/60" style="left: {{ targets.precision }}%"></span></div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
 </div>
 {% endblock %}

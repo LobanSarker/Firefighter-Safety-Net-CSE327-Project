@@ -1,0 +1,6 @@
+{% load static %}
+{% comment %} JavaScript for every page. First the translated strings that app.js's t() function uses
+   (empty in English mode), then app.js itself. Page scripts are added after this.
+{% endcomment %}
+{{ js_strings|json_script:"i18n-strings" }}
+<script src="{% static 'dashboards/js/app.js' %}"></script>

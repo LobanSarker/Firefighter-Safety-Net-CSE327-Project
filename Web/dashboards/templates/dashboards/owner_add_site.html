@@ -1,0 +1,165 @@
+{% extends "dashboards/base.html" %}
+{% load static %}
+{% comment %} Register a new site (FR1) and plan where cameras go (critical-point framework, slide 14).
+   The owner fills in the site details, lists the zones and rates each one 1-3 on four
+   factors. js/add_site.js scores every zone live, recommends camera + heat or heat only,
+   and works out the hardware cost the same way as slide 18. Nothing is saved yet.
+{% endcomment %}
+{% block title %}{% t "Add a site" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{% t "Owner / manager" %}{% endblock %}
+{% block heading %}{% t "Add a site" %}{% endblock %}
+{% block subheading %}{% t "Register your premises and plan where cameras and heat sensors go." %}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "All sites" %}</a>
+{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<form id="add-site-form" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+  <div class="xl:col-span-2 space-y-6 min-w-0">
+    {# ---------- Step 1: site details ---------- #}
+    <section class="card">
+      <div class="card-header">
+        <div class="flex items-center gap-3">
+          <span class="step-number">{% num 1 %}</span>
+          <div><h2 class="card-title">{% t "Site details" %}</h2><p class="card-subtitle">{% t "Where the site is and who guards it." %}</p></div>
+        </div>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="field-label" for="s-name">{% t "Site name" %}</label>
+            <input id="s-name" required class="field" placeholder="{% t 'e.g. Karim Traders Godown 2' %}">
+          </div>
+          <div>
+            <label class="field-label" for="s-type">{% t "Business type" %}</label>
+            <select id="s-type" class="field">
+              {% for name in templates %}<option value="{{ name }}">{% t name %}</option>{% endfor %}
+              <option value="Other">{% t "Other" %}</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="s-address">{% t "Address" %}</label>
+            <input id="s-address" required class="field" placeholder="{% t 'Area, road, city' %}">
+          </div>
+          <div>
+            <label class="field-label" for="s-guard">{% t "Guard post" %}</label>
+            <input id="s-guard" class="field" placeholder="{% t 'e.g. Main gate' %}">
+          </div>
+          <div>
+            <label class="field-label" for="s-floorplan">{% t "Floor plan (image or PDF)" %}</label>
+            <input id="s-floorplan" type="file" accept="image/*,.pdf"
+                   class="field !py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ink">
+          </div>
+          <div>
+            <label class="field-label" for="s-cameras">{% t "Cameras" %}</label>
+            <select id="s-cameras" class="field">
+              <option value="kit">{% t "Buy our camera + heat-sensor kit" %}</option>
+              <option value="own">{% t "I already have IP cameras (heat sensors only)" %}</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <p class="field-label">{% t "GPS pin" %} <span class="text-muted font-normal">· {% t "click the map to place it" %}</span></p>
+          <div id="pin-map" class="h-64 rounded-xl border border-line relative isolate"></div>
+          <p class="text-xs text-muted mt-1.5 flex items-center gap-1">{% icon "pin" "h-3.5 w-3.5" %}<span id="pin-text" class="tabular-nums">{% t "not set" %}</span></p>
+        </div>
+      </div>
+    </section>
+
+    {# ---------- Step 2: zones ---------- #}
+    <section class="card overflow-hidden">
+      <div class="card-header">
+        <div class="flex items-center gap-3">
+          <span class="step-number">{% num 2 %}</span>
+          <div>
+            <h2 class="card-title">{% t "Map and rate the zones" %}</h2>
+            <p class="card-subtitle">{% t "Rate each factor 1 (low) to 3 (high). A total of 9+ or fuel and hazard = 3 gets a camera + heat sensor." %}</p>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-outline btn-sm" id="load-template">{% icon "layers" %}{% t "Use template for this type" %}</button>
+          <button type="button" class="btn btn-fire btn-sm" id="add-zone">{% icon "plus" %}{% t "Add zone" %}</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto relative">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{% t "Zone" %}</th>
+              <th class="!text-center" title="{% t 'Panels, generators, cooking, charging' %}">{% t "Ignition" %}</th>
+              <th class="!text-center" title="{% t 'Flammables, chemicals, gas cylinders' %}">{% t "Fuel & hazard" %}</th>
+              <th class="!text-center" title="{% t 'How many people, how hard to get them out' %}">{% t "People" %}</th>
+              <th class="!text-center" title="{% t 'Stock value, blocks exits, spreads fast' %}">{% t "Value & spread" %}</th>
+              <th class="!text-center">{% t "Total" %}</th>
+              <th>{% t "Placement" %}</th>
+              <th><span class="sr-only">{% t "Remove" %}</span></th>
+            </tr>
+          </thead>
+          {# Rows are added by js/add_site.js from the <template> below. #}
+          <tbody id="zone-rows"></tbody>
+        </table>
+      </div>
+      <div id="no-zones" class="px-5 py-10 text-center text-muted text-sm">
+        {% icon "layers" "h-8 w-8 mx-auto mb-2" %}
+        {% t "No zones yet. Add one, or use the template for this business type." %}
+      </div>
+    </section>
+  </div>
+
+  {# ---------- Summary (sticks to the top while scrolling on wide screens) ---------- #}
+  <aside class="space-y-4 xl:sticky xl:top-24 self-start min-w-0">
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">{% t "Placement plan" %}</h2><span class="chip chip-gray">{% t "Live" %}</span></div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-3 gap-2 text-sm">
+          <div class="stat"><span>{% t "Zones" %}</span><b id="sum-zones">{% num 0 %}</b></div>
+          <div class="stat"><span>{% t "Cameras" %}</span><b id="sum-cameras">{% num 0 %}</b></div>
+          <div class="stat"><span>{% t "Heat only" %}</span><b id="sum-heat">{% num 0 %}</b></div>
+        </div>
+        <table class="w-full text-sm">
+          <tbody id="cost-rows" class="divide-y divide-line"></tbody>
+          <tfoot>
+            <tr class="font-bold border-t border-line">
+              <td class="pt-3">{% t "Estimated total" %}</td>
+              <td id="cost-total" class="pt-3 text-right tabular-nums text-lg text-fire">{% t "Tk" %} {% num 0 %}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p class="text-xs text-teal font-medium" id="saving-note"></p>
+        <p class="text-xs text-muted">{% t "Prices: BDTronics, TechShopBD (Oct 2026); ~ = estimate. Plans start at Tk 499 / month." %}</p>
+        <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "upload" %}{% t "Submit for verification" %}</button>
+        <p class="text-xs text-muted text-center">{% t "Our admin team checks every new site before it goes live." %}</p>
+      </div>
+    </section>
+  </aside>
+</form>
+
+{# One zone row. js/add_site.js copies it for every zone. #}
+<template id="zone-row-template">
+  <tr>
+    <td><input class="field !py-1.5 min-w-[11rem]" data-field="name" placeholder="{% t 'Zone name' %}" required></td>
+    <td class="text-center"><select class="field !py-1.5 w-16" data-field="ignition"><option value="1">{% num 1 %}</option><option value="2">{% num 2 %}</option><option value="3">{% num 3 %}</option></select></td>
+    <td class="text-center"><select class="field !py-1.5 w-16" data-field="fuel"><option value="1">{% num 1 %}</option><option value="2">{% num 2 %}</option><option value="3">{% num 3 %}</option></select></td>
+    <td class="text-center"><select class="field !py-1.5 w-16" data-field="people"><option value="1">{% num 1 %}</option><option value="2">{% num 2 %}</option><option value="3">{% num 3 %}</option></select></td>
+    <td class="text-center"><select class="field !py-1.5 w-16" data-field="value"><option value="1">{% num 1 %}</option><option value="2">{% num 2 %}</option><option value="3">{% num 3 %}</option></select></td>
+    <td class="text-center font-bold tabular-nums" data-total></td>
+    <td><span class="chip chip-teal" data-placement></span></td>
+    <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-remove-zone aria-label="{% t 'Remove zone' %}">{% icon "trash" %}</button></td>
+  </tr>
+</template>
+
+{# Settings for js/add_site.js: zone templates, prices and the scoring rule. #}
+{{ templates|json_script:"zone-templates" }}
+{{ prices|json_script:"prices" }}
+{{ sensors_per_board|json_script:"sensors-per-board" }}
+{{ critical_total|json_script:"critical-total" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'dashboards/js/add_site.js' %}"></script>
+{% endblock %}

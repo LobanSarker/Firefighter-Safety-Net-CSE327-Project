@@ -1,0 +1,281 @@
+{% load static humanize %}<!doctype html>
+{% comment %} Public landing page. Content follows the proposal deck:
+   hero (slide 1) · the problem (2-4) · how it works (5) · who acts and when (6)
+   · roles (9, 12) · cameras only where they matter (14-18) · plans (33) · team (29).
+   Lists and numbers come from mock_data.landing(); every text goes through {% t %}.
+{% endcomment %}
+<html lang="{{ lang }}" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Firefighter Safety Net</title>
+  <meta name="description" content="{% t 'Camera + heat-sensor fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters.' %}">
+  {% include "dashboards/partials/theme_head.html" %}
+</head>
+<body class="bg-page text-ink font-sans antialiased">
+
+  {# ---------- Top bar (sits on the dark hero) ---------- #}
+  <header class="sticky top-0 z-40 bg-night/85 backdrop-blur border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {% include "dashboards/partials/logo.html" with on_dark=True compact=True %}
+      <nav class="hidden lg:flex items-center gap-7 text-sm text-white/70">
+        <a href="#how" class="hover:text-white">{% t "How it works" %}</a>
+        <a href="#roles" class="hover:text-white">{% t "For whom" %}</a>
+        <a href="#placement" class="hover:text-white">{% t "Sensors" %}</a>
+        <a href="#plans" class="hover:text-white">{% t "Plans" %}</a>
+        <a href="#team" class="hover:text-white">{% t "Team" %}</a>
+      </nav>
+      <div class="flex items-center gap-2 sm:gap-3">
+        {% include "dashboards/partials/lang_toggle.html" with extra_class="switch-on-dark" %}
+        {% include "dashboards/partials/theme_toggle.html" with extra_class="switch-on-dark" %}
+        <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-sm hidden sm:inline-flex">{% t "Sign in" %}</a>
+      </div>
+    </div>
+  </header>
+
+  {# ---------- Hero ---------- #}
+  <section class="hero-bg text-white overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28 grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
+      <div>
+        <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
+          <span class="live-dot"></span>CSE327 · {% t "Section 3" %} · {% t "Group 3" %} · {% t "Project proposal" %}
+        </span>
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight mt-6">
+          {% t "Spot the fire early." %}<br><span class="text-gradient">{% t "Send every team in knowing what's inside." %}</span>
+        </h1>
+        <p class="text-white/70 mt-6 text-lg leading-relaxed max-w-xl">
+          {% t "Camera + heat-sensor fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters." %}
+        </p>
+        <div class="flex flex-wrap gap-3 mt-8">
+          <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-lg">{% t "Open the dashboards" %}{% icon "arrow-right" %}</a>
+          <a href="#how" class="btn btn-on-dark btn-lg">{% t "See how it works" %}</a>
+        </div>
+        {# Three key times from the support hierarchy (slide 6) #}
+        <dl class="grid grid-cols-3 gap-4 mt-12 max-w-lg">
+          <div class="border-l border-white/15 pl-4"><dt class="text-xs text-white/55">{% t "Human check" %}</dt><dd class="text-2xl font-bold mt-1">{% num 30 %} {% t "s" %}</dd></div>
+          <div class="border-l border-white/15 pl-4"><dt class="text-xs text-white/55">{% t "Guard window" %}</dt><dd class="text-2xl font-bold mt-1">{% num 60 %} {% t "s" %}</dd></div>
+          <div class="border-l border-white/15 pl-4"><dt class="text-xs text-white/55">{% t "Crew dispatched" %}</dt><dd class="text-2xl font-bold mt-1">~{% num 95 %} {% t "s" %}</dd></div>
+        </dl>
+      </div>
+
+      {# Product preview, drawn with HTML: a control-room window and a crew phone. #}
+      <div class="relative" aria-hidden="true">
+        <div class="rounded-2xl bg-white/[.04] border border-white/10 shadow-2xl shadow-black/50 overflow-hidden">
+          <div class="flex items-center gap-1.5 px-4 py-3 border-b border-white/10">
+            <span class="h-2.5 w-2.5 rounded-full bg-white/20"></span><span class="h-2.5 w-2.5 rounded-full bg-white/20"></span><span class="h-2.5 w-2.5 rounded-full bg-white/20"></span>
+            <span class="ml-3 text-xs text-white/50">{% t "Safety Control Room" %}</span>
+          </div>
+          <div class="p-4">
+            <div class="relative aspect-video rounded-xl overflow-hidden">
+              <div class="snapshot-placeholder"></div>
+              <span class="absolute top-2 left-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-black/60 px-2 py-1 rounded-md"><span class="live-dot"></span>CAM-LAB-01</span>
+              <span class="absolute bottom-2 left-2 text-xs bg-fire px-2 py-1 rounded-md font-semibold">{% t "AI: fire" %} {% num "0.91" %} · {% num "61.4" %} °C</span>
+            </div>
+            <div class="flex items-center justify-between mt-4">
+              <div>
+                <p class="text-xs text-white/50">Sunrise School · {% t "Science lab" %}</p>
+                <p class="font-semibold">{% t "Waiting for the control room" %}</p>
+              </div>
+              <span class="text-2xl font-bold tabular-nums text-amber">{% num 22 %}{% t "s" %}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-4 text-xs">
+              <span class="rounded-lg bg-[#C2410C] text-center py-2 font-semibold">{% t "Confirm" %}</span>
+              <span class="rounded-lg bg-white/10 text-center py-2 font-semibold">{% t "Monitor" %}</span>
+              <span class="rounded-lg bg-white/10 text-center py-2 font-semibold">{% t "False alarm" %}</span>
+            </div>
+          </div>
+        </div>
+        {# Floating phone card: the crew's hazard briefing #}
+        <div class="hidden sm:block absolute top-full -mt-3 -left-6 w-60 rounded-2xl bg-white text-zinc-900 shadow-2xl p-4">
+          <p class="text-[10px] font-bold tracking-widest uppercase text-[#C2410C]">{% t "Team A · hazard briefing" %}</p>
+          <p class="font-bold text-sm mt-1">Karim Traders Godown</p>
+          <ul class="mt-2 space-y-1.5 text-xs">
+            <li class="flex justify-between gap-2"><span>{% t "Hydrogen peroxide" %}</span><span class="rounded-full bg-orange-100 text-orange-800 px-2 font-semibold">{% t "Oxidizer" %}</span></li>
+            <li class="flex justify-between gap-2"><span>{% t "Paint thinner" %}</span><span class="rounded-full bg-orange-100 text-orange-800 px-2 font-semibold">{% t "Flammable" %}</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    {# ---------- The problem ---------- #}
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 py-20">
+      <p class="section-kicker">{% icon "alert" "h-4 w-4" %}{% t "The problem" %}</p>
+      <h2 class="section-title">{% t "Fire in Bangladesh, by the numbers (2024)" %}</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
+        {% for s in stats %}
+        <div class="card p-6">
+          <p class="text-3xl font-extrabold tracking-tight text-fire">{% t s.value %}</p>
+          <p class="font-semibold mt-3">{% t s.label %}</p>
+          <p class="text-sm text-muted mt-1">{% t s.note %}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 mt-8 items-stretch">
+        <figure class="lg:col-span-3 rounded-2xl hero-bg text-white p-8 md:p-10 flex flex-col justify-between">
+          <blockquote class="text-2xl md:text-3xl font-bold leading-snug">“{% t "Had we known this, we would never throw water." %}”</blockquote>
+          <figcaption class="text-white/65 text-sm mt-6">
+            {% t "Purnachandra Mutsuddi, who led the firefighting at the Sitakunda BM container depot, June 2022. The depot had not told the fire service it stored hydrogen peroxide. 13 firefighters were killed." %}
+          </figcaption>
+        </figure>
+        <ul class="lg:col-span-2 space-y-4">
+          <li class="card p-5 flex gap-4"><span class="icon-badge is-fire">{% icon "clock" %}</span><div><p class="font-semibold">{% t "Spotted late" %}</p><p class="text-sm text-muted mt-0.5">{% t "Small shops already have CCTV, but nothing watches it for fire." %}</p></div></li>
+          <li class="card p-5 flex gap-4"><span class="icon-badge is-amber">{% icon "phone" %}</span><div><p class="font-semibold">{% t "Reported blind" %}</p><p class="text-sm text-muted mt-0.5">{% t "A phone call to 16163: no map pin, no photo, no list of chemicals." %}</p></div></li>
+          <li class="card p-5 flex gap-4"><span class="icon-badge is-navy">{% icon "map" %}</span><div><p class="font-semibold">{% t "Dispatched without a plan" %}</p><p class="text-sm text-muted mt-0.5">{% t "Officers can't see hazards per location or brief each team separately." %}</p></div></li>
+        </ul>
+      </div>
+    </section>
+
+    {# ---------- How it works ---------- #}
+    <section id="how" class="bg-card border-y border-line scroll-mt-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20">
+        <p class="section-kicker">{% icon "zap" "h-4 w-4" %}{% t "How it works" %}</p>
+        <h2 class="section-title">{% t "Detect, verify, dispatch, brief: one loop" %}</h2>
+        <p class="section-lead">{% t "AI spots the fire, a person confirms it, and the nearest station gets everything it needs." %}</p>
+        <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-10">
+          {% for step in steps %}
+          <li class="rounded-2xl bg-page border border-line p-5">
+            <span class="step-number">{% num forloop.counter %}</span>
+            <p class="font-semibold text-lg mt-4">{% t step.title %}</p>
+            <p class="text-sm text-muted mt-1.5">{% t step.text %}</p>
+          </li>
+          {% endfor %}
+        </ol>
+
+        {# Who acts, and in what order (slide 6) #}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10 mt-20">
+          <div>
+            <h3 class="text-2xl font-bold tracking-tight">{% t "Who acts, and how fast" %}</h3>
+            <p class="text-muted mt-3">{% t "If camera and heat both trigger and the control room doesn't respond in 30 s, the alert moves on by itself. Every cancel is logged and the control room can override it." %}</p>
+          </div>
+          <ol class="lg:col-span-2 card divide-y divide-line">
+            {% for h in hierarchy %}
+            <li class="flex items-start gap-4 px-5 py-4">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fire/10 text-fire text-sm font-bold">{% num forloop.counter %}</span>
+              <div class="flex-1 min-w-0">
+                <p class="font-semibold">{% t h.who %}</p>
+                <p class="text-sm text-muted">{% t h.what %}</p>
+              </div>
+              <span class="chip chip-gray whitespace-nowrap">{% icon "clock" "h-3.5 w-3.5" %}{% t h.time %}</span>
+            </li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    {# ---------- Who it's for: one card per dashboard ---------- #}
+    <section id="roles" class="max-w-7xl mx-auto px-4 sm:px-6 py-20 scroll-mt-16">
+      <p class="section-kicker">{% icon "users" "h-4 w-4" %}{% t "Built for every role" %}</p>
+      <h2 class="section-title">{% t "One system, a screen for each person" %}</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
+        <a href="{% url 'dashboards:owner_sites' %}" class="feature-card group">
+          <span class="icon-badge is-fire">{% icon "building" %}</span>
+          <p class="font-semibold">{% t "Owners and managers" %}</p>
+          <p class="text-sm text-muted flex-1">{% t "Register sites, cameras and sensors, keep the hazard profile, get verified alerts, escalate in one tap." %}</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}{% icon "arrow-right" "h-4 w-4 transition group-hover:translate-x-0.5" %}</span>
+        </a>
+        <a href="{% url 'dashboards:control_room' %}" class="feature-card group">
+          <span class="icon-badge is-teal">{% icon "bell" %}</span>
+          <p class="font-semibold">{% t "Safety Control Room" %}</p>
+          <p class="text-sm text-muted flex-1">{% t "Our operators verify every AI alert within 30 s: false alarm, monitor or confirmed." %}</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}{% icon "arrow-right" "h-4 w-4 transition group-hover:translate-x-0.5" %}</span>
+        </a>
+        <a href="{% url 'dashboards:dispatch' %}" class="feature-card group">
+          <span class="icon-badge is-navy">{% icon "map" %}</span>
+          <p class="font-semibold">{% t "Fire station officers" %}</p>
+          <p class="text-sm text-muted flex-1">{% t "See escalations on a map, assign teams to several sites, reassign live. Each team gets its own briefing." %}</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}{% icon "arrow-right" "h-4 w-4 transition group-hover:translate-x-0.5" %}</span>
+        </a>
+        <a href="{% url 'dashboards:admin_panel' %}" class="feature-card group">
+          <span class="icon-badge is-gray">{% icon "shield" %}</span>
+          <p class="font-semibold">{% t "Platform admins" %}</p>
+          <p class="text-sm text-muted flex-1">{% t "Verify premises and stations, manage users and roles, the hazard catalogue and AI model versions." %}</p>
+          <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}{% icon "arrow-right" "h-4 w-4 transition group-hover:translate-x-0.5" %}</span>
+        </a>
+      </div>
+      <p class="text-sm text-muted mt-5 flex items-center gap-2">{% icon "phone" "h-4 w-4" %}{% t "Guards and firefighters use the mobile app (siren, Cancel button, hazard briefings)." %}</p>
+    </section>
+
+    {# ---------- Sensor placement ---------- #}
+    <section id="placement" class="bg-card border-y border-line scroll-mt-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+        <div>
+          <p class="section-kicker">{% icon "wallet" "h-4 w-4" %}{% t "Affordable by design" %}</p>
+          <h2 class="section-title">{% t "Cameras only at critical points" %}</h2>
+          <p class="section-lead">
+            {% t "The owner rates every zone from 1 to 3 on ignition risk, fuel and hazard, people at risk, and value and spread. A total of 9 or more, or fuel and hazard at 3, gets a camera + heat sensor. Every other zone gets a cheap heat sensor only." %}
+          </p>
+          <a href="{% url 'dashboards:owner_add_site' %}" class="btn btn-outline btn-lg mt-8">{% icon "layers" %}{% t "Try the zone planner" %}</a>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="kpi"><span class="icon-badge is-navy is-sm mb-3">{% icon "building" %}</span><span class="kpi-label">{% t "Sample school" %}</span><span class="kpi-value">{% t "{n} zones" n=12 %}</span><span class="kpi-note">{% t "ground floor" %}</span></div>
+          <div class="kpi"><span class="icon-badge is-fire is-sm mb-3">{% icon "camera" %}</span><span class="kpi-label">{% t "Camera + heat" %}</span><span class="kpi-value">{% t "{n} zones" n=5 %}</span><span class="kpi-note">{% t "panel, generator, lab, kitchen, stairs" %}</span></div>
+          <div class="kpi"><span class="icon-badge is-teal is-sm mb-3">{% icon "thermometer" %}</span><span class="kpi-label">{% t "Heat sensor only" %}</span><span class="kpi-value">{% t "{n} zones" n=7 %}</span><span class="kpi-note">{% t "classrooms, library, staff room…" %}</span></div>
+          <div class="kpi"><span class="icon-badge is-amber is-sm mb-3">{% icon "wallet" %}</span><span class="kpi-label">{% t "Hardware" %}</span><span class="kpi-value">~{% t "Tk" %} {% num school_estimate|intcomma %}</span><span class="kpi-note">{% t "about 43% less than cameras everywhere" %}</span></div>
+        </div>
+      </div>
+    </section>
+
+    {# ---------- Plans (prices shown only, no payments) ---------- #}
+    <section id="plans" class="max-w-7xl mx-auto px-4 sm:px-6 py-20 scroll-mt-16">
+      <p class="section-kicker">{% icon "wallet" "h-4 w-4" %}{% t "Plans" %}</p>
+      <h2 class="section-title">{% t "Free for firefighters, a subscription for businesses" %}</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
+        {% for p in plans %}
+        <div class="card p-6 flex flex-col relative {% if p.featured %}!border-fire ring-4 ring-fire/10{% endif %}">
+          {% if p.featured %}<span class="absolute -top-3 left-6 chip bg-[#C2410C] text-white">{% t "Most popular" %}</span>{% endif %}
+          <p class="font-semibold">{% t p.name %}</p>
+          <p class="mt-4"><span class="text-4xl font-extrabold tracking-tight">{% t p.price %}</span> <span class="text-muted text-sm">{% t p.per %}</span></p>
+          <ul class="mt-6 space-y-3 text-sm flex-1">
+            {% for item in p.includes %}<li class="flex gap-2.5">{% icon "tick" "h-4 w-4 text-teal shrink-0 mt-0.5" %}{% t item %}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="text-sm text-muted mt-6">
+        {% t "Works with existing IP cameras or a ~Tk 1,500 camera + heat-sensor kit through partner installers. Proposed pricing; payments are not part of this project." %}
+      </p>
+    </section>
+
+    {# ---------- Team ---------- #}
+    <section id="team" class="hero-bg text-white scroll-mt-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20">
+        <p class="section-kicker !text-amber">{% icon "users" "h-4 w-4" %}{% t "The team" %}</p>
+        <h2 class="section-title">CSE327 · {% t "Section 3" %} · {% t "Group 3" %}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-10">
+          {% for m in team %}
+          <div class="rounded-2xl bg-white/[.04] border border-white/10 p-6 flex items-center gap-4">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-600 font-bold">{{ m.name|slice:":1" }}</span>
+            <div class="min-w-0">
+              <p class="font-semibold">{{ m.name }}</p>
+              <p class="text-amber text-sm font-medium">{% t m.role %}</p>
+              <p class="text-white/50 text-xs tabular-nums mt-0.5">{% num m.id %}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="mt-14 rounded-2xl border border-white/10 bg-white/[.04] p-8 flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p class="text-2xl font-bold">{% t "See it in action" %}</p>
+            <p class="text-white/60 mt-1">{% t "Open any dashboard. Everything runs on sample data for now." %}</p>
+          </div>
+          <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-lg">{% t "Open the dashboards" %}{% icon "arrow-right" %}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-10 text-xs text-muted space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      {% include "dashboards/partials/logo.html" %}
+      <p>{% t "CSE327 course project · North South University" %}</p>
+    </div>
+    <p>{% t "Figures: Fire Service & Civil Defence (FSCD) data reported by UNB (28 Jan 2025) and The Business Standard (19 Apr 2025); Sitakunda quote via AFP / The Vibes (6 Jun 2022) and IANS / DT Next (8 Jun 2022). Full source list in the project proposal." %}</p>
+  </footer>
+
+  {% include "dashboards/partials/i18n_script.html" %}
+</body>
+</html>
