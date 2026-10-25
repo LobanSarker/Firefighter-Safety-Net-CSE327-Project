@@ -1,65 +1,44 @@
 {% extends "dashboards/base.html" %}
-{% load humanize %}
-{% comment %} One site, as the owner sees it:
-   1. any verified alert, with snapshot and the Emergency escalate button
-   2. zones with the critical-point score, placement and live temperature (slides 14-17)
-   3. the hazard profile sent to firefighters (user story 2, slide 23)
-   4. site details and the hardware estimate (slide 18)
-{% endcomment %}
 {% block title %}{{ site.name }} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t "Owner / manager" %} · {% t site.type %}{% endblock %}
 {% block heading %}{{ site.name }}{% endblock %}
-{% block subheading %}{{ site.address }}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "All sites" %}</a>
+  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-ghost btn-sm">← {% t "All sites" %}</a>
 {% endblock %}
 
 {% block content %}
 <div class="space-y-6">
 
-  {# ---------- 1. Verified alerts ---------- #}
-  {% for a in site_alerts %}
-    {% include "dashboards/partials/owner_alert.html" %}
-  {% endfor %}
-  <p id="action-feedback" class="text-sm text-teal font-semibold hidden"></p>
-
-  {# ---------- 2. Zones and sensor placement ---------- #}
-  <section class="card overflow-hidden">
-    <div class="card-header">
+  <section class="rounded-2xl border border-line bg-card overflow-hidden">
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
       <div>
-        <h2 class="card-title">{% t "Zones and sensor placement" %}</h2>
-        <p class="card-subtitle">{% t "Each factor is rated 1 (low) to 3 (high). A total of 9+ or fuel and hazard = 3 means a camera + heat sensor." %}</p>
+        <h2 class="font-bold text-lg">{% t "Zones and sensor placement" %}</h2>
+        <p class="text-sm text-muted">{% t "Each factor is rated 1 (low) to 3 (high). A total of {n}+ or fuel and hazard = 3 means a camera + heat sensor." n=critical_total %}</p>
       </div>
-      <div class="flex gap-2">
-        <span class="chip chip-fire">{% icon "camera" "h-3.5 w-3.5" %}{% t "{n} cameras" n=site.camera_count %}</span>
-        <span class="chip chip-teal">{% icon "thermometer" "h-3.5 w-3.5" %}{% t "{n} heat sensors" n=site.sensor_count %}</span>
-      </div>
+      <span class="text-sm"><b>{% num site.camera_count %}</b> {% t "cameras" %} · <b>{% num site.sensor_count %}</b> {% t "heat sensors" %}</span>
     </div>
     <div class="overflow-x-auto">
-      <table class="data-table">
-        <thead>
+      <table class="w-full text-sm">
+        <thead class="bg-side text-white text-left">
           <tr>
-            <th>{% t "Zone" %}</th><th class="!text-center">{% t "Ignition" %}</th><th class="!text-center">{% t "Fuel & hazard" %}</th>
-            <th class="!text-center">{% t "People" %}</th><th class="!text-center">{% t "Value & spread" %}</th><th class="!text-center">{% t "Total" %}</th>
-            <th>{% t "Placement" %}</th><th class="!text-right">{% t "Now" %}</th>
+            <th class="px-4 py-2">{% t "Zone" %}</th><th class="px-3 py-2 text-center">{% t "Ignition" %}</th><th class="px-3 py-2 text-center">{% t "Fuel & hazard" %}</th>
+            <th class="px-3 py-2 text-center">{% t "People" %}</th><th class="px-3 py-2 text-center">{% t "Value & spread" %}</th><th class="px-3 py-2 text-center">{% t "Total" %}</th>
+            <th class="px-3 py-2">{% t "Placement" %}</th><th class="px-3 py-2 text-right">{% t "Now" %}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-line">
           {% for z in site.zones %}
-          <tr>
-            <td class="font-medium">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">{% t "simulated" %}</span>{% endif %}</td>
-            <td class="text-center tabular-nums">{% num z.ignition %}</td>
-            <td class="text-center tabular-nums">{% num z.fuel %}</td>
-            <td class="text-center tabular-nums">{% num z.people %}</td>
-            <td class="text-center tabular-nums">{% num z.value %}</td>
-            <td class="text-center tabular-nums font-bold">{% num z.total %}</td>
-            <td><span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{% t z.recommendation %}</span></td>
-            {# Temperature right now; an offline device is flagged instead (risk table, slide 8). #}
-            {% if z.offline %}
-              <td class="text-right"><span class="chip chip-amber">{% icon "wifi-off" "h-3.5 w-3.5" %}{% t "Offline" %}</span></td>
-            {% else %}
-              <td class="text-right tabular-nums whitespace-nowrap {% if z.temp >= 40 %}text-fire font-bold{% endif %}">{% num z.temp %} °C</td>
-            {% endif %}
+          <tr class="{% if z.critical %}bg-fire/5{% endif %}">
+            <td class="px-4 py-2 font-semibold">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">{% t "simulated" %}</span>{% endif %}</td>
+            <td class="px-3 py-2 text-center">{% num z.ignition %}</td>
+            <td class="px-3 py-2 text-center">{% num z.fuel %}</td>
+            <td class="px-3 py-2 text-center">{% num z.people %}</td>
+            <td class="px-3 py-2 text-center">{% num z.value %}</td>
+            <td class="px-3 py-2 text-center font-bold">{% num z.total %}</td>
+            <td class="px-3 py-2">
+              <span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{% t z.recommendation %}</span>
+            </td>
+            <td class="px-3 py-2 text-right tabular-nums {% if z.temp >= 40 %}text-fire font-bold{% endif %}">{% num z.temp %} °C</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -67,126 +46,29 @@
     </div>
   </section>
 
-  {# ---------- 3. Hazard profile ---------- #}
-  <section class="card overflow-hidden">
-    <div class="card-header">
+  <section class="rounded-2xl border border-line bg-card overflow-hidden">
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
       <div>
-        <h2 class="card-title">{% t "Hazard profile" %}</h2>
-        <p class="card-subtitle">{% t "Sent to firefighters with every escalation." %} {% t "Last reviewed" %}:
-          <b class="text-ink" data-reviewed-text>{% num site.hazards_reviewed|date:"d/m/Y" %} ({% t "{n} days ago" n=site.hazards_age_days %})</b></p>
+        <h2 class="font-bold text-lg">{% t "Hazard profile" %}</h2>
+        <p class="text-sm text-muted">{% t "Sent to firefighters with every escalation. Review it at least every 90 days." %}</p>
       </div>
-      <div class="flex gap-2">
-        <button class="btn btn-outline btn-sm" data-mark-reviewed>{% icon "tick" %}{% t "Mark as reviewed" %}</button>
-        <button class="btn btn-fire btn-sm" data-open-dialog="material-dialog">{% icon "plus" %}{% t "Add material" %}</button>
-      </div>
+      <button class="btn btn-fire btn-sm" disabled title="{% t 'Coming soon' %}">{% t "+ Add material" %}</button>
     </div>
-    {% if site.hazards_overdue %}
-    {# 90-day review reminder (risk table, slide 8; user story 2) #}
-    <div class="flex items-start gap-3 px-5 py-3 bg-amber/10 text-sm border-b border-line" data-review-reminder>
-      {% icon "alert" "h-5 w-5 text-amber shrink-0" %}
-      <p><b>{% t "Please review this profile." %}</b> {% t "It is older than 90 days, so firefighters may get out-of-date information." %}</p>
-    </div>
-    {% endif %}
-    <div class="overflow-x-auto">
-      <table class="data-table">
-        <thead>
-          <tr><th>{% t "Material" %}</th><th>{% t "Hazard class" %}</th><th>{% t "Quantity" %}</th><th>{% t "Zone" %}</th></tr>
-        </thead>
-        <tbody id="hazard-rows">
-          {% for h in site.hazards %}
-          <tr>
-            <td class="font-medium">{{ h.material }}</td>
-            <td><span class="chip chip-fire">{% t h.hazard_class %}</span></td>
-            <td>{{ h.quantity }}</td>
-            <td class="text-muted">{{ h.zone }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <table class="w-full text-sm">
+      <thead class="bg-cream text-left">
+        <tr><th class="px-4 py-2">{% t "Material" %}</th><th class="px-3 py-2">{% t "Hazard class" %}</th><th class="px-3 py-2">{% t "Quantity" %}</th><th class="px-3 py-2">{% t "Zone" %}</th></tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {% for h in site.hazards %}
+        <tr>
+          <td class="px-4 py-2 font-semibold">{{ h.material }}</td>
+          <td class="px-3 py-2"><span class="chip chip-fire">{% t h.hazard_class %}</span></td>
+          <td class="px-3 py-2">{% num h.quantity %}</td>
+          <td class="px-3 py-2 text-muted">{{ h.zone }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </section>
-
-  {# ---------- 4. Site details and hardware estimate ---------- #}
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <section class="card p-5 space-y-4">
-      <h2 class="card-title">{% t "Site details" %}</h2>
-      <div class="grid grid-cols-2 gap-3 text-sm">
-        <div class="stat"><span>{% t "Address" %}</span><b>{{ site.address }}</b></div>
-        <div class="stat"><span>{% t "Guard post" %}</span><b>{{ site.guard_post }}</b></div>
-        <div class="stat"><span>{% t "GPS pin" %}</span><b class="tabular-nums">{% num site.lat %}, {% num site.lng %}</b></div>
-        <div class="stat"><span>{% t "Devices offline" %}</span><b>{% num site.offline_count %}</b></div>
-      </div>
-      <div class="floorplan-placeholder rounded-xl h-44 relative">
-        <span class="absolute bottom-2 left-2 inline-flex items-center gap-1.5 text-xs bg-black/60 text-white px-2 py-1 rounded-md">{% icon "layers" "h-3.5 w-3.5" %}{% t "Floor plan (uploaded by owner)" %}</span>
-      </div>
-    </section>
-
-    <section class="card overflow-hidden">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">{% t "Hardware estimate" %}</h2>
-          <p class="card-subtitle">{% t "Cameras only at critical points, cheap heat sensors elsewhere. ~ marks an estimate." %}</p>
-        </div>
-      </div>
-      <table class="data-table">
-        <thead>
-          <tr><th>{% t "Item" %}</th><th class="!text-right">{% t "Qty" %}</th><th class="!text-right">{% t "Unit" %}</th><th class="!text-right">{% t "Total" %}</th></tr>
-        </thead>
-        <tbody>
-          {% for line in site.estimate.items %}
-          <tr>
-            <td>{% t line.item %}</td>
-            <td class="text-right tabular-nums">{% num line.qty %}</td>
-            <td class="text-right tabular-nums whitespace-nowrap">{% if line.estimate %}~{% endif %}{% t "Tk" %} {% num line.unit|intcomma %}</td>
-            <td class="text-right tabular-nums whitespace-nowrap">{% if line.estimate %}~{% endif %}{% t "Tk" %} {% num line.total|intcomma %}</td>
-          </tr>
-          {% endfor %}
-          <tr class="font-bold">
-            <td colspan="3">{% t "Total" %}</td>
-            <td class="text-right tabular-nums whitespace-nowrap text-fire">~{% t "Tk" %} {% num site.estimate.total|intcomma %}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-  </div>
 </div>
-
-{# ---------- Add-material dialog (app.js adds the row to the table) ---------- #}
-<dialog id="material-dialog" class="modal max-w-md">
-  <form method="dialog" class="p-6 space-y-4" data-material-form>
-    <div class="flex items-start gap-3">
-      <span class="icon-badge is-fire">{% icon "flask" %}</span>
-      <div>
-        <h3 class="text-lg font-semibold">{% t "Add a material" %}</h3>
-        <p class="text-sm text-muted">{% t "Firefighters see it with the next escalation." %}</p>
-      </div>
-    </div>
-    <div>
-      <label class="field-label" for="m-name">{% t "Material" %}</label>
-      <input id="m-name" name="material" required class="field" placeholder="{% t 'e.g. Kerosene' %}">
-    </div>
-    <div class="grid grid-cols-2 gap-3">
-      <div>
-        <label class="field-label" for="m-class">{% t "Hazard class" %}</label>
-        <select id="m-class" name="hazard_class" class="field">
-          {% for c in hazard_classes %}<option value="{{ c }}">{% t c %}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="field-label" for="m-qty">{% t "Quantity" %}</label>
-        <input id="m-qty" name="quantity" required class="field" placeholder="{% t 'e.g. 20 L' %}">
-      </div>
-    </div>
-    <div>
-      <label class="field-label" for="m-zone">{% t "Zone" %}</label>
-      <select id="m-zone" name="zone" class="field">
-        {% for z in site.zones %}<option>{{ z.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="flex justify-end gap-2 pt-2">
-      <button value="cancel" formnovalidate class="btn btn-outline">{% t "Cancel" %}</button>
-      <button value="ok" class="btn btn-fire">{% t "Add" %}</button>
-    </div>
-  </form>
-</dialog>
 {% endblock %}

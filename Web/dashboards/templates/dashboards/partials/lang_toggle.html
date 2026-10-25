@@ -1,6 +1,5 @@
 {% comment %} English / Bangla switch. Clicking it opens /language/<code>/, which saves the choice
    in a cookie and comes back to this page (views.set_language). Works without JavaScript.
-   Pass extra_class="switch-on-dark" when it sits on a dark background.
 {% endcomment %}
 {% if lang == "bn" %}
   {% url 'dashboards:set_language' 'en' as switch_url %}
@@ -9,7 +8,7 @@
 {% endif %}
 <a href="{{ switch_url }}?next={{ request.get_full_path|urlencode }}"
    role="switch" aria-checked="{% if lang == 'bn' %}true{% else %}false{% endif %}"
-   class="lang-switch {{ extra_class }}" aria-label="বাংলা" title="{% if lang == 'bn' %}Switch to English{% else %}বাংলায় দেখুন{% endif %}">
+   class="lang-switch" aria-label="বাংলা" title="{% if lang == 'bn' %}Switch to English{% else %}বাংলায় দেখুন{% endif %}">
   <span class="{% if lang == 'en' %}is-active{% endif %}">EN</span>
   <span class="{% if lang == 'bn' %}is-active{% endif %}">বাং</span>
 </a>

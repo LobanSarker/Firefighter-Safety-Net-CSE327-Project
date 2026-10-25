@@ -1,14 +1,4 @@
 {% load static %}<!doctype html>
-{% comment %} Layout for every dashboard page: sidebar + top bar + page header + content.
-   Child templates fill these blocks:
-     title            text in the browser tab
-     kicker           small orange label above the heading
-     heading          page heading
-     subheading       one line under the heading (optional)
-     header_actions   buttons on the right of the heading (optional)
-     content          the page itself
-     head / scripts   extra CSS in <head> / extra JavaScript at the end
-{% endcomment %}
 <html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
@@ -17,43 +7,27 @@
   {% include "dashboards/partials/theme_head.html" %}
   {% block head %}{% endblock %}
 </head>
-<body class="bg-page text-ink font-sans antialiased">
-  <div class="min-h-screen lg:flex">
+<body class="bg-cream text-ink font-sans antialiased">
+  <div class="min-h-screen flex">
     {% include "dashboards/partials/sidebar.html" %}
-
-    <div class="flex-1 min-w-0 flex flex-col">
-      {# ---------- Top bar: menu button (phones), sample-data note, switches ---------- #}
-      <header class="sticky top-0 z-30 h-16 bg-card/80 backdrop-blur border-b border-line">
-        <div class="h-full px-4 sm:px-6 lg:px-8 flex items-center gap-3">
-          <button type="button" class="btn btn-ghost btn-sm lg:hidden" data-open-nav aria-label="{% t 'Open menu' %}">{% icon "menu" "h-5 w-5" %}</button>
-          <div class="lg:hidden min-w-0">{% include "dashboards/partials/logo.html" with compact=True %}</div>
-          <span class="hidden sm:inline-flex chip chip-amber chip-dot">{% t "Sample data" %}</span>
-          <div class="ml-auto flex items-center gap-2 sm:gap-3">
-            {% include "dashboards/partials/lang_toggle.html" %}
-            {% include "dashboards/partials/theme_toggle.html" %}
-          </div>
+    <main class="flex-1 min-w-0">
+      <header class="bg-card border-b border-line px-6 py-4 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-xs font-bold tracking-widest uppercase text-fire">{% block kicker %}{% endblock %}</p>
+          <h1 class="text-2xl font-bold">{% block heading %}{% endblock %}</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs font-semibold px-2 py-1 rounded bg-amber/20 text-ink">{% t "Sample data" %}</span>
+          {% block header_actions %}{% endblock %}
+          {% include "dashboards/partials/lang_toggle.html" %}
+          {% include "dashboards/partials/theme_toggle.html" %}
         </div>
       </header>
-
-      <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 w-full max-w-[1500px] mx-auto">
-        {# ---------- Page header ---------- #}
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
-          <div class="min-w-0">
-            <p class="text-sm font-semibold text-fire">{% block kicker %}{% endblock %}</p>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">{% block heading %}{% endblock %}</h1>
-            <p class="text-muted mt-1">{% block subheading %}{% endblock %}</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">{% block header_actions %}{% endblock %}</div>
-        </div>
-
+      <div class="p-6">
         {% block content %}{% endblock %}
-      </main>
-    </div>
+      </div>
+    </main>
   </div>
-
-  {# Small pop-up message used by demo buttons (see showToast in app.js). #}
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
   {% include "dashboards/partials/i18n_script.html" %}
   {% block scripts %}{% endblock %}
 </body>

@@ -1,246 +1,89 @@
-/* Shared styles on top of Tailwind.
- *
- * Most styling is done with Tailwind classes in the templates. This file holds:
- *   - the colour tokens for light and dark mode, and
- *   - a few reusable pieces (cards, buttons, chips, tables, switches) used on many pages.
+/* Small shared styles on top of Tailwind. Colours match the presentation deck.
  *
  * Every colour is a CSS variable holding "R G B", so Tailwind classes such as
  * bg-card or text-muted switch automatically between light and dark mode.
- *
- * Sections: 1 colours · 2 base and Bangla text · 3 layout and navigation · 4 cards
- *           5 buttons and form fields · 6 chips, stats, KPIs · 7 tables · 8 switches
- *           9 charts and timelines · 10 landing page · 11 maps and placeholders
+ *   ink   = main text        muted = secondary text   line = borders
+ *   cream = page background  card  = panels/cards     side = sidebar (dark in both modes)
  */
-
-/* ---------- 1. Colours ---------- */
 :root {
-  --page: 250 250 250;   --card: 255 255 255;   --soft: 244 244 245;  --soft-hover: 228 228 231;
-  --line: 228 228 231;   --ink: 24 24 27;       --muted: 100 100 110; --night: 12 12 15;
-  --fire: 194 65 12;     --teal: 15 118 110;    --navy: 37 99 235;    --amber: 217 119 6;
+  --ink: 22 23 27;       --muted: 85 87 94;     --line: 226 221 211;
+  --cream: 246 243 236;  --card: 255 255 255;   --side: 22 23 27;
+  --fire: 194 65 12;     --teal: 15 110 102;    --navy: 46 90 136;   --amber: 242 183 5;
+  --soft: 239 236 230;   /* ghost buttons, grey chips */
+  --soft-hover: 229 225 216;
   color-scheme: light;
 }
 
 html.dark {
-  --page: 9 9 11;        --card: 24 24 27;      --soft: 39 39 42;     --soft-hover: 52 52 58;
-  --line: 39 39 42;      --ink: 244 244 245;    --muted: 161 161 170; --night: 9 9 11;
-  --fire: 251 146 60;    --teal: 45 212 191;    --navy: 96 165 250;   --amber: 251 191 36;
+  --ink: 236 234 229;    --muted: 160 162 170;  --line: 52 54 61;
+  --cream: 17 18 22;     --card: 27 28 33;      --side: 11 12 15;
+  --fire: 234 108 52;    --teal: 70 178 166;    --navy: 120 164 214; --amber: 242 183 5;
+  --soft: 40 42 48;
+  --soft-hover: 52 54 61;
   color-scheme: dark;    /* dark scrollbars, checkboxes and inputs */
 }
 
-/* ---------- 2. Base and Bangla text ---------- */
 body { transition: background-color .2s ease, color .2s ease; }
-::selection { background: rgb(var(--fire) / .2); }
 
-/* Bangla letters are taller than English ones, so give lines a little more room. */
-html[lang="bn"] body { line-height: 1.7; }
-html[lang="bn"] .leading-tight, html[lang="bn"] .leading-none, html[lang="bn"] .leading-snug { line-height: 1.4; }
-html[lang="bn"] .tracking-tight { letter-spacing: 0; }
+.nav-link { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border-radius: .5rem; color: rgba(255,255,255,.75); }
+.nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+.nav-active { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
+.dot { width: .55rem; height: .55rem; border-radius: 999px; display: inline-block; }
 
-/* ---------- 3. Layout and navigation ---------- */
-.nav-heading { padding: 1rem .75rem .35rem; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--muted)); }
-.nav-link { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; border-radius: .6rem; font-size: .875rem; font-weight: 500; color: rgb(var(--muted)); transition: background-color .15s, color .15s; }
-.nav-link svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
-.nav-link:hover { background: rgb(var(--soft)); color: rgb(var(--ink)); }
-.nav-active, .nav-active:hover { background: rgb(var(--fire) / .1); color: rgb(var(--fire)); font-weight: 600; }
+/* Chips: soft tinted background, strong text. Tints are the main colour at low opacity,
+   so they work on both light and dark cards. */
+.chip { display: inline-flex; align-items: center; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.chip-fire  { background: rgb(var(--fire) / .14);  color: rgb(var(--fire)); }
+.chip-amber { background: rgb(var(--amber) / .22); color: #8A6100; }
+.chip-teal  { background: rgb(var(--teal) / .14);  color: rgb(var(--teal)); }
+.chip-navy  { background: rgb(var(--navy) / .14);  color: rgb(var(--navy)); }
+.chip-gray  { background: rgb(var(--soft));        color: rgb(var(--muted)); }
+html.dark .chip-amber { color: #F5CB4A; }
 
-/* Logo mark: white flame on an orange square. */
-.logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: .7rem;
-             background: linear-gradient(135deg, #F97316, #C2410C); color: #fff; box-shadow: 0 4px 14px rgb(194 65 12 / .35); flex-shrink: 0; }
-.logo-mark svg { width: 1.25rem; height: 1.25rem; }
+.stat { background: rgb(var(--cream)); border-radius: .6rem; padding: .55rem .7rem; }
+.stat span { display: block; font-size: .7rem; color: rgb(var(--muted)); text-transform: uppercase; letter-spacing: .04em; }
+.stat b { display: block; margin-top: .1rem; }
 
-/* ---------- 4. Cards ---------- */
-.card { background: rgb(var(--card)); border: 1px solid rgb(var(--line)); border-radius: 1rem; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 1px 3px rgb(0 0 0 / .03); }
-html.dark .card { box-shadow: none; }
-.card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid rgb(var(--line)); }
-.card-title { font-size: 1rem; font-weight: 600; }
-.card-subtitle { font-size: .85rem; color: rgb(var(--muted)); margin-top: .1rem; }
-
-/* Round icon badge used in cards and KPI tiles. Colour comes from a text-* class. */
-.icon-badge { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .75rem;
-              background: rgb(var(--soft)); color: rgb(var(--muted)); flex-shrink: 0; }
-.icon-badge > svg { width: 1.25rem; height: 1.25rem; }
-.icon-badge.is-sm { width: 2rem; height: 2rem; border-radius: .6rem; }
-.icon-badge.is-sm > svg { width: 1rem; height: 1rem; }
-.icon-badge.is-fire  { background: rgb(var(--fire) / .12);  color: rgb(var(--fire)); }
-.icon-badge.is-amber { background: rgb(var(--amber) / .15); color: rgb(var(--amber)); }
-.icon-badge.is-teal  { background: rgb(var(--teal) / .12);  color: rgb(var(--teal)); }
-.icon-badge.is-navy  { background: rgb(var(--navy) / .12);  color: rgb(var(--navy)); }
-.icon-badge.is-gray  { background: rgb(var(--soft));        color: rgb(var(--muted)); }
-
-/* ---------- 5. Buttons and form fields ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; padding: .55rem 1rem; border-radius: .65rem;
-       font-weight: 600; font-size: .875rem; line-height: 1.25rem; border: 1px solid transparent; cursor: pointer; white-space: nowrap;
-       transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s; }
-.btn svg { width: 1rem; height: 1rem; }
-.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--fire) / .35); }
-.btn-sm { padding: .375rem .75rem; font-size: .8rem; }
-.btn-lg { padding: .75rem 1.25rem; font-size: .95rem; }
-.btn-fire { background: #C2410C; color: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .1); }   /* same orange in both modes: white text stays readable */
-.btn-fire:hover { background: #9A3412; }
-.btn-outline { background: rgb(var(--card)); border-color: rgb(var(--line)); color: rgb(var(--ink)); box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
-.btn-outline:hover { background: rgb(var(--soft)); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .55rem 1rem; border-radius: .6rem; font-weight: 600; font-size: .9rem; border: 1px solid transparent; cursor: pointer; }
+.btn-sm { padding: .35rem .75rem; font-size: .8rem; }
+.btn-fire { background: #C2410C; color: #fff; }   /* same orange in both modes for strong contrast with white text */
+.btn-fire:hover { background: #A8380A; }
+.btn-outline { border-color: rgb(var(--ink)); color: rgb(var(--ink)); background: rgb(var(--card)); }
+.btn-outline:hover { background: rgb(var(--cream)); }
 .btn-ghost { background: rgb(var(--soft)); color: rgb(var(--ink)); }
 .btn-ghost:hover { background: rgb(var(--soft-hover)); }
-.btn-on-dark { border-color: rgba(255,255,255,.25); color: #fff; background: rgba(255,255,255,.04); }
-.btn-on-dark:hover { background: rgba(255,255,255,.1); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-.field { width: 100%; border: 1px solid rgb(var(--line)); background: rgb(var(--card)); color: rgb(var(--ink)); border-radius: .6rem;
-         padding: .55rem .75rem; font-size: .9rem; box-shadow: 0 1px 2px rgb(0 0 0 / .04); transition: border-color .15s, box-shadow .15s; }
-.field::placeholder { color: rgb(var(--muted) / .8); }
-.field:focus { outline: none; border-color: rgb(var(--fire)); box-shadow: 0 0 0 3px rgb(var(--fire) / .2); }
-.field-label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+/* Light/dark toggle button */
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: .6rem; border: 1px solid rgb(var(--line)); color: rgb(var(--ink)); background: rgb(var(--card)); cursor: pointer; }
+.theme-toggle:hover { background: rgb(var(--soft)); }
+.theme-toggle .icon-sun { display: none; }
+html.dark .theme-toggle .icon-sun { display: block; }
+html.dark .theme-toggle .icon-moon { display: none; }
 
-/* Pop-up message at the bottom of the screen (see showToast in app.js). */
-.toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60; max-width: calc(100% - 2rem);
-         display: flex; align-items: center; gap: .6rem; background: rgb(var(--ink)); color: rgb(var(--card));
-         padding: .75rem 1.1rem; border-radius: .8rem; font-size: .9rem; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-
-/* Dialogs (pop-up windows) */
-dialog.modal { border: 1px solid rgb(var(--line)); background: rgb(var(--card)); color: rgb(var(--ink)); border-radius: 1.1rem; padding: 0;
-               width: 100%; box-shadow: 0 25px 60px rgba(0,0,0,.3); }
-dialog.modal::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(2px); }
-
-/* ---------- 6. Chips, stats and KPI tiles ---------- */
-/* Chips: tinted background, strong text. Add "chip-dot" for a small status dot. */
-.chip { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
-.chip-dot::before { content: ""; width: .4rem; height: .4rem; border-radius: 999px; background: currentColor; }
-.chip-fire  { background: rgb(var(--fire) / .1);   color: rgb(var(--fire)); }
-.chip-amber { background: rgb(var(--amber) / .14); color: #92400E; }
-.chip-teal  { background: rgb(var(--teal) / .1);   color: rgb(var(--teal)); }
-.chip-navy  { background: rgb(var(--navy) / .1);   color: rgb(var(--navy)); }
-.chip-gray  { background: rgb(var(--soft));        color: rgb(var(--muted)); }
-html.dark .chip-amber { color: rgb(var(--amber)); }
-
-/* Small label + value box inside a card. */
-.stat { background: rgb(var(--soft) / .7); border-radius: .7rem; padding: .6rem .75rem; }
-.stat span { display: block; font-size: .72rem; color: rgb(var(--muted)); }
-.stat b { display: block; margin-top: .1rem; font-weight: 600; }
-
-/* Bigger "key number" tile. Optional .icon-badge inside. */
-.kpi { background: rgb(var(--card)); border: 1px solid rgb(var(--line)); border-radius: 1rem; padding: 1.1rem 1.2rem; }
-html:not(.dark) .kpi { box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
-.kpi-label { display: block; font-size: .8rem; color: rgb(var(--muted)); }
-.kpi-value { display: block; font-size: 1.65rem; font-weight: 700; letter-spacing: -.01em; margin-top: .25rem; font-variant-numeric: tabular-nums; }
-.kpi-note { display: block; font-size: .75rem; color: rgb(var(--muted)); margin-top: .15rem; }
-
-/* Countdown pill: clock icon + seconds */
-.count-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .55rem; border-radius: 999px; background: rgb(var(--soft));
-              font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.count-pill svg { width: .85rem; height: .85rem; color: rgb(var(--muted)); }
-
-/* ---------- 7. Tables ---------- */
-.data-table { width: 100%; font-size: .875rem; border-collapse: collapse; }
-.data-table thead th { text-align: left; font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: rgb(var(--muted));
-                       background: rgb(var(--soft) / .6); padding: .65rem .75rem; border-bottom: 1px solid rgb(var(--line)); white-space: nowrap; }
-.data-table td { padding: .7rem .75rem; border-bottom: 1px solid rgb(var(--line)); vertical-align: middle; }
-.data-table tbody tr:last-child td { border-bottom: 0; }
-.data-table tbody tr:hover td { background: rgb(var(--soft) / .45); }
-.data-table th:first-child, .data-table td:first-child { padding-left: 1.25rem; }
-.data-table th:last-child, .data-table td:last-child { padding-right: 1.25rem; }
-
-/* ---------- 8. Switches ---------- */
-/* Light/dark switch: a pill with a sliding knob showing a sun or a moon. */
-.theme-switch { position: relative; display: inline-flex; align-items: center; width: 3.4rem; height: 1.9rem; border-radius: 999px; flex-shrink: 0;
-                background: rgb(var(--soft)); border: 1px solid rgb(var(--line)); cursor: pointer; transition: background-color .2s; }
-.theme-switch:focus-visible, .lang-switch:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--fire) / .35); }
-.theme-knob { position: absolute; top: .17rem; left: .2rem; width: 1.45rem; height: 1.45rem; border-radius: 999px; background: rgb(var(--card));
-              color: #D97706; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .25s ease; }
-.theme-knob svg { width: .9rem; height: .9rem; }
-.theme-knob .icon-moon { display: none; }
-html.dark .theme-knob { transform: translateX(1.45rem); color: #A5B4FC; background: #3F3F46; }
-html.dark .theme-knob .icon-sun { display: none; }
-html.dark .theme-knob .icon-moon { display: block; }
-
-/* Language switch: "EN | বাং" with a sliding white highlight under the active one. */
-.lang-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center; height: 1.9rem; padding: .15rem;
-               border-radius: 999px; background: rgb(var(--soft)); border: 1px solid rgb(var(--line)); font-size: .75rem; font-weight: 700; flex-shrink: 0; }
-.lang-switch::before { content: ""; position: absolute; top: .15rem; bottom: .15rem; left: .15rem; width: calc(50% - .15rem); border-radius: 999px;
-                       background: rgb(var(--card)); box-shadow: 0 1px 3px rgba(0,0,0,.18); transition: transform .25s ease; }
-.lang-switch[aria-checked="true"]::before { transform: translateX(100%); }
-.lang-switch span { position: relative; z-index: 1; padding: 0 .6rem; text-align: center; color: rgb(var(--muted)); }
-.lang-switch span.is-active { color: rgb(var(--ink)); }
-html.dark .lang-switch::before { background: #3F3F46; }
-
-/* Versions of both switches for the dark landing-page header. */
-.switch-on-dark { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); }
-.switch-on-dark span { color: rgba(255,255,255,.6); }
-.switch-on-dark span.is-active { color: #fff; }
-.switch-on-dark.lang-switch::before { background: rgba(255,255,255,.18); box-shadow: none; }
-
-/* ---------- 9. Bar charts and timelines ---------- */
-/* One row of partials/bar_list.html: label | bar | value. One colour for every bar. */
-.bar-row { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr 2.5rem; align-items: center; gap: .75rem; }
-.bar-track { height: .6rem; border-radius: 999px; background: rgb(var(--soft)); overflow: hidden; }
-.bar-fill { display: block; height: 100%; border-radius: 999px; background: rgb(var(--navy)); }
-
-/* Incident timeline: a dot per event on a vertical line. */
-.timeline li { position: relative; display: flex; flex-wrap: wrap; gap: .25rem .9rem; padding: .45rem 0 .45rem 1.6rem; }
-.timeline li::before { content: ""; position: absolute; left: .25rem; top: .95rem; width: .6rem; height: .6rem; border-radius: 999px;
-                       background: rgb(var(--card)); border: 2px solid rgb(var(--fire)); }
-.timeline li::after { content: ""; position: absolute; left: .52rem; top: 1.6rem; bottom: -.5rem; width: 2px; background: rgb(var(--line)); }
-.timeline li:last-child::after { display: none; }
-.timeline li:last-child::before { background: rgb(var(--fire)); }
-
-/* ---------- 10. Landing page ---------- */
-.section-kicker { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--fire)); }
-.section-title { font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; margin-top: .5rem; }
-.section-lead { font-size: 1.05rem; color: rgb(var(--muted)); margin-top: .75rem; max-width: 42rem; }
-html[lang="bn"] .section-title { letter-spacing: 0; line-height: 1.35; }
-
-/* Faint grid lines and an orange glow behind the hero. */
-.hero-bg {
-  background-color: rgb(var(--night));
-  background-image:
-    radial-gradient(60rem 30rem at 85% -10%, rgba(234, 88, 12, .28), transparent 60%),
-    radial-gradient(40rem 25rem at -10% 110%, rgba(220, 38, 38, .18), transparent 60%),
-    linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
-  background-size: auto, auto, 44px 44px, 44px 44px;
-}
-.text-gradient { background: linear-gradient(90deg, #FDBA74, #F97316 45%, #EF4444); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.step-number { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: .7rem;
-               background: rgb(var(--fire) / .12); color: rgb(var(--fire)); font-weight: 800; }
-.feature-card { display: flex; flex-direction: column; gap: .75rem; padding: 1.4rem; border-radius: 1.1rem; border: 1px solid rgb(var(--line));
-                background: rgb(var(--card)); transition: border-color .2s, transform .2s, box-shadow .2s; }
-a.feature-card:hover { border-color: rgb(var(--fire) / .6); transform: translateY(-2px); box-shadow: 0 10px 30px rgb(0 0 0 / .08); }
-
-/* ---------- 11. Maps and image placeholders ---------- */
 /* Dark map: invert the street tiles only (markers keep their real colours). */
-html.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
-html.dark .leaflet-container { background: #18181b; }
-html.dark .leaflet-control-attribution { background: rgba(24,24,27,.8); color: #a1a1aa; }
-html.dark .leaflet-control-attribution a { color: #60a5fa; }
-html.dark .leaflet-bar a { background: #18181b; color: #f4f4f5; border-color: #27272a; }
-html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip { background: #18181b; color: #f4f4f5; }
-.leaflet-container { font-family: inherit; }
-
-/* Number shown in the middle of each incident marker on the dispatch map. */
-.leaflet-tooltip.map-number { background: transparent; border: 0; box-shadow: none; color: #fff; font-weight: 800; padding: 0; }
-.leaflet-tooltip.map-number::before { display: none; }
+html.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+html.dark .leaflet-container { background: #1b1c20; }
+html.dark .leaflet-control-attribution { background: rgba(27,28,33,.8); color: #a0a2aa; }
+html.dark .leaflet-control-attribution a { color: #78a4d6; }
+html.dark .leaflet-bar a { background: #1b1c20; color: #eceae5; border-color: #34363d; }
+html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip { background: #1b1c20; color: #eceae5; }
 
 /* Stand-in for a camera snapshot until real images come from the AI service. */
 .snapshot-placeholder {
   position: absolute; inset: 0;
   background:
-    radial-gradient(circle at 55% 62%, rgba(255,190,60,.95) 0, rgba(240,90,20,.85) 8%, rgba(120,30,10,0) 25%),
-    radial-gradient(circle at 50% 120%, rgba(0,0,0,.6), transparent 60%),
-    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #2a2b30 0%, #16171a 100%);
+    radial-gradient(circle at 55% 62%, rgba(255,170,40,.95) 0, rgba(240,90,20,.85) 9%, rgba(120,30,10,.0) 26%),
+    linear-gradient(180deg, #2a2b30 0%, #1b1c20 100%);
 }
-/* "Live feed" look: the flame flickers a little. */
-.snapshot-placeholder.is-live { animation: flicker 1.2s infinite alternate; }
-@keyframes flicker { from { filter: brightness(1); } to { filter: brightness(1.25) saturate(1.2); } }
 
-/* Pulsing red dot for "live" labels. */
-.live-dot { width: .5rem; height: .5rem; border-radius: 999px; background: #EF4444; box-shadow: 0 0 0 0 rgba(239,68,68,.6); animation: pulse 1.6s infinite; }
-@keyframes pulse { 70% { box-shadow: 0 0 0 .45rem rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
-@media (prefers-reduced-motion: reduce) { .snapshot-placeholder.is-live, .live-dot { animation: none; } }
-
-/* Stand-in for an uploaded floor plan: a light grid with a border. */
-.floorplan-placeholder {
-  background-color: rgb(var(--soft) / .6);
-  background-image: linear-gradient(rgb(var(--line)) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--line)) 1px, transparent 1px);
-  background-size: 16px 16px;
-  border: 1px dashed rgb(var(--muted) / .5);
-}
+/* Language switch "EN | বাং": a sliding highlight sits under the active language. */
+.lang-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center; height: 2.25rem; padding: .2rem;
+               border-radius: 999px; background: rgb(var(--soft)); border: 1px solid rgb(var(--line)); font-size: .75rem; font-weight: 700; flex-shrink: 0; }
+.lang-switch::before { content: ""; position: absolute; top: .2rem; bottom: .2rem; left: .2rem; width: calc(50% - .2rem); border-radius: 999px;
+                       background: rgb(var(--card)); box-shadow: 0 1px 3px rgba(0,0,0,.18); transition: transform .25s ease; }
+.lang-switch[aria-checked="true"]::before { transform: translateX(100%); }
+.lang-switch span { position: relative; z-index: 1; padding: 0 .65rem; text-align: center; color: rgb(var(--muted)); }
+.lang-switch span.is-active { color: rgb(var(--ink)); }
+.lang-switch:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--fire) / .35); }
+html.dark .lang-switch::before { background: rgb(var(--soft-hover)); }
