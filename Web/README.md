@@ -37,6 +37,26 @@ same page.
 - A text with no Bangla entry is shown in English, so a missing one never breaks a page.
 - Names of people, sites, zones and materials are user data and are shown as typed.
 
+## Works offline
+
+Pages need no internet, which helps for demos in class:
+
+- **Tailwind** is pre-built into `dashboards/static/dashboards/css/tailwind.css` (only the
+  classes our templates use).
+- **Leaflet** (the map code) is stored in `dashboards/static/dashboards/vendor/leaflet/`.
+- Only the **street map** behind the dispatch markers needs internet; without it the page
+  says so and the markers still show the locations.
+
+**After adding new Tailwind classes** to a template, rebuild the CSS (needs Node.js), from
+the `Web` folder:
+
+```bat
+npx tailwindcss@3.4.16 -c tailwind/tailwind.config.js -i tailwind/input.css -o dashboards/static/dashboards/css/tailwind.css --minify
+```
+
+No Node.js? Put `TAILWIND_CDN=True` in `.env` and the pages load Tailwind from the internet
+instead, which picks up any class. Rebuild the CSS before committing so offline still works.
+
 ## Run it locally (Windows)
 
 From the repo root (`F:\327_Project`):
@@ -50,8 +70,8 @@ cd Web
 python manage.py runserver
 ```
 
-Then open http://127.0.0.1:8000/. Needs Python 3.12 or newer and an internet connection
-(Tailwind, Leaflet and map tiles load from CDNs).
+Then open http://127.0.0.1:8000/. Needs Python 3.12 or newer. Internet is only needed for
+the street map on the dispatch board.
 
 ## For the backend (Fuad)
 

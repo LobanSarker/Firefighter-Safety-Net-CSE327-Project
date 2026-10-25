@@ -74,6 +74,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 # English / Bangla switch: adds `lang` and the JavaScript strings to every page.
                 "dashboards.context_processors.language",
+                "dashboards.context_processors.assets",   # offline CSS or Tailwind CDN
             ],
             # Load the {% t %} and {% num %} language tags in every template without {% load %}.
             "builtins": ["dashboards.templatetags.lang_tags"],
@@ -130,6 +131,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+
+# Pages use the pre-built dashboards/static/dashboards/css/tailwind.css, so they work with
+# no internet. Set TAILWIND_CDN=True in .env to load Tailwind from the internet instead
+# (handy while adding new Tailwind classes without rebuilding the CSS).
+TAILWIND_CDN = os.getenv("TAILWIND_CDN", "False") == "True"
 
 
 # Email

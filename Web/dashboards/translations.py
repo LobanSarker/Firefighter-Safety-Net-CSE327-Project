@@ -148,6 +148,7 @@ BANGLA = {
     "spreading": "ছড়াচ্ছে",
     "stable": "স্থির",
     "Station officer": "স্টেশন অফিসার",
+    "Street map needs internet. Markers still show the locations.": "রাস্তার ম্যাপের জন্য ইন্টারনেট লাগবে। চিহ্নগুলো তবুও অবস্থান দেখাচ্ছে।",
     "Status": "অবস্থা",
     "Team A": "টিম A",
     "Team B": "টিম B",

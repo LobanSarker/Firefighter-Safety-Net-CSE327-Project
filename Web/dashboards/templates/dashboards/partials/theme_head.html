@@ -10,10 +10,14 @@
     document.documentElement.classList.toggle("dark", dark);
   })();
 </script>
-{# Tailwind Play CDN for development. Later we can switch to a compiled CSS file. #}
+{% comment %} Tailwind: a pre-built CSS file, so pages look right with no internet.
+   After adding new Tailwind classes, rebuild it (see Web/README.md), or set
+   TAILWIND_CDN=True in .env to load Tailwind from the internet instead. {% endcomment %}
+{% if tailwind_cdn %}
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script>
-  // Colours are CSS variables (see app.css), so one class like bg-card works in both themes.
+  // Same settings as Web/tailwind/tailwind.config.js. Colours are CSS variables (see app.css),
+  // so one class like bg-card works in both themes.
   const c = (name) => `rgb(var(--${name}) / <alpha-value>)`;
   tailwind.config = {
     darkMode: "class",
@@ -29,4 +33,7 @@
     },
   };
 </script>
+{% else %}
+<link rel="stylesheet" href="{% static 'dashboards/css/tailwind.css' %}">
+{% endif %}
 <link rel="stylesheet" href="{% static 'dashboards/css/app.css' %}">

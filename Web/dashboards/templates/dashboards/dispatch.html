@@ -1,15 +1,22 @@
 {% extends "dashboards/base.html" %}
+{% load static %}
 {% block title %}{% t "Dispatch board" %} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t station.name %}{% endblock %}
 {% block heading %}{% t "Dispatch board" %}{% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {# Leaflet 1.9.4 is stored in static/, so the map code works with no internet. #}
+  <link rel="stylesheet" href="{% static 'dashboards/vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
 {% block content %}
 <div class="grid xl:grid-cols-3 gap-6">
   <section class="xl:col-span-2 rounded-2xl overflow-hidden border border-line bg-card flex">
-    <div id="map" class="flex-1 min-h-[520px]"></div>
+    <div class="flex-1 relative">
+      <div id="map" class="absolute inset-0 min-h-[520px]"></div>
+      <p id="map-offline" class="hidden absolute top-3 left-14 z-[1000] text-xs font-semibold bg-card/90 text-muted border border-line rounded-lg px-3 py-1.5">
+        {% t "Street map needs internet. Markers still show the locations." %}
+      </p>
+    </div>
   </section>
 
   <section class="space-y-4">
@@ -74,15 +81,18 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'dashboards/vendor/leaflet/leaflet.js' %}"></script>
 <script>
   const incidents = JSON.parse(document.getElementById("incidents-data").textContent);
   const station = JSON.parse(document.getElementById("station-data").textContent);
   const map = L.map("map").setView([station.lat, station.lng], 14);
   // OpenStreetMap tiles. They need the page's origin as Referer; see SECURE_REFERRER_POLICY in settings.py.
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
   }).addTo(map);
+  // The street map itself comes from the internet. Without it, the markers still show
+  // where everything is; tell the viewer why the background is blank.
+  tiles.once("tileerror", () => document.getElementById("map-offline").classList.remove("hidden"));
 
   L.circleMarker([station.lat, station.lng], { radius: 9, color: "#2E5A88", fillOpacity: 0.9 })
     .addTo(map).bindPopup(`<b>${t(station.name)}</b>`);
