@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% t "Check your email" %} · Firefighter Safety Net</title>
+  {% include "dashboards/partials/theme_head.html" %}
+</head>
+<body class="bg-page text-ink font-sans antialiased">
+  <main class="min-h-screen max-w-xl mx-auto px-4 py-12 flex items-center">
+    <section class="card p-7 sm:p-10 w-full text-center">
+      <span class="icon-badge is-teal mx-auto">{% icon "check" %}</span>
+      <h1 class="text-2xl font-bold mt-4">{% t "Check your email" %}</h1>
+      <p class="text-muted mt-2">{% t "If this address can be registered, account setup instructions were sent to {email}." email=email %}</p>
+      <p class="text-sm text-muted mt-4">{% t "The link expires after {hours} hours. In local development, the email appears in the runserver terminal." hours=ttl_hours %}</p>
+      <a href="{% url 'dashboards:login' %}" class="btn btn-outline mt-6">{% t "Back to sign in" %}</a>
+    </section>
+  </main>
+  {% include "dashboards/partials/i18n_script.html" %}
+</body>
+</html>

@@ -51,7 +51,8 @@
             </div>
             <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "login" %}{% t "Sign in" %}</button>
           </form>
-          <p class="mt-6 text-xs text-muted">{% t "Contact your platform administrator if you need an account or role change." %}</p>
+          <p class="mt-6 text-sm text-muted">{% t "Need an owner account?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:owner_signup' %}">{% t "Sign up as an owner or manager" %}</a></p>
+          <p class="mt-3 text-xs text-muted">{% t "Contact your platform administrator if you need an account or role change." %}</p>
         </div>
       </div>
     </section>

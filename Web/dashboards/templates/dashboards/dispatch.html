@@ -18,7 +18,11 @@
 {% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6" data-incident-updates-url="{% url 'dashboards:api_dispatch_incident_updates' station.id %}">
+  <div class="xl:col-span-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+    <p data-dispatch-network-status>{% t "Incident briefings are saved in this tab for offline reference when this board is opened online." %}</p>
+    <a class="underline" href="{% static 'dashboards/offline.html' %}">{% t "Open saved offline briefing" %}</a>
+  </div>
 
   {# ---------- Map + activity ---------- #}
   <div class="xl:col-span-2 space-y-6 min-w-0">
@@ -78,6 +82,43 @@
           {% if can_assign %}<button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}" data-api-url="{% url 'dashboards:api_assign_teams' inc.id %}">{% icon "users" %}{% t "Assign" %}</button>{% endif %}
         </div>
       </div>
+      <details class="mt-3 border-t border-line pt-3">
+        <summary class="cursor-pointer text-sm font-semibold">{% t "Incident updates" %} <span class="text-muted font-normal">· <span data-incident-update-count="{{ inc.id }}">{% num inc.updates|length %}</span></span></summary>
+        <div class="space-y-3 mt-3">
+          <div class="space-y-3" data-incident-updates-for="{{ inc.id }}">
+            {% for update in inc.updates %}
+            <article class="rounded-lg bg-soft p-3 text-sm" data-update-item="{{ update.id }}">
+              <div class="flex items-start justify-between gap-2"><b>{{ update.author }}</b><time class="text-xs text-muted whitespace-nowrap">{% num update.created_at|date:"d/m/Y H:i" %}</time></div>
+              <p class="mt-1 whitespace-pre-line">{{ update.message }}</p>
+              <div class="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                <span>{% num update.ack_count %} {% t "acknowledged" %}</span>
+                {% if can_communicate and not update.acknowledged %}<form method="post" action="{% url 'dashboards:acknowledge_incident_update' update.id %}" data-incident-update-ack><input type="hidden" data-ack-api-url="{% url 'dashboards:api_acknowledge_incident_update' update.id %}">{% csrf_token %}<button type="submit" class="btn btn-outline btn-sm">{% t "Acknowledge" %}</button></form>{% endif %}
+              </div>
+            </article>
+            {% empty %}<p class="text-sm text-muted" data-empty-updates>{% t "No incident updates have been posted." %}</p>{% endfor %}
+          </div>
+          {% if can_communicate %}
+          <form method="post" action="{% url 'dashboards:post_incident_update' inc.id %}" class="space-y-2 border-t border-line pt-3">
+            {% csrf_token %}
+            <label class="field-label" for="incident-update-{{ inc.id }}">{% t "Post a timestamped update" %}</label>
+            <textarea id="incident-update-{{ inc.id }}" class="field" name="message" maxlength="1000" rows="2" required></textarea>
+            <button type="submit" class="btn btn-outline btn-sm">{% t "Post update" %}</button>
+          </form>
+          {% endif %}
+        </div>
+      </details>
+      {% if can_assign %}
+      <details class="mt-3 border-t border-line pt-3">
+        <summary class="cursor-pointer text-sm font-semibold">{% t "Close incident and record review" %}</summary>
+        <form method="post" action="{% url 'dashboards:close_incident' inc.id %}" class="space-y-3 mt-3">
+          {% csrf_token %}
+          <div><label class="field-label" for="closeout-outcome-{{ inc.id }}">{% t "Outcome" %}</label><select class="field" id="closeout-outcome-{{ inc.id }}" name="outcome" required>{% for value, label in incident_outcomes %}<option value="{{ value }}">{% t label %}</option>{% endfor %}</select></div>
+          <div><label class="field-label" for="closeout-summary-{{ inc.id }}">{% t "Closeout summary" %}</label><textarea class="field" id="closeout-summary-{{ inc.id }}" name="summary" rows="3" maxlength="2000" required></textarea></div>
+          <div><label class="field-label" for="closeout-review-{{ inc.id }}">{% t "After-action notes" %}</label><textarea class="field" id="closeout-review-{{ inc.id }}" name="after_action_notes" rows="3" maxlength="4000"></textarea></div>
+          <button type="submit" class="btn btn-fire btn-sm">{% t "Close incident" %}</button>
+        </form>
+      </details>
+      {% endif %}
     </article>
     {% endfor %}
 
@@ -96,6 +137,23 @@
         {% endfor %}
       </div>
     </section>
+    {% if can_invite_firefighters %}
+    <section class="card p-5 space-y-3">
+      <div>
+        <h2 class="card-title">{% t "Add a firefighter" %}</h2>
+        <p class="card-subtitle">{% t "Invite a firefighter to" %} {{ station.name }}. {% t "They will receive an email link to create their account." %}</p>
+      </div>
+      <form method="post" action="{% url 'dashboards:invite_firefighter' %}" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="field-label" for="firefighter-email">{% t "Email" %}</label><input class="field" id="firefighter-email" type="email" name="email" required maxlength="254"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="field-label" for="firefighter-first">{% t "First name" %}</label><input class="field" id="firefighter-first" name="first_name" maxlength="150"></div>
+          <div><label class="field-label" for="firefighter-last">{% t "Last name" %}</label><input class="field" id="firefighter-last" name="last_name" maxlength="150"></div>
+        </div>
+        <button type="submit" class="btn btn-outline btn-sm">{% icon "users" %}{% t "Send firefighter setup email" %}</button>
+      </form>
+    </section>
+    {% endif %}
   </div>
 </div>
 

@@ -64,17 +64,32 @@
     {# ---------- 3. Users and roles ---------- #}
     <section class="card overflow-hidden">
       <div class="card-header">
-        <div><h2 class="card-title">{% t "Users and roles" %}</h2><p class="card-subtitle">{% t "Change a role from the list." %}</p></div>
+        <div><h2 class="card-title">{% t "Users and roles" %}</h2><p class="card-subtitle">{% t "Invite a user or change an existing account's role." %}</p></div>
         {# Filter: app.js hides rows whose role doesn't match. #}
         <select id="role-filter" class="field !w-auto !py-1.5 text-sm" aria-label="{% t 'Filter by role' %}">
           <option value="">{% t "All roles" %}</option>
           {% for r in roles %}<option value="{{ r }}">{% t r %}</option>{% endfor %}
         </select>
       </div>
+      <form method="post" action="{% url 'dashboards:invite_user' %}" class="mx-5 my-4 rounded-xl border border-line bg-soft/40 p-4 space-y-3">
+        {% csrf_token %}
+        <h3 class="font-semibold">{% t "Invite a user" %}</h3>
+        <p class="text-sm text-muted">{% t "The user receives a time-limited link to choose a username and password. Owners can add optional business details and a supporting document." %}</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="text-sm">{% t "Email" %}{{ invite_form.email }}</label>
+          <label class="text-sm">{% t "Role" %}{{ invite_form.role }}</label>
+          <label class="text-sm">{% t "First name" %}{{ invite_form.first_name }}</label>
+          <label class="text-sm">{% t "Last name" %}{{ invite_form.last_name }}</label>
+          <label class="text-sm">{% t "Fire station" %}{{ invite_form.station }}</label>
+          <label class="text-sm">{% t "Assigned site for guard" %}{{ invite_form.site }}</label>
+        </div>
+        {% if invite_form.errors %}<div class="text-sm text-fire" role="alert">{{ invite_form.errors }}</div>{% endif %}
+        <button type="submit" class="btn btn-fire btn-sm">{% icon "users" %}{% t "Send setup email" %}</button>
+      </form>
       <div class="overflow-x-auto">
         <table class="data-table">
           <thead>
-            <tr><th>{% t "Name" %}</th><th>{% t "Role" %}</th><th>{% t "Status" %}</th></tr>
+            <tr><th>{% t "Name" %}</th><th>{% t "Role" %}</th><th>{% t "Assignment" %}</th><th>{% t "Status" %}</th><th>{% t "Information" %}</th></tr>
           </thead>
           <tbody>
             {% for u in users %}
@@ -83,15 +98,33 @@
                 <div class="flex items-center gap-3">
                   {# Initials avatar #}
                   <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-fire/10 text-fire text-xs font-bold">{{ u.name|slice:":1" }}</span>
-                  <div class="min-w-0"><p class="font-medium">{{ u.name }}</p><p class="text-xs text-muted">{% t u.site %}</p></div>
+                  <div class="min-w-0"><p class="font-medium">{{ u.name }}</p><p class="text-xs text-muted">{{ u.email }}{% if u.site != "—" %} · {% t u.site %}{% endif %}</p></div>
                 </div>
               </td>
               <td>
-                  <select class="field !py-1.5 text-sm min-w-[10rem]" data-role-select data-user-id="{{ u.id }}" data-name="{{ u.name }}" data-api-url="{% url 'dashboards:api_change_user_role' u.id %}" aria-label="{% t 'Role' %}: {{ u.name }}">
+                  <select class="field !py-1.5 text-sm min-w-[10rem]" data-role-select data-user-id="{{ u.id }}" data-name="{{ u.name }}" data-api-url="{% url 'dashboards:api_change_user_role' u.id %}" aria-label="{% t 'Role' %}: {{ u.name }}" {% if u.pending_setup %}disabled title="{% t 'Complete account setup before changing this role.' %}"{% endif %}>
                   {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{% t r %}</option>{% endfor %}
                 </select>
               </td>
-              <td>{% if u.active %}<span class="chip chip-teal chip-dot">{% t "Active" %}</span>{% else %}<span class="chip chip-gray chip-dot">{% t "Disabled" %}</span>{% endif %}</td>
+              <td class="min-w-[12rem] space-y-1">
+                <div data-station-scope-wrap {% if u.role != "Station officer" and u.role != "Firefighter" or u.pending_setup %}class="hidden"{% endif %}>
+                  <label class="sr-only" for="user-station-{{ u.id }}">{% t "Fire station" %}</label>
+                  <select id="user-station-{{ u.id }}" class="field !py-1.5 text-xs" data-station-scope {% if u.pending_setup %}disabled{% endif %}>
+                    <option value="">{% t "Select station" %}</option>
+                    {% for station in stations %}<option value="{{ station.id }}" {% if station.id == u.station_id %}selected{% endif %}>{{ station.name }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div data-site-scope-wrap {% if u.role != "Security guard" or u.pending_setup %}class="hidden"{% endif %}>
+                  <label class="sr-only" for="user-site-{{ u.id }}">{% t "Guard site" %}</label>
+                  <select id="user-site-{{ u.id }}" class="field !py-1.5 text-xs" data-site-scope {% if u.pending_setup %}disabled{% endif %}>
+                    <option value="">{% t "Select guard site" %}</option>
+                    {% for site in sites %}<option value="{{ site.id }}" {% if site.id == u.guard_site_id %}selected{% endif %}>{{ site.name }}</option>{% endfor %}
+                  </select>
+                </div>
+                <span data-no-scope class="text-xs text-muted {% if u.role == 'Station officer' or u.role == 'Firefighter' or u.role == 'Security guard' or u.pending_setup %}hidden{% endif %}">{% t "Not required" %}</span>
+              </td>
+              <td>{% if u.pending_setup %}<span class="chip chip-amber chip-dot">{% t "Setup pending" %}</span>{% elif u.active %}<span class="chip chip-teal chip-dot">{% t "Active" %}</span>{% else %}<span class="chip chip-gray chip-dot">{% t "Disabled" %}</span>{% endif %}</td>
+              <td>{% if u.has_document %}<a class="text-fire underline" href="{% url 'dashboards:owner_document_download' u.id %}">{% t "Download owner document" %}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>

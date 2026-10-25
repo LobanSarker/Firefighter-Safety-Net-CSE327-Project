@@ -10,22 +10,27 @@ from datetime import timedelta
 from statistics import median
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.utils import DatabaseError
 from django.utils import timezone
 
 from .models import (
     Alert,
+    AccountSetup,
     AuditEvent,
     Device,
+    DeviceMaintenance,
     FireStation,
     Hazard,
     HazardClass,
     Incident,
+    IncidentUpdate,
+    OwnerProfile,
     ResponseTeam,
     Site,
     SiteMembership,
     SiteVerification,
+    StationMembership,
 )
 from .permissions import ROLE_NAMES
 
@@ -48,8 +53,10 @@ STATUS_LABELS = {
     "false_alarm": "False alarm",
     "cancelled": "Cancelled by guard",
     "escalated": "Incident open at station",
+    "closed": "Incident closed",
 }
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
+DEVICE_STALE_AFTER = timedelta(minutes=15)
 
 
 def _dataset(key):
@@ -160,6 +167,195 @@ def site(site_id, user=None):
     return _site_dict(found, critical_total(), prices(), sensors_per_board())
 
 
+def device_health_status(device, now=None):
+    """Classify a device from its heartbeat and zone status; missing heartbeats are stale."""
+    now = now or timezone.now()
+    if not device.online or (device.zone_id and device.zone.offline):
+        return "offline"
+    if device.last_seen is None or device.last_seen < now - DEVICE_STALE_AFTER:
+        return "stale"
+    return "online"
+
+
+def _annotate_device_health(devices):
+    now = timezone.now()
+    for device in devices:
+        device.health_status = device_health_status(device, now)
+    return devices
+
+
+def site_devices(site_id):
+    """Return all site devices with their live health labels for owner maintenance."""
+    devices = list(
+        Device.objects.filter(site_id=site_id).select_related("zone").order_by("identifier")
+    )
+    return _annotate_device_health(devices)
+
+
+def camera_devices(site_id):
+    """Return configured cameras and their browser stream settings for an owner view."""
+    return _annotate_device_health(list(
+        Device.objects.filter(site_id=site_id, kind=Device.Kind.CAMERA)
+        .select_related("zone").order_by("identifier")
+    ))
+
+
+def heat_sensor_devices(site_id):
+    """Return each heat sensor with its latest database reading and device heartbeat."""
+    return _annotate_device_health(list(
+        Device.objects.filter(site_id=site_id, kind=Device.Kind.HEAT_SENSOR)
+        .select_related("zone").order_by("identifier")
+    ))
+
+
+def site_sensor_readings(site):
+    """Return the latest stored heat values for one already-authorized site."""
+    readings = []
+    for device in Device.objects.filter(
+        site=site, kind=Device.Kind.HEAT_SENSOR,
+    ).select_related("zone").order_by("identifier"):
+        last_seen = timezone.localtime(device.last_seen).isoformat() if device.last_seen else None
+        health = device_health_status(device)
+        readings.append({
+            "id": device.pk,
+            "health": health,
+            "online": health == "online",
+            "temperature": device.zone.temperature if device.zone_id else None,
+            "last_seen": last_seen,
+            "simulated": device.zone.simulated if device.zone_id else False,
+        })
+    return readings
+
+
+def site_device_health(site):
+    """Return camera and sensor heartbeat state for the monitoring panel."""
+    rows = []
+    devices = Device.objects.filter(
+        site=site, kind__in=(Device.Kind.CAMERA, Device.Kind.HEAT_SENSOR),
+    ).select_related("zone").order_by("identifier")
+    for device in devices:
+        rows.append({
+            "id": device.pk,
+            "health": device_health_status(device),
+            "last_seen": timezone.localtime(device.last_seen).isoformat() if device.last_seen else None,
+        })
+    return rows
+
+
+def device_maintenance_history(site_id, limit=20):
+    """Show recent maintenance records without exposing another site's devices."""
+    return DeviceMaintenance.objects.filter(
+        device__site_id=site_id,
+    ).select_related("device", "performed_by").order_by("-performed_at", "-id")[:limit]
+
+
+def site_guard_access(site_id):
+    """Separate active guard memberships from invitations that still need setup."""
+    active = SiteMembership.objects.filter(
+        site_id=site_id, role=SiteMembership.Role.GUARD,
+    ).select_related("user").order_by("user__last_name", "user__first_name", "user__username")
+    pending = AccountSetup.objects.filter(
+        site_id=site_id,
+        role="Security guard",
+        accepted_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).select_related("user").order_by("-created_at")
+    return {
+        "active": [
+            {"name": membership.user.get_full_name() or membership.user.get_username(),
+             "email": membership.user.email, "active": membership.user.is_active}
+            for membership in active
+        ],
+        "pending": [setup.user.email for setup in pending],
+    }
+
+
+def guard_monitoring_sites(user):
+    """Return camera and heat-sensor devices only for sites assigned to this guard."""
+    sites = Site.objects.all() if user.is_superuser else Site.objects.filter(
+        memberships__user=user,
+        memberships__role=SiteMembership.Role.GUARD,
+    ).distinct()
+    sites = sites.prefetch_related(
+        Prefetch("devices", queryset=Device.objects.select_related("zone").order_by("identifier"))
+    ).order_by("name")
+    result = []
+    for site in sites:
+        devices = list(site.devices.all())
+        _annotate_device_health(devices)
+        result.append({
+            "site": site,
+            "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
+            "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
+        })
+    return result
+
+
+def firefighter_monitoring_station_ids(user):
+    """Return station IDs the firefighter is assigned to; superusers can inspect all."""
+    if user.is_superuser:
+        return list(FireStation.objects.values_list("pk", flat=True))
+    return list(user.station_memberships.filter(
+        role=StationMembership.Role.FIREFIGHTER,
+    ).values_list("station_id", flat=True))
+
+
+def firefighter_service_station(user, site):
+    """Resolve an approved owner site to its nearest station if the user serves it."""
+    if site.verification_status != Site.VerificationStatus.APPROVED:
+        return None
+    station_ids = set(firefighter_monitoring_station_ids(user))
+    stations = list(FireStation.objects.all())
+    if not station_ids or not stations:
+        return None
+    nearest = min(
+        stations,
+        key=lambda station: distance_km(site.lat, site.lng, station.lat, station.lng),
+    )
+    return nearest if nearest.pk in station_ids else None
+
+
+def firefighter_monitoring_is_idle(station_ids):
+    """Require no active incident at any station assigned to this firefighter."""
+    return bool(station_ids) and not Incident.objects.filter(
+        station_id__in=station_ids,
+        status=Incident.Status.ACTIVE,
+    ).exists()
+
+
+def firefighter_monitoring_sites(user):
+    """List approved sites served by the firefighter, only while their stations are idle."""
+    station_ids = firefighter_monitoring_station_ids(user)
+    if not firefighter_monitoring_is_idle(station_ids):
+        return {"idle": False, "sites": []}
+
+    stations = list(FireStation.objects.all())
+    if not station_ids or not stations:
+        return {"idle": False, "sites": []}
+    station_ids = set(station_ids)
+    result = []
+    site_query = Site.objects.filter(
+        verification_status=Site.VerificationStatus.APPROVED,
+    ).prefetch_related(
+        Prefetch("devices", queryset=Device.objects.select_related("zone").order_by("identifier"))
+    ).order_by("name")
+    for site in site_query:
+        nearest = min(
+            stations,
+            key=lambda station: distance_km(site.lat, site.lng, station.lat, station.lng),
+        )
+        if nearest.pk not in station_ids:
+            continue
+        devices = list(site.devices.all())
+        _annotate_device_health(devices)
+        result.append({
+            "site": site,
+            "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
+            "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
+        })
+    return {"idle": True, "sites": result}
+
+
 def zone_templates():
     return _dataset("zone_templates")
 
@@ -257,6 +453,7 @@ def control_room_metrics():
             Alert.Status.FALSE_ALARM,
             Alert.Status.CANCELLED,
             Alert.Status.ESCALATED,
+            Alert.Status.CLOSED,
         ),
         updated_at__date=today,
     ).count()
@@ -297,9 +494,11 @@ def station(user=None):
     return {"id": obj.pk, "name": obj.name, "code": obj.code, "lat": obj.lat, "lng": obj.lng}
 
 
-def incidents(station_id=None):
+def incidents(station_id=None, user=None):
     now = timezone.now()
-    query = Incident.objects.filter(status=Incident.Status.ACTIVE).select_related("site", "station").prefetch_related("hazards", "teams")
+    query = Incident.objects.filter(status=Incident.Status.ACTIVE).select_related("site", "station").prefetch_related(
+        "hazards", "teams", "updates__author", "updates__acknowledgements",
+    )
     if station_id is not None:
         query = query.filter(station_id=station_id)
     result = []
@@ -308,9 +507,21 @@ def incidents(station_id=None):
             {"material": h.material, "hazard_class": h.hazard_class, "quantity": h.quantity, "zone": h.zone_name}
             for h in incident.hazards.all()
         ]
+        updates = []
+        for update in list(incident.updates.all())[:5]:
+            acknowledgements = list(update.acknowledgements.all())
+            updates.append({
+                "id": update.pk,
+                "author": update.author.get_full_name() or update.author.get_username(),
+                "message": update.message,
+                "created_at": timezone.localtime(update.created_at),
+                "acknowledged": any(ack.user_id == getattr(user, "pk", None) for ack in acknowledgements),
+                "ack_count": len(acknowledgements),
+            })
         result.append({
             "id": incident.pk,
             "site": incident.site_name,
+            "address": incident.site.address if incident.site_id else "",
             "type": incident.incident_type,
             "zone": incident.zone_name,
             "lat": incident.lat,
@@ -322,10 +533,36 @@ def incidents(station_id=None):
             "hazards": hazards,
             "badges": sorted({h["hazard_class"] for h in hazards}),
             "teams": [team.name for team in incident.teams.all()],
+            "updates": updates,
+            "created_at": timezone.localtime(incident.created_at),
             "exits": incident.exits,
             "distance_km": distance_km(incident.station.lat, incident.station.lng, incident.lat, incident.lng),
         })
     return sorted(result, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["distance_km"]))
+
+
+def incident_updates(station_id, user):
+    """Return only the latest messages and read receipts for active station incidents."""
+    recent_updates = IncidentUpdate.objects.select_related("author").prefetch_related("acknowledgements")
+    incidents_for_station = Incident.objects.filter(
+        station_id=station_id,
+        status=Incident.Status.ACTIVE,
+    ).prefetch_related(Prefetch("updates", queryset=recent_updates, to_attr="recent_updates"))
+    result = []
+    for incident in incidents_for_station:
+        updates = []
+        for update in incident.recent_updates[:5]:
+            acknowledgements = list(update.acknowledgements.all())
+            updates.append({
+                "id": update.pk,
+                "author": update.author.get_full_name() or update.author.get_username(),
+                "message": update.message,
+                "created_at": timezone.localtime(update.created_at).isoformat(),
+                "acknowledged": any(ack.user_id == user.pk for ack in acknowledgements),
+                "ack_count": len(acknowledgements),
+            })
+        result.append({"incident_id": incident.pk, "updates": updates})
+    return result
 
 
 def teams(station_id=None):
@@ -339,13 +576,23 @@ def teams(station_id=None):
     ]
 
 
-def incident_log(station_id=None):
+def incident_log(station_id=None, search=""):
     query = Incident.objects.select_related("station").prefetch_related("audit_events", "teams")
     if station_id is not None:
         query = query.filter(station_id=station_id)
+    if search:
+        query = query.filter(
+            Q(site_name__icontains=search)
+            | Q(zone_name__icontains=search)
+            | Q(incident_type__icontains=search)
+            | Q(source__icontains=search)
+            | Q(closeout_outcome__icontains=search)
+            | Q(closeout_summary__icontains=search)
+            | Q(after_action_notes__icontains=search)
+        )
     result = []
     for incident in query.order_by("-created_at"):
-        events = incident.audit_events.order_by("created_at")
+        events = list(incident.audit_events.order_by("created_at"))
         timeline = [
             (
                 timezone.localtime(event.created_at).strftime("%H:%M:%S"),
@@ -354,14 +601,25 @@ def incident_log(station_id=None):
             )
             for event in events
         ]
+        close_event = next((event for event in reversed(events) if event.action == "incident_closed"), None)
+        team_names = [team.name for team in incident.teams.all()]
+        if not team_names and close_event:
+            team_names = close_event.details.get("teams", [])
+        duration_end = incident.closed_at or timezone.now()
+        elapsed_seconds = max(0, int((duration_end - incident.created_at).total_seconds()))
         result.append({
             "id": incident.pk,
             "site": incident.site_name,
             "zone": incident.zone_name,
             "status": incident.get_status_display(),
             "severity": incident.severity,
-            "teams": ", ".join(team.name for team in incident.teams.all()),
+            "teams": ", ".join(team_names),
             "timeline": timeline,
+            "outcome": incident.get_closeout_outcome_display() if incident.closeout_outcome else "",
+            "summary": incident.closeout_summary,
+            "after_action_notes": incident.after_action_notes,
+            "closed_by": incident.closed_by.get_full_name() if incident.closed_by_id else "",
+            "elapsed_minutes": elapsed_seconds // 60,
         })
     return result
 
@@ -393,7 +651,7 @@ def station_analytics(station_id=None):
     query = Incident.objects.filter(created_at__gte=cutoff)
     if station_id is not None:
         query = query.filter(station_id=station_id)
-    active = query.count()
+    total = query.count()
     hazards = list(
         Hazard.objects.filter(site__incidents__in=query)
         .values("hazard_class__name").annotate(value=Count("id", distinct=True)).order_by("-value")
@@ -408,11 +666,20 @@ def station_analytics(station_id=None):
         (item.created_at - item.alert.detected_at).total_seconds()
         for item in query.select_related("alert") if item.alert_id
     ]
+    incident_created = {item.pk: item.created_at for item in query.only("pk", "created_at")}
+    assignment_times = {}
+    for event in AuditEvent.objects.filter(
+        incident_id__in=incident_created, action="team_assigned",
+    ).order_by("created_at"):
+        if event.incident_id not in assignment_times:
+            assignment_times[event.incident_id] = max(
+                0, (event.created_at - incident_created[event.incident_id]).total_seconds(),
+            )
     return {
-        "escalations": active,
+        "escalations": total,
         "median_to_dispatch": f"{int(median(dispatch_times)) if dispatch_times else 0} s",
-        "median_assign": "—",
-        "with_hazard_profile": "100%" if active and query.filter(hazards__isnull=False).exists() else "0%",
+        "median_assign": f"{int(median(assignment_times.values()))} s" if assignment_times else "—",
+        "with_hazard_profile": "100%" if total and query.filter(hazards__isnull=False).exists() else "0%",
         "by_hazard": _add_bar_widths(by_hazard),
         "by_hour": _add_bar_widths(by_hour),
     }
@@ -436,17 +703,50 @@ def users():
     from django.contrib.auth import get_user_model
 
     result = []
-    for user in get_user_model().objects.prefetch_related("groups", "fire_safety_sites").order_by("username"):
+    user_rows = list(get_user_model().objects.prefetch_related("groups", "fire_safety_sites").order_by("username"))
+    user_ids = [user.pk for user in user_rows]
+    pending_setups = {}
+    for setup in AccountSetup.objects.filter(
+        user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
+    ).order_by("-created_at"):
+        pending_setups.setdefault(setup.user_id, setup)
+    document_user_ids = set(
+        OwnerProfile.objects.filter(user_id__in=user_ids)
+        .exclude(verification_document="")
+        .values_list("user_id", flat=True)
+    )
+    document_user_ids.update(
+        AccountSetup.objects.filter(
+            user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
+        ).exclude(verification_document="").values_list("user_id", flat=True)
+    )
+    station_by_user = {}
+    for user_id, station_id in StationMembership.objects.filter(user_id__in=user_ids).order_by("id").values_list("user_id", "station_id"):
+        station_by_user.setdefault(user_id, station_id)
+    guard_site_by_user = {}
+    for user_id, site_id in SiteMembership.objects.filter(
+        user_id__in=user_ids, role=SiteMembership.Role.GUARD,
+    ).order_by("id").values_list("user_id", "site_id"):
+        guard_site_by_user.setdefault(user_id, site_id)
+    for user in user_rows:
         group_names = [group.name for group in user.groups.all()]
-        role = "Platform admin" if user.is_superuser else next((name for name in ROLE_NAMES if name in group_names), "—")
+        setup = pending_setups.get(user.pk)
+        role = "Platform admin" if user.is_superuser else (
+            setup.role if setup else next((name for name in ROLE_NAMES if name in group_names), "—")
+        )
         owned_sites = [site.name for site in user.fire_safety_sites.all()]
         site_label = f"{len(owned_sites)} sites" if len(owned_sites) > 1 else (owned_sites[0] if owned_sites else "—")
         result.append({
             "id": user.pk,
-            "name": user.get_full_name() or user.get_username(),
+            "name": user.get_full_name() or user.email or user.get_username(),
+            "email": user.email,
             "role": role,
             "site": site_label,
             "active": user.is_active,
+            "pending_setup": bool(setup),
+            "has_document": user.pk in document_user_ids,
+            "station_id": station_by_user.get(user.pk),
+            "guard_site_id": guard_site_by_user.get(user.pk),
         })
     return result
 
@@ -493,7 +793,9 @@ def platform_analytics():
         {"label": "False alarm (operator)", "value": alerts30.filter(status=Alert.Status.FALSE_ALARM).count()},
         {"label": "Monitor only", "value": alerts30.filter(status=Alert.Status.MONITORING).count()},
         {"label": "Cancelled by guard", "value": alerts30.filter(status=Alert.Status.CANCELLED).count()},
-        {"label": "Sent to fire station", "value": alerts30.filter(status=Alert.Status.ESCALATED).count()},
+        {"label": "Sent to fire station", "value": alerts30.filter(
+            status__in=(Alert.Status.ESCALATED, Alert.Status.CLOSED),
+        ).count()},
     ]
     _add_bar_widths(outcomes)
     return {

@@ -117,6 +117,53 @@ production email backend. HSTS subdomain and preload flags should be enabled onl
 confirming the entire domain is HTTPS-only. Do not use Django's development server for
 production traffic.
 
+## Owner signup and account invitations
+
+Owners and managers can register at `/signup/owner/`. Their account stays inactive until
+they open the emailed setup link and choose a username and password. During setup they can
+add business contact information and optionally upload a PDF, JPG, or PNG supporting
+document (up to 5 MB). The document is stored under `private_uploads/` and can be downloaded
+only by a platform administrator from the operational overview.
+
+Platform administrators can invite a user from **Operations overview → Users and roles**.
+The recipient receives a single-use setup link that expires after 48 hours by default
+(`ACCOUNT_SETUP_TTL_HOURS` can change the expiry). Station officers and firefighters must
+be assigned a station, and security guards must be assigned a site, so their dashboards are
+scoped as soon as setup is complete. Station officers can invite firefighters to their
+current station from the dispatch board. Owners and managers can invite guards from a site
+detail page. Changing an existing user's role also emails the user.
+
+Owners can configure a camera URL and view MJPEG image streams or browser-compatible
+MP4/WebM video on their site detail page. The page also shows the latest heat reading and
+device heartbeat stored in the database. Camera and sensor health becomes stale after
+15 minutes without a heartbeat. Owners can add inspection, cleaning, repair, and replacement
+records from the same page. This project does not include a physical camera or
+sensor connection, nor an RTSP-to-browser gateway, so a live stream or live sensor telemetry
+requires those services to be configured separately.
+
+## Incident updates, offline briefings, and closeout
+
+Station officers and firefighters can post timestamped updates on active dispatch cards and
+acknowledge one another's updates. The messages, acknowledgements, team assignments, and
+closeout events are included in the station incident timeline.
+
+When the dispatch board is opened online, a short-lived briefing for active incidents is kept
+in that browser tab's `sessionStorage`. It includes the site address, hazards, exits, assigned
+teams, and recent updates. The service worker caches only a static offline shell; it never
+caches authenticated HTML or live API responses. The offline copy expires after eight hours
+and is cleared when the user signs out. It can be opened from **Dispatch board → Open saved
+offline briefing**. Treat it as potentially out of date; it is for reference during an outage.
+
+Station officers can close an active incident from its dispatch card by recording an outcome,
+a closeout summary, and optional after-action notes. Closing releases assigned teams, marks the
+linked alert closed, and makes the report searchable from **Incident log and analytics**.
+Response and team-assignment times are calculated from the saved incident and audit timestamps.
+
+With `DEBUG=True`, Django prints setup and role-notification emails to the `runserver`
+terminal. For real delivery, configure `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`,
+`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, and
+`DEFAULT_FROM_EMAIL` in the environment. Do not commit real SMTP credentials.
+
 ## Verification
 
 ```powershell
@@ -134,5 +181,7 @@ submission persistence.
 This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
 verifications, and audit history. It does not yet connect to physical sensors or cameras,
 run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
-external fire-service system. Those providers need credentials, protocols, and device
-contracts before the dashboard's recorded state can represent an external delivery.
+external fire-service system. Camera URLs can be configured for browser playback, but a
+separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,
+protocols, and device contracts before the dashboard's recorded state can represent live
+sensor data or external dispatch delivery.

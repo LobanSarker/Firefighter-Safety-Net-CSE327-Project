@@ -16,12 +16,14 @@
 {% if request.user.is_superuser or 'Security guard' in user_roles %}
 <p class="nav-heading">{% t "Security guard" %}</p>
 <a href="{% url 'dashboards:guard_dashboard' %}" class="nav-link {% if a == 'guard' %}nav-active{% endif %}">{% icon "siren" %}{% t "Guard alerts" %}</a>
+<a href="{% url 'dashboards:guard_monitoring' %}" class="nav-link {% if a == 'guard_monitoring' %}nav-active{% endif %}">{% icon "camera" %}{% t "Site cameras and sensors" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Station officer' in user_roles or 'Firefighter' in user_roles %}
 <p class="nav-heading">{% t "Fire station" %}</p>
 <a href="{% url 'dashboards:dispatch' %}" class="nav-link {% if a == 'dispatch' %}nav-active{% endif %}">{% icon "map" %}{% t "Dispatch board" %}</a>
 <a href="{% url 'dashboards:incident_log' %}" class="nav-link {% if a == 'incident_log' %}nav-active{% endif %}">{% icon "clipboard" %}{% t "Incident log" %}</a>
+{% if request.user.is_superuser or 'Firefighter' in user_roles %}<a href="{% url 'dashboards:firefighter_monitoring' %}" class="nav-link {% if a == 'firefighter_monitoring' %}nav-active{% endif %}">{% icon "camera" %}{% t "Available site cameras" %}</a>{% endif %}
 {% endif %}
 
 {% if request.user.is_superuser or 'Owner / manager' in user_roles %}

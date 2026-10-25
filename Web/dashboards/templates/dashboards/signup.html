@@ -1,0 +1,33 @@
+{% load static %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% t "Owner registration" %} · Firefighter Safety Net</title>
+  {% include "dashboards/partials/theme_head.html" %}
+</head>
+<body class="bg-page text-ink font-sans antialiased">
+  <main class="min-h-screen max-w-2xl mx-auto px-4 py-10 sm:py-16">
+    <a href="{% url 'dashboards:home' %}" class="text-sm text-fire underline">{% t "Back to home" %}</a>
+    <section class="card p-6 sm:p-9 mt-5">
+      <p class="section-kicker">{% t "Owner / manager" %}</p>
+      <h1 class="text-3xl font-bold mt-2">{% t "Create an owner account" %}</h1>
+      <p class="text-muted mt-2">{% t "We will email you a secure link to choose your username and password. A business document is optional." %}</p>
+      <form method="post" enctype="multipart/form-data" class="mt-7 space-y-4">
+        {% csrf_token %}
+        {% for field in form %}
+          <div>
+            <label class="field-label" for="{{ field.id_for_label }}">{% t field.label %}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="mt-1 text-xs text-muted">{{ field.help_text }}</p>{% endif %}
+            {% for error in field.errors %}<p class="mt-1 text-sm text-fire" role="alert">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "users" %}{% t "Continue with email" %}</button>
+      </form>
+      <p class="text-sm text-muted mt-5">{% t "Already registered?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:login' %}">{% t "Sign in" %}</a></p>
+    </section>
+  </main>
+  {% include "dashboards/partials/i18n_script.html" %}
+</body>
+</html>

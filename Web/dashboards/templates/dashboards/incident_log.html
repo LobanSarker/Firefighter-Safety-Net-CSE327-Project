@@ -14,6 +14,11 @@
 {% block content %}
 <div class="space-y-6">
 
+  <form method="get" class="card p-4 flex flex-col sm:flex-row gap-3 sm:items-end">
+    <div class="flex-1"><label class="field-label" for="incident-search">{% t "Search incident history" %}</label><input class="field" id="incident-search" name="q" value="{{ search }}" maxlength="120" placeholder="{% t 'Site, zone, outcome, or summary' %}"></div>
+    <div class="flex gap-2"><button type="submit" class="btn btn-fire btn-sm">{% t "Search" %}</button>{% if search %}<a href="{% url 'dashboards:incident_log' %}" class="btn btn-outline btn-sm">{% t "Clear" %}</a>{% endif %}</div>
+  </form>
+
   {# ---------- Key numbers (last 30 days) ---------- #}
   <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="kpi">
@@ -61,7 +66,7 @@
           <span class="icon-badge {% if inc.status == 'Active' %}is-fire{% else %}is-teal{% endif %}">{% if inc.status == 'Active' %}{% icon "flame" %}{% else %}{% icon "check" %}{% endif %}</span>
           <div class="min-w-0">
             <p class="font-semibold truncate">{{ inc.site }} <span class="text-muted font-normal">· {{ inc.zone }}</span></p>
-            <p class="text-xs text-muted">#{% num inc.id %} · {{ inc.teams }}</p>
+            <p class="text-xs text-muted">#{% num inc.id %} · {% t "Teams" %}: {% if inc.teams %}{{ inc.teams }}{% else %}—{% endif %} · {% t "Response duration" %}: {% num inc.elapsed_minutes %} {% t "min" %}</p>
           </div>
         </div>
         <div class="flex gap-2">
@@ -69,6 +74,14 @@
           <span class="chip chip-dot {% if inc.status == 'Active' %}chip-fire{% else %}chip-teal{% endif %}">{% t inc.status %}</span>
         </div>
       </div>
+      {% if inc.summary %}
+      <div class="px-5 pt-4 space-y-2 text-sm">
+        <p><b>{% t "Outcome" %}:</b> {% t inc.outcome %}</p>
+        <p><b>{% t "Closeout summary" %}:</b> {{ inc.summary }}</p>
+        {% if inc.after_action_notes %}<p><b>{% t "After-action notes" %}:</b> {{ inc.after_action_notes }}</p>{% endif %}
+        {% if inc.closed_by %}<p class="text-xs text-muted">{% t "Closed by" %} {{ inc.closed_by }}</p>{% endif %}
+      </div>
+      {% endif %}
       <ol class="timeline px-5 py-4">
         {% for time, event, detail in inc.timeline %}
         <li>
@@ -78,6 +91,8 @@
         {% endfor %}
       </ol>
     </article>
+    {% empty %}
+    <div class="card p-6 text-center text-sm text-muted">{% t "No incidents match this search." %}</div>
     {% endfor %}
   </section>
 </div>

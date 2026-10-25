@@ -184,24 +184,22 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Supporting owner documents are served only through an authenticated admin view.
+MEDIA_ROOT = BASE_DIR / "private_uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
 # Email: development prints messages to the console; deployments use SMTP settings from env.
-MAILER_BACKEND = os.getenv(
-    "MAILER_BACKEND",
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
 )
-MAILERS = {
-    "default": {
-        "BACKEND": MAILER_BACKEND,
-        "HOST": os.getenv("EMAIL_HOST", "localhost"),
-        "PORT": int(os.getenv("EMAIL_PORT", "25")),
-        "USERNAME": os.getenv("EMAIL_HOST_USER", ""),
-        "PASSWORD": os.getenv("EMAIL_HOST_PASSWORD", ""),
-        "USE_TLS": os.getenv("EMAIL_USE_TLS", "False").strip().lower() in {"1", "true", "yes", "on"},
-        "USE_SSL": os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {"1", "true", "yes", "on"},
-        "TIMEOUT": int(os.getenv("EMAIL_TIMEOUT", "10")),
-    },
-}
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "False").strip().lower() in {"1", "true", "yes", "on"}
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {"1", "true", "yes", "on"}
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "webmaster@localhost")
+ACCOUNT_SETUP_TTL_HOURS = int(os.getenv("ACCOUNT_SETUP_TTL_HOURS", "48"))

@@ -5,11 +5,14 @@ from .models import (
     AuditEvent,
     DemoDataset,
     Device,
+    DeviceMaintenance,
     FireStation,
     Hazard,
     HazardClass,
     Incident,
     IncidentHazard,
+    IncidentUpdate,
+    IncidentUpdateAcknowledgement,
     ResponseTeam,
     Site,
     SiteMembership,
@@ -85,4 +88,8 @@ class AuditEventAdmin(admin.ModelAdmin):
         return False
 
 
-admin.site.register((DemoDataset, Device, FireStation, Hazard, HazardClass, IncidentHazard, SiteMembership, StationMembership, Zone))
+admin.site.register((
+    DemoDataset, Device, DeviceMaintenance, FireStation, Hazard, HazardClass,
+    IncidentHazard, IncidentUpdate, IncidentUpdateAcknowledgement, SiteMembership,
+    StationMembership, Zone,
+))
