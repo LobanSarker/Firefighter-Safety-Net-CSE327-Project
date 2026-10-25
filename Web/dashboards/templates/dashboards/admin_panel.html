@@ -49,10 +49,9 @@
               <p class="text-sm text-muted">{{ p.detail }} · {% t p.submitted %}</p>
             </div>
           </div>
-          {# app.js removes the row and shows a message; the backend will save the decision. #}
           <div class="flex gap-2">
-            <button class="btn btn-outline btn-sm" data-verify="reject" data-name="{{ p.name }}">{% t "Reject" %}</button>
-            <button class="btn btn-fire btn-sm" data-verify="approve" data-name="{{ p.name }}">{% icon "tick" %}{% t "Approve" %}</button>
+            <button class="btn btn-outline btn-sm" data-verify="reject" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}">{% t "Reject" %}</button>
+            <button class="btn btn-fire btn-sm" data-verify="approve" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}">{% icon "tick" %}{% t "Approve" %}</button>
           </div>
         </div>
         {% endfor %}
@@ -88,7 +87,7 @@
                 </div>
               </td>
               <td>
-                <select class="field !py-1.5 text-sm min-w-[10rem]" data-role-select data-name="{{ u.name }}" aria-label="{% t 'Role' %}: {{ u.name }}">
+                  <select class="field !py-1.5 text-sm min-w-[10rem]" data-role-select data-user-id="{{ u.id }}" data-name="{{ u.name }}" data-api-url="{% url 'dashboards:api_change_user_role' u.id %}" aria-label="{% t 'Role' %}: {{ u.name }}">
                   {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{% t r %}</option>{% endfor %}
                 </select>
               </td>

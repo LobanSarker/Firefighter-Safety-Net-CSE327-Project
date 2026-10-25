@@ -1,116 +1,138 @@
-# Web — Firefighter Safety Net dashboards
+# Firefighter Safety Net web backend
 
-Django project for all web dashboards. The frontend lives in the `dashboards` app and
-loads demonstration records from SQLite through the `DemoDataset` model. The repeatable
-seed source is `dashboards/fixtures/demo_data.json`; views do not keep a second copy of
-the scenario in Python.
+The Django project is in `Web/`. The dashboards read operational records from relational
+models (`Site`, `Zone`, `Device`, `Alert`, `Incident`, `ResponseTeam`, `Hazard`, and
+`SiteVerification`). The repeatable demo scenario is stored in
+`dashboards/fixtures/demo_data.json` and loaded into the configured database by
+`seed_demo_data`; request handlers do not keep a second operational scenario in Python.
+Small presentation/configuration values, such as the hardware price book and landing-page
+copy, are stored in `DemoDataset` rows.
 
-## Pages
+## Pages and access
 
-| URL | Who uses it |
+| URL | Role |
 | --- | --- |
-| `/` | Public landing page — the problem, how it works, plans, team |
-| `/login/` | Everyone (preview links to each role for now) |
-| `/control-room/` | Safety Control Room duty operator — alert queue, 30 s verdict, guard countdown, escalate |
-| `/dispatch/` | Fire station officer — map, incidents by severity and distance, assign / reassign teams, hazard briefing preview |
-| `/dispatch/log/` | Fire station officer — incident timelines and basic analytics |
-| `/owner/` and `/owner/sites/<id>/` | Owner / manager — verified alerts, Emergency escalate, zone scoring, hazard profile, hardware estimate |
-| `/owner/sites/new/` | Owner / manager — register a site, rate zones, live camera/sensor plan and cost |
-| `/admin-panel/` | Platform admin — analytics, verifications, users and roles, hazard catalogue, AI model versions |
-| `/django-admin/` | Django's built-in admin (backend) |
+| `/` | Public landing page |
+| `/login/` | All accounts |
+| `/control-room/` | Duty operator |
+| `/guard/` | Security guard assigned to the site |
+| `/dispatch/`, `/dispatch/log/` | Station officer or firefighter assigned to a station |
+| `/owner/`, `/owner/sites/<id>/`, `/owner/sites/new/` | Site owner or manager |
+| `/admin-panel/` | Platform admin |
+| `/django-admin/` | Django administration |
 
-Buttons that change data (Confirm, Assign, Approve, Add material, ...) only show what would
-happen for now. That code is in `static/dashboards/js/app.js` (shared), `js/dispatch.js`
-and `js/add_site.js`, and each handler is where the backend's POST request will go.
+Unauthenticated dashboard requests go to sign-in. Dashboard views and write endpoints check
+role membership; site and station records are scoped to the user's memberships. Database
+writes use transactional services and create audit events.
 
-## Look and feel (Tailwind CSS)
+## Write API
 
-Pages are styled with Tailwind classes (loaded from the Tailwind CDN in
-`templates/dashboards/partials/theme_head.html`). A few reusable pieces used on many pages
-(`card`, `btn`, `chip`, `kpi`, `data-table`, the switches) are defined in
-`static/dashboards/css/app.css`.
+All write routes use the logged-in session, CSRF protection, POST-only methods, and
+role checks. JSON routes return a consistent JSON error with HTTP 400, 401, 403, 404, or
+405 as appropriate. Site creation accepts the form payload from the site planner.
 
-Icons: `{% icon "bell" %}` draws a line icon (list of names in `templatetags/ui_tags.py`).
+- POST /api/sites/ — create a site, zones, devices, and verification request.
+- POST /api/sites/<id>/hazards/ — add a categorized material to a site zone.
+- POST /api/sites/<id>/reviewed/ — record a hazard-profile review.
+- POST /api/alerts/<id>/actions/ — confirm, monitor, mark false alarm, cancel, or escalate an alert.
+- POST /api/incidents/<id>/teams/ — replace the teams assigned to an incident.
+- POST /api/verifications/<id>/decision/ — approve or reject a verification request.
+- POST /api/users/<id>/role/ — change an account's dashboard role.
 
-## Light and dark mode
+## Local setup (PowerShell on Windows)
 
-The sun/moon switch in the top bar changes the theme. The first visit follows the computer's
-setting; after a click, the choice is remembered in that browser. Colours live as CSS
-variables in `app.css` (`:root` for light, `html.dark` for dark), so use the theme classes
-instead of fixed ones like `bg-white`:
+Run these from the repository root:
 
-| Class | Use |
-| --- | --- |
-| `bg-page` | page background |
-| `bg-card`, `border-line` | panels and their borders |
-| `bg-soft` | light grey fills |
-| `text-ink`, `text-muted` | main and secondary text |
-| `bg-night` | surfaces that stay dark in both themes |
-| `fire`, `teal`, `navy`, `amber` | accent and status colours, e.g. `text-fire` |
-
-## English / Bangla
-
-The **EN | বাং** switch in the top bar changes the language. It opens `/language/bn/` (or
-`/en/`), which saves the choice in a `lang` cookie and returns to the same page.
-
-- In templates, wrap text in `{% t "Live alert queue" %}`. It also works with variables
-  (`{% t a.status_label %}`) and placeholders (`{% t "{n} min ago" n=inc.minutes_since %}`).
-- `{% num value %}` shows numbers with Bangla digits in Bangla mode (26,659 -> ২৬,৬৫৯).
-- In JavaScript, use `t("...")` and `num(...)` from `app.js`.
-- All Bangla text is in **`dashboards/translations.py`** as `"English": "বাংলা"` pairs.
-  To add a text: wrap it in `{% t %}` (or `t()`), then add its Bangla there. Texts used by
-  JavaScript must also be listed in `JS_STRINGS` in the same file.
-- A text with no Bangla entry is shown in English, so a missing one never breaks a page.
-- Names of people, sites and zones are user data and are shown as typed.
-
-## Run it locally (Windows)
-
-From the repo root (`F:\327_Project`):
-
-```bat
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-cd Web
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r .\requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Set-Location .\Web
 python manage.py migrate
 python manage.py seed_demo_data
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Then open http://127.0.0.1:8000/. Needs Python 3.12 or newer and an internet connection
-(Tailwind, Leaflet and map tiles load from CDNs).
+Open http://127.0.0.1:8000/ and sign in with the superuser account. A superuser can inspect
+every dashboard and administer memberships. For role-specific accounts, create regular
+users at `/django-admin/`, assign one of the groups created by `seed_demo_data`, and set
+site/station memberships:
 
-The seed command is safe to rerun: it refreshes the 24 database-backed demo datasets
-without creating duplicate keys. Operational dashboard records are fictional
-demonstration placeholders. To view and edit them at `/django-admin/` under
-**Demo datasets**, first create a staff account with `python manage.py createsuperuser`.
+- `Site.owner` or an owner `SiteMembership` gives an owner access to that site.
+- A guard needs a guard `SiteMembership` for each assigned site.
+- A station officer or firefighter needs a `StationMembership` for the station they serve.
+- Only a Django superuser can grant `Platform admin` access.
 
-## For the backend (Fuad)
+If you add or change models, create and review a migration before applying it:
 
-- Put backend apps (models, REST API, Celery, escalation) in this same Django project,
-  e.g. `python manage.py startapp alerts`, and add them to `INSTALLED_APPS`.
-- `dashboards/mock_data.py` contains database queries and presentation helpers only.
-- Each view calls a `mock_data.*()` accessor, which reads its dataset from SQLite. Replace
-  the demo storage with domain models or an API while keeping the same field names and the
-  templates will continue to work.
-- Field shapes are represented in `dashboards/fixtures/demo_data.json`.
-
-## Files
-
+```powershell
+python manage.py makemigrations dashboards
+python manage.py migrate
 ```
-Web/
-  manage.py
-  firefighter/            project settings and root urls
-  dashboards/
-    models.py             SQLite model for demonstration datasets
-    fixtures/demo_data.json repeatable seed source; runtime reads SQLite
-    management/commands/seed_demo_data.py refreshes demo records
-    mock_data.py          database accessors and presentation helpers
-    translations.py       English -> Bangla text for the whole site
-    context_processors.py language + menu numbers for every page
-    templatetags/         {% t %}, {% num %} (language) and {% icon %} tags
-    views.py, urls.py
-    templates/dashboards/ one template per page + base.html + partials/
-    static/dashboards/    css/app.css, js/app.js, js/dispatch.js, js/add_site.js
+
+To restore the existing fictional scenario from its fixture, run
+`python manage.py seed_demo_data` again while `DEBUG=True`. The command refreshes
+fixture-backed rows by stable demo keys, leaves the scenario visible through the database,
+and does not create accounts or passwords. With `DEBUG=False`, it refuses to write sample
+records unless you explicitly pass `--force`.
+
+## Database configuration
+
+SQLite at `Web/db.sqlite3` is the default for local demonstration. The connection comes from
+`DATABASE_URL` in the repository-root `.env`. PostgreSQL is supported; set for example:
+
+```dotenv
+DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter_safety
+DB_SSLMODE=require
 ```
+
+The PostgreSQL driver is included in `requirements.txt`. Back up the database before
+applying production migrations or reseeding demonstration data.
+
+## Deadline processing
+
+The app's two automatic transitions run in the `process_alert_deadlines` management
+command: unattended camera-plus-heat alerts escalate after their verification deadline,
+and a confirmed alert escalates when its guard countdown expires. Run the command repeatedly
+in a separate local PowerShell window for an interactive demonstration:
+
+```powershell
+while ($true) { python manage.py process_alert_deadlines; Start-Sleep -Seconds 2 }
+```
+
+Stop it with Ctrl+C. In a deployed environment, run this command from a supervised worker or
+scheduler at a short interval so the 30-second and 60-second deadlines are respected.
+
+## Production settings
+
+Set `DEBUG=False`, a newly generated `SECRET_KEY`, the real `ALLOWED_HOSTS`, and—when needed—
+`CSRF_TRUSTED_ORIGINS` in the environment. Configure HTTPS at the edge and keep secure
+cookies, HSTS, and SSL redirect enabled. Set `TRUST_PROXY_SSL_HEADER=True` only when a
+trusted reverse proxy overwrites `X-Forwarded-Proto`. Collect static assets with
+`python manage.py collectstatic` and run `python manage.py check --deploy` against the actual
+deployment environment. Configure SMTP through the EMAIL_* variables before using a
+production email backend. HSTS subdomain and preload flags should be enabled only after
+confirming the entire domain is HTTPS-only. Do not use Django's development server for
+production traffic.
+
+## Verification
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test dashboards
+```
+
+The tests cover the alert and deadline state transitions, incident/hazard creation, station
+assignment boundaries, site verification, login/role enforcement, API methods, and site
+submission persistence.
+
+## Integration boundary
+
+This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
+verifications, and audit history. It does not yet connect to physical sensors or cameras,
+run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
+external fire-service system. Those providers need credentials, protocols, and device
+contracts before the dashboard's recorded state can represent an external delivery.

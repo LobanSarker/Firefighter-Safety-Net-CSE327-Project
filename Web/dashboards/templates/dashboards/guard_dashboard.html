@@ -1,0 +1,25 @@
+{% extends "dashboards/base.html" %}
+{% block title %}{% t "Guard alerts" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{% t "Security guard" %}{% endblock %}
+{% block heading %}{% t "Guard alerts" %}{% endblock %}
+{% block subheading %}{% t "Confirm the scene, then cancel only when you are certain there is no fire." %}{% endblock %}
+{% block content %}
+<div class="space-y-4">
+  {% for a in alerts %}
+  <article class="card p-5 space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-wide text-fire">{% t "Confirmed fire alert" %}</p>
+        <h2 class="text-lg font-semibold mt-1">{{ a.site }} · {{ a.zone }}</h2>
+        <p class="text-sm text-muted">{% t "Temperature" %}: {% num a.temp %} °C · {% t "Severity" %}: {% t a.severity %}</p>
+      </div>
+      <div class="text-right"><p class="text-xs text-muted">{% t "Time to cancel" %}</p><p class="countdown text-3xl font-bold tabular-nums" data-seconds="{{ a.guard_seconds_left }}" data-expired="{% t 'deadline passed' %}">{% num a.guard_seconds_left %}{% t "s" %}</p></div>
+    </div>
+    <p class="text-sm text-muted">{% t "If there is a fire, evacuate people and let the countdown finish. With the deadline worker running, an incident appears on the station dispatch board." %}</p>
+    <button class="btn btn-outline" data-action="cancel" data-api-url="{% url 'dashboards:api_alert_action' a.id %}">{% t "Cancel false alarm" %}</button>
+  </article>
+  {% empty %}
+  <div class="card p-8 text-center text-muted">{% t "No confirmed alerts for your assigned sites." %}</div>
+  {% endfor %}
+</div>
+{% endblock %}

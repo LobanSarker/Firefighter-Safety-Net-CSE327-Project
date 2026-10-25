@@ -3,7 +3,8 @@
 {% comment %} Register a new site (FR1) and plan where cameras go (critical-point framework, slide 14).
    The owner fills in the site details, lists the zones and rates each one 1-3 on four
    factors. js/add_site.js scores every zone live, recommends camera + heat or heat only,
-   and works out the hardware cost the same way as slide 18. Nothing is saved yet.
+   and works out the hardware cost the same way as slide 18. Submission saves site, zones,
+   devices, verification request, and audit event to the configured database.
 {% endcomment %}
 {% block title %}{% t "Add a site" %} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t "Owner / manager" %}{% endblock %}
@@ -17,7 +18,11 @@
 {% endblock %}
 
 {% block content %}
-<form id="add-site-form" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+<form id="add-site-form" method="post" action="{% url 'dashboards:api_create_site' %}" data-success-url="{% url 'dashboards:owner_sites' %}" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+  {% csrf_token %}
+  <input type="hidden" id="site-lat" name="lat">
+  <input type="hidden" id="site-lng" name="lng">
+  <input type="hidden" id="zones-data" name="zones">
 
   <div class="xl:col-span-2 space-y-6 min-w-0">
     {# ---------- Step 1: site details ---------- #}
@@ -32,31 +37,26 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="field-label" for="s-name">{% t "Site name" %}</label>
-            <input id="s-name" required class="field" placeholder="{% t 'e.g. Karim Traders Godown 2' %}">
+            <input id="s-name" name="name" required maxlength="160" class="field" placeholder="{% t 'e.g. Karim Traders Godown 2' %}">
           </div>
           <div>
             <label class="field-label" for="s-type">{% t "Business type" %}</label>
-            <select id="s-type" class="field">
+            <select id="s-type" name="site_type" class="field">
               {% for name in templates %}<option value="{{ name }}">{% t name %}</option>{% endfor %}
               <option value="Other">{% t "Other" %}</option>
             </select>
           </div>
           <div>
             <label class="field-label" for="s-address">{% t "Address" %}</label>
-            <input id="s-address" required class="field" placeholder="{% t 'Area, road, city' %}">
+            <input id="s-address" name="address" required maxlength="255" class="field" placeholder="{% t 'Area, road, city' %}">
           </div>
           <div>
             <label class="field-label" for="s-guard">{% t "Guard post" %}</label>
-            <input id="s-guard" class="field" placeholder="{% t 'e.g. Main gate' %}">
-          </div>
-          <div>
-            <label class="field-label" for="s-floorplan">{% t "Floor plan (image or PDF)" %}</label>
-            <input id="s-floorplan" type="file" accept="image/*,.pdf"
-                   class="field !py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ink">
+            <input id="s-guard" name="guard_post" maxlength="160" class="field" placeholder="{% t 'e.g. Main gate' %}">
           </div>
           <div>
             <label class="field-label" for="s-cameras">{% t "Cameras" %}</label>
-            <select id="s-cameras" class="field">
+            <select id="s-cameras" name="camera_setup" class="field">
               <option value="kit">{% t "Buy our camera + heat-sensor kit" %}</option>
               <option value="own">{% t "I already have IP cameras (heat sensors only)" %}</option>
             </select>

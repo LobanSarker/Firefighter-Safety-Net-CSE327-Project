@@ -61,6 +61,28 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), 4000);
 }
 
+function csrfToken() {
+  const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("csrftoken="));
+  return cookie ? decodeURIComponent(cookie.slice("csrftoken=".length)) : "";
+}
+
+async function apiPost(url, payload) {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken(),
+      "X-Requested-With": "XMLHttpRequest",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || "Request failed.");
+  return data;
+}
+window.apiPost = apiPost;
+
 // Count an element down once per second: "22s", "21s", ... then its data-expired text.
 // Turns orange for the last 10 seconds. Returns a function that stops the countdown.
 function startCountdown(el, seconds) {
@@ -93,20 +115,34 @@ document.querySelectorAll(".countdown").forEach((el) => {
 // 4. Safety Control Room
 // ---------------------------------------------------------------------------
 
-// What each button would do. The text is shown under the buttons and as a toast.
+// The text is shown after a database-backed action succeeds.
 const ACTION_MESSAGES = {
-  confirm: "Confirmed. Siren sent to the guard post and the owner has been alerted.",
-  monitor: "Marked as monitor. You'll be reminded if the temperature keeps rising.",
-  false_alarm: "Marked as a false alarm. The snapshot is saved as a training example.",
-  escalate: "Escalated. The nearest fire station has the alert, hazard profile and snapshot.",
-  override: "Cancel overridden. The nearest fire station has been alerted.",
-  owner_escalate: "Emergency escalation sent. The nearest fire station is being alerted now.",
+  cancel: "False alarm cancelled and recorded.",
+  confirm: "Confirmed and saved. A 60-second guard countdown has started.",
+  monitor: "Monitoring decision saved.",
+  false_alarm: "False-alarm decision saved.",
+  escalate: "Incident opened at the nearest station with the hazard profile attached.",
+  override: "Override saved. Incident opened at the nearest station.",
+  owner_escalate: "Emergency escalation saved as an incident at the nearest station.",
 };
 
 document.querySelectorAll("[data-action]").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", async () => {
     const action = btn.dataset.action;
     const message = t(ACTION_MESSAGES[action] || "Done.");
+
+    if (btn.dataset.apiUrl) {
+      btn.disabled = true;
+      try {
+        await apiPost(btn.dataset.apiUrl, { action });
+        showToast(message);
+        window.setTimeout(() => window.location.reload(), 350);
+      } catch (error) {
+        btn.disabled = false;
+        showToast(error.message);
+      }
+      return;
+    }
 
     // Show the result under the buttons (if the page has a spot for it) and as a toast.
     const feedback = document.getElementById("action-feedback");
@@ -150,7 +186,7 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
     if (action === "owner_escalate") {
       const countdown = btn.closest("[data-owner-alert]").querySelector(".countdown");
       if (countdown && countdown.stopCountdown) countdown.stopCountdown();
-      if (countdown) countdown.textContent = t("fire station alerted");
+      if (countdown) countdown.textContent = t("incident opened");
     }
 
     // One-tap and override buttons only work once.
@@ -177,46 +213,56 @@ document.querySelectorAll("[data-feed-toggle]").forEach((btn) => {
 // Add-material dialog: when the owner presses Add, put a new row in the hazard table.
 document.querySelectorAll("[data-material-form]").forEach((form) => {
   const dialog = form.closest("dialog");
-  dialog.addEventListener("close", () => {
+  dialog.addEventListener("close", async () => {
     if (dialog.returnValue !== "ok") return;
     const data = new FormData(form);
-    // Show the hazard class as it reads in the dropdown (so it is in the page's language).
-    const hazardClass = form.querySelector('[name="hazard_class"]').selectedOptions[0].textContent;
-    const row = document.createElement("tr");
-    // Build the cells with textContent (not innerHTML) so typed text can't inject HTML.
-    const cells = [
-      { text: data.get("material"), cls: "font-medium" },
-      { text: hazardClass, chip: true },
-      { text: data.get("quantity") },
-      { text: data.get("zone"), cls: "text-muted" },
-    ];
-    cells.forEach((c) => {
-      const td = document.createElement("td");
-      if (c.cls) td.className = c.cls;
-      if (c.chip) {
-        const chip = document.createElement("span");
-        chip.className = "chip chip-fire";
-        chip.textContent = c.text;
-        td.appendChild(chip);
-      } else {
-        td.textContent = c.text;
-      }
-      row.appendChild(td);
-    });
-    document.getElementById("hazard-rows").appendChild(row);
-    form.reset();
-    showToast(t("Material added. Firefighters will see it with the next escalation (demo)."));
+    try {
+      await apiPost(form.dataset.apiUrl, Object.fromEntries(data.entries()));
+      const hazardClass = form.querySelector('[name="hazard_class"]').selectedOptions[0].textContent;
+      const row = document.createElement("tr");
+      const cells = [
+        { text: data.get("material"), cls: "font-medium" },
+        { text: hazardClass, chip: true },
+        { text: data.get("quantity") },
+        { text: data.get("zone"), cls: "text-muted" },
+      ];
+      cells.forEach((c) => {
+        const td = document.createElement("td");
+        if (c.cls) td.className = c.cls;
+        if (c.chip) {
+          const chip = document.createElement("span");
+          chip.className = "chip chip-fire";
+          chip.textContent = c.text;
+          td.appendChild(chip);
+        } else {
+          td.textContent = c.text;
+        }
+        row.appendChild(td);
+      });
+      document.getElementById("hazard-rows").appendChild(row);
+      form.reset();
+      showToast(t("Material added and saved."));
+    } catch (error) {
+      showToast(error.message);
+    }
   });
 });
 
 // "Mark as reviewed": reset the review date to today and hide the 90-day reminder.
 document.querySelectorAll("[data-mark-reviewed]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const text = document.querySelector("[data-reviewed-text]");
-    if (text) text.textContent = t("today");
-    const reminder = document.querySelector("[data-review-reminder]");
-    if (reminder) reminder.remove();
-    showToast(t("Hazard profile marked as reviewed (demo)."));
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try {
+      await apiPost(btn.dataset.apiUrl, {});
+      const text = document.querySelector("[data-reviewed-text]");
+      if (text) text.textContent = t("today");
+      const reminder = document.querySelector("[data-review-reminder]");
+      if (reminder) reminder.remove();
+      showToast(t("Hazard profile marked as reviewed."));
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
   });
 });
 
@@ -226,17 +272,26 @@ document.querySelectorAll("[data-mark-reviewed]").forEach((btn) => {
 
 // Approve / Reject a premises or fire station: remove its row and update the count.
 document.querySelectorAll("[data-verify]").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", async () => {
     const approved = btn.dataset.verify === "approve";
-    btn.closest("[data-pending-row]").remove();
-    showToast(approved
-      ? t("{name} approved and now live (demo).", { name: btn.dataset.name })
-      : t("{name} rejected; the applicant is told why (demo).", { name: btn.dataset.name }));
+    const note = approved ? "" : window.prompt(t("Reason for rejection:"), "");
+    if (!approved && note === null) return;
+    btn.disabled = true;
+    try {
+      await apiPost(btn.dataset.apiUrl, { decision: approved ? "approved" : "rejected", note: note || "" });
+      btn.closest("[data-pending-row]").remove();
+      showToast(approved
+        ? t("{name} approved and now live.", { name: btn.dataset.name })
+        : t("{name} rejected.", { name: btn.dataset.name }));
 
-    const left = document.querySelectorAll("[data-pending-row]").length;
-    const count = document.getElementById("pending-count");
-    if (count) count.textContent = num(left);
-    if (left === 0) document.getElementById("pending-empty").classList.remove("hidden");
+      const left = document.querySelectorAll("[data-pending-row]").length;
+      const count = document.getElementById("pending-count");
+      if (count) count.textContent = num(left);
+      if (left === 0) document.getElementById("pending-empty").classList.remove("hidden");
+    } catch (error) {
+      btn.disabled = false;
+      showToast(error.message);
+    }
   });
 });
 
@@ -253,11 +308,23 @@ if (roleFilter) {
 
 // Changing a user's role.
 document.querySelectorAll("[data-role-select]").forEach((select) => {
-  select.addEventListener("change", () => {
-    select.closest("[data-user-row]").dataset.role = select.value;  // keep the filter correct
-    const roleName = select.selectedOptions[0].textContent;
-    showToast(t("{name} is now: {role} (demo).", { name: select.dataset.name, role: roleName }));
+  select.addEventListener("change", async () => {
+    const previous = select.dataset.previousRole || "";
+    select.disabled = true;
+    try {
+      await apiPost(select.dataset.apiUrl, { role: select.value });
+      select.closest("[data-user-row]").dataset.role = select.value;
+      select.dataset.previousRole = select.value;
+      const roleName = select.selectedOptions[0].textContent;
+      showToast(t("{name} is now: {role}.", { name: select.dataset.name, role: roleName }));
+    } catch (error) {
+      select.value = previous;
+      showToast(error.message);
+    } finally {
+      select.disabled = false;
+    }
   });
+  select.dataset.previousRole = select.value;
 });
 
 // ---------------------------------------------------------------------------

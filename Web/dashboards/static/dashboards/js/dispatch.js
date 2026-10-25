@@ -6,8 +6,7 @@
 //    the incident cards, the team list and the activity feed straight away.
 // 3. Opens the hazard-briefing preview for an incident.
 //
-// Uses t(), num() and showToast() from app.js. Nothing is saved yet: the backend will
-// receive each change as a POST and push the briefing to the teams' phones.
+// Uses t(), num(), showToast() and apiPost() from app.js. Team assignment is saved by Django.
 
 // Data printed into the page by Django's json_script tag.
 const incidents = JSON.parse(document.getElementById("incidents-data").textContent);
@@ -38,11 +37,11 @@ L.circleMarker([station.lat, station.lng], { radius: 9, color: "#2563EB", fillCo
 const bounds = [[station.lat, station.lng]];
 incidents.forEach((inc, i) => {
   const colour = inc.severity === "High" ? "#C2410C" : "#F2B705";
-  const badges = inc.badges.map((b) => t(b)).join(", ");
+  const badges = inc.badges.map((b) => escapeHtml(t(b))).join(", ");
   L.circleMarker([inc.lat, inc.lng], { radius: 13, color: "#fff", weight: 2, fillColor: colour, fillOpacity: 1 })
     .addTo(map)
     .bindTooltip(num(i + 1), { permanent: true, direction: "center", className: "map-number" })
-    .bindPopup(`<b>${t("Site {n}", { n: i + 1 })} · ${escapeHtml(inc.site)}</b><br>${escapeHtml(inc.zone)}<br>${badges}<br>${t("Severity")}: ${t(inc.severity)}`);
+    .bindPopup(`<b>${t("Site {n}", { n: i + 1 })} · ${escapeHtml(inc.site)}</b><br>${escapeHtml(inc.zone)}<br>${badges}<br>${t("Severity")}: ${escapeHtml(t(inc.severity))}`);
   bounds.push([inc.lat, inc.lng]);
 });
 map.fitBounds(bounds, { padding: [40, 40] });
@@ -54,7 +53,7 @@ map.fitBounds(bounds, { padding: [40, 40] });
 // Redraw the "Assigned: ..." line on every incident card and the status of every team.
 function render() {
   incidents.forEach((inc) => {
-    const names = teams.filter((team) => team.incident === inc.id).map((team) => t(team.name));
+    const names = teams.filter((team) => team.incident === inc.id).map((team) => escapeHtml(t(team.name)));
     const line = document.querySelector(`[data-assigned-for="${inc.id}"]`);
     line.innerHTML = names.length
       ? `<span class="text-muted">${t("Assigned:")}</span> <b class="font-semibold">${names.join(", ")}</b>`
@@ -62,7 +61,9 @@ function render() {
   });
 
   teams.forEach((team) => {
-    const chip = document.querySelector(`[data-team-status="${team.name}"]`);
+    // Select by the numeric primary key rather than interpolating editable team names
+    // into a CSS selector.
+    const chip = document.querySelector(`[data-team-id="${team.id}"]`);
     if (team.incident) {
       chip.textContent = t("Site {n}", { n: siteNumber(team.incident) });
       chip.className = "chip chip-gray";
@@ -75,29 +76,17 @@ function render() {
   });
 }
 
-// Add a line to the top of the activity feed, with the current time.
-function logActivity(text) {
-  const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-  const item = document.createElement("li");
-  item.className = "px-5 py-3 flex gap-3";
-  const time = document.createElement("span");
-  time.className = "text-muted tabular-nums";
-  time.textContent = num(now);
-  const message = document.createElement("span");
-  message.textContent = text;
-  item.append(time, message);
-  document.getElementById("activity").prepend(item);
-}
-
 // The assign dialog. `openIncidentId` remembers which incident it was opened for.
 const dialog = document.getElementById("assign-dialog");
 let openIncidentId = null;
+let openApiUrl = null;
 
 // Open the dialog for one incident: one checkbox per team, ticked if it is already there.
 // Teams busy at another site can still be ticked; that moves them (a reassignment).
 document.querySelectorAll("[data-open-assign]").forEach((btn) => {
   btn.addEventListener("click", () => {
     openIncidentId = Number(btn.dataset.openAssign);
+    openApiUrl = btn.dataset.apiUrl;
     document.getElementById("assign-site").textContent = incidentById(openIncidentId).site;
 
     const options = document.getElementById("assign-options");
@@ -109,8 +98,8 @@ document.querySelectorAll("[data-open-assign]").forEach((btn) => {
       const label = document.createElement("label");
       label.className = "flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 cursor-pointer hover:bg-soft has-[:checked]:border-fire has-[:checked]:bg-fire/5";
       label.innerHTML = `
-        <input type="checkbox" name="team" value="${team.name}" class="h-4 w-4 accent-[#C2410C]" ${team.incident === openIncidentId ? "checked" : ""}>
-        <span class="text-sm"><b class="font-semibold">${t(team.name)}</b> · ${t("{n} members", { n: team.members })}<br>
+        <input type="checkbox" name="team" value="${team.id}" class="h-4 w-4 accent-[#C2410C]" ${team.incident === openIncidentId ? "checked" : ""}>
+        <span class="text-sm"><b class="font-semibold">${escapeHtml(t(team.name))}</b> · ${t("{n} members", { n: team.members })}<br>
           <span class="text-xs text-muted">${escapeHtml(where)}</span></span>`;
       options.appendChild(label);
     });
@@ -119,29 +108,16 @@ document.querySelectorAll("[data-open-assign]").forEach((btn) => {
 });
 
 // When the dialog closes with Save, apply the changes.
-dialog.addEventListener("close", () => {
+dialog.addEventListener("close", async () => {
   if (dialog.returnValue !== "ok") return;
-  const ticked = [...dialog.querySelectorAll('input[name="team"]:checked')].map((box) => box.value);
-  const site = incidentById(openIncidentId).site;
-
-  teams.forEach((team) => {
-    const wasHere = team.incident === openIncidentId;
-    const nowHere = ticked.includes(team.name);
-    if (nowHere && !wasHere) {
-      // Newly assigned, or moved here from another site.
-      logActivity(team.incident
-        ? t("{team} moved to {site} from {from}. Hazard briefing sent to their phones.",
-            { team: t(team.name), site, from: incidentById(team.incident).site })
-        : t("{team} sent to {site}. Hazard briefing sent to their phones.", { team: t(team.name), site }));
-      team.incident = openIncidentId;
-    } else if (!nowHere && wasHere) {
-      // Unticked: the team goes back to the station.
-      team.incident = null;
-      logActivity(t("{team} released from {site}.", { team: t(team.name), site }));
-    }
-  });
-  render();
-  showToast(t("Teams updated for {site} (demo).", { site }));
+  const teamIds = [...dialog.querySelectorAll('input[name="team"]:checked')].map((box) => Number(box.value));
+  try {
+    await apiPost(openApiUrl, { team_ids: teamIds });
+    showToast(t("Team assignments saved."));
+    window.setTimeout(() => window.location.reload(), 350);
+  } catch (error) {
+    showToast(error.message);
+  }
 });
 
 render();

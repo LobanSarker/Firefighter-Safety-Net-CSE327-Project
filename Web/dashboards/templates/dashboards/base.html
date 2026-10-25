@@ -29,6 +29,10 @@
           <div class="lg:hidden min-w-0">{% include "dashboards/partials/logo.html" with compact=True %}</div>
           <span class="hidden sm:inline-flex chip chip-amber chip-dot">{% t "Sample data" %}</span>
           <div class="ml-auto flex items-center gap-2 sm:gap-3">
+            {% if request.user.is_authenticated %}
+              <span class="hidden md:inline text-sm text-muted">{{ request.user.get_username }}</span>
+              <form method="post" action="{% url 'dashboards:logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">{% t "Sign out" %}</button></form>
+            {% endif %}
             {% include "dashboards/partials/lang_toggle.html" %}
             {% include "dashboards/partials/theme_toggle.html" %}
           </div>

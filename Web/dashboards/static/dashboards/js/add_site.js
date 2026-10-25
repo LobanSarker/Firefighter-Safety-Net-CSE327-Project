@@ -4,11 +4,11 @@
 // 2. Zones: add / remove rows, or load the starting list for the business type.
 // 3. Scoring: every change re-scores each zone with the critical-point rule (slide 14)
 //    and recomputes the placement plan and hardware cost (slide 18).
-// 4. Submit: shows a message; the backend will save the site and send it to an admin.
+// 4. Submit: send validated site/zone data to Django for transactional persistence.
 //
 // Uses t(), num() and showToast() from app.js.
 
-// Settings printed into the page by Django's json_script tag (values live in mock_data.py).
+// Settings printed into the page by Django's json_script tag (values are stored in the database).
 const ZONE_TEMPLATES = JSON.parse(document.getElementById("zone-templates").textContent);
 const PRICES = JSON.parse(document.getElementById("prices").textContent);
 const SENSORS_PER_BOARD = JSON.parse(document.getElementById("sensors-per-board").textContent);
@@ -18,7 +18,7 @@ const rowsBody = document.getElementById("zone-rows");
 const rowTemplate = document.getElementById("zone-row-template");
 const FACTORS = ["ignition", "fuel", "people", "value"];
 
-// Same rule as mock_data.recommend(): total >= 9, or fuel and hazard at 3 -> camera + heat.
+// Same risk rule as dashboard_data.recommend(): total >= 9, or fuel and hazard at 3 -> camera + heat.
 function isCritical(scores) {
   const total = FACTORS.reduce((sum, f) => sum + scores[f], 0);
   return { total, critical: total >= CRITICAL_TOTAL || scores.fuel === 3 };
@@ -40,6 +40,8 @@ pinMap.on("click", (e) => {
   if (pin) pin.setLatLng(e.latlng);
   else pin = L.marker(e.latlng).addTo(pinMap);
   document.getElementById("pin-text").textContent = num(`${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`);
+  document.getElementById("site-lat").value = e.latlng.lat.toFixed(7);
+  document.getElementById("site-lng").value = e.latlng.lng.toFixed(7);
 });
 
 // ---------------------------------------------------------------------------
@@ -110,7 +112,7 @@ function update() {
   const ownCameras = document.getElementById("s-cameras").value === "own";
   const boards = Math.ceil((ownCameras ? zones : heatOnly) / SENSORS_PER_BOARD);
 
-  // Same line items as mock_data.hardware_estimate() / slide 18.
+  // Same line items as dashboard_data.hardware_estimate() / slide 18.
   const lines = zones === 0 ? [] : [
     ownCameras
       ? { label: t("Heat sensor for camera zones × {n}", { n: cameras }), cost: cameras * PRICES.heat_sensor }
@@ -157,7 +159,7 @@ document.getElementById("s-cameras").addEventListener("change", update);
 // 4. Submit
 // ---------------------------------------------------------------------------
 document.getElementById("add-site-form").addEventListener("submit", (e) => {
-  e.preventDefault();   // nothing is saved until the backend exists
+  e.preventDefault();   // submit asynchronously so validation errors can be shown in-page
   if (!pin) {
     showToast(t("Please click the map to set the site's GPS pin."));
     return;
@@ -166,8 +168,36 @@ document.getElementById("add-site-form").addEventListener("submit", (e) => {
     showToast(t("Please add at least one zone."));
     return;
   }
-  const name = document.getElementById("s-name").value;
-  showToast(t("{name} sent for verification. You'll be told when it goes live (demo).", { name }));
+  const form = e.currentTarget;
+  const zones = [...rowsBody.children].map((row) => {
+    const value = (field) => row.querySelector(`[data-field="${field}"]`).value;
+    return {
+      name: value("name"), ignition: Number(value("ignition")), fuel: Number(value("fuel")),
+      people: Number(value("people")), value: Number(value("value")),
+    };
+  });
+  document.getElementById("zones-data").value = JSON.stringify(zones);
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  fetch(form.action, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-CSRFToken": form.querySelector('[name="csrfmiddlewaretoken"]').value },
+    body: new FormData(form),
+  }).then(async (response) => {
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = result.errors
+        ? Object.values(result.errors).flat().map((error) => error.message).join(" ")
+        : result.error || "Could not save this site.";
+      throw new Error(message);
+    }
+    showToast(t("{name} submitted for verification.", { name: document.getElementById("s-name").value }));
+    window.setTimeout(() => window.location.assign(form.dataset.successUrl), 700);
+  }).catch((error) => {
+    submit.disabled = false;
+    showToast(error.message);
+  });
 });
 
 update();

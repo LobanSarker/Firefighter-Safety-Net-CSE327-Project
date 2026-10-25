@@ -25,11 +25,11 @@
   </div>
   <div class="kpi flex items-center gap-4">
     <span class="icon-badge is-teal">{% icon "check" %}</span>
-    <div><span class="kpi-label">{% t "Closed today" %}</span><span class="kpi-value">{% num closed_alerts|length %}</span></div>
+      <div><span class="kpi-label">{% t "Closed today" %}</span><span class="kpi-value">{% num metrics.closed_today %}</span></div>
   </div>
   <div class="kpi flex items-center gap-4">
     <span class="icon-badge is-navy">{% icon "clock" %}</span>
-    <div><span class="kpi-label">{% t "Median time to verdict" %}</span><span class="kpi-value">{% num 17 %} {% t "s" %}</span></div>
+    <div><span class="kpi-label">{% t "Median time to verdict" %}</span><span class="kpi-value">{% if metrics.has_verdict_samples %}{% num metrics.median_verdict_seconds %} {% t "s" %}{% else %}—{% endif %}</span></div>
   </div>
 </div>
 
@@ -58,7 +58,7 @@
             </div>
             {# Only camera + heat alerts move on by themselves when the 30 s run out (slide 6). #}
             <span class="count-pill">{% icon "clock" %}<span class="countdown" data-seconds="{{ a.seconds_left }}"
-                  data-expired="{% if a.detection == 'camera_heat' %}{% t 'auto-escalated' %}{% else %}{% t 'overdue' %}{% endif %}">{% num a.seconds_left %}{% t "s" %}</span></span>
+                  data-expired="{% t 'deadline passed' %}">{% num a.seconds_left %}{% t "s" %}</span></span>
           </div>
           <div class="flex flex-wrap gap-1.5 mt-2.5">
             <span class="chip {% if a.detection == 'camera_heat' %}chip-fire{% elif a.detection == 'heat_only' %}chip-amber{% else %}chip-gray{% endif %}">{% t a.detection_label %}</span>
@@ -87,9 +87,9 @@
               <p class="text-xs text-muted truncate">{{ a.site }} · {% t "confirmed {time} by {who}" time=a.verdict_at who=a.verdict_by %}</p>
             </div>
             <span class="count-pill">{% icon "clock" %}<span class="countdown" data-seconds="{{ a.guard_seconds_left }}"
-                  data-expired="{% t 'sent to station' %}">{% num a.guard_seconds_left %}{% t "s" %}</span></span>
+                  data-expired="{% t 'deadline passed' %}">{% num a.guard_seconds_left %}{% t "s" %}</span></span>
           </div>
-          <p class="text-xs text-muted mt-2">{% t "Siren on · owner alerted · guard can still cancel" %}</p>
+          <p class="text-xs text-muted mt-2">{% t "Confirmation saved · guard countdown active · can cancel" %}</p>
         </div>
       </div>
     </a>
@@ -151,13 +151,13 @@
           <div class="text-right" data-verify-timer>
             <p class="text-xs text-muted">{% t "Time to verify" %}</p>
             <p class="countdown text-3xl font-bold tabular-nums" data-seconds="{{ selected.seconds_left }}"
-               data-expired="{% if selected.detection == 'camera_heat' %}{% t 'auto-escalated' %}{% else %}{% t 'overdue' %}{% endif %}">{% num selected.seconds_left %}{% t "s" %}</p>
+               data-expired="{% t 'deadline passed' %}">{% num selected.seconds_left %}{% t "s" %}</p>
           </div>
           {% elif selected.status == 'guard' %}
           <div class="text-right">
             <p class="text-xs text-muted">{% t "Guard can cancel for" %}</p>
             <p class="countdown text-3xl font-bold tabular-nums" data-seconds="{{ selected.guard_seconds_left }}"
-               data-expired="{% t 'sent to station' %}">{% num selected.guard_seconds_left %}{% t "s" %}</p>
+               data-expired="{% t 'deadline passed' %}">{% num selected.guard_seconds_left %}{% t "s" %}</p>
           </div>
           {% else %}
           <span class="chip {% if selected.status == 'escalated' %}chip-fire{% else %}chip-gray{% endif %}">{% t selected.status_label %}</span>
@@ -175,33 +175,34 @@
           <div class="flex gap-3 rounded-xl bg-navy/5 border border-navy/15 p-4 text-sm">
             {% icon "info" "h-5 w-5 text-navy shrink-0" %}
             <p><b>{% t "What happens next:" %}</b>
-              {% t "Confirm sounds the siren at the guard post and alerts the owner. If the guard doesn't cancel within 60 s, the nearest fire station is alerted." %}
+              {% t "Confirmation is saved and the guard countdown starts. If no cancellation is recorded within 60 s, an incident is opened on the nearest station's dispatch board." %}
               {% if selected.detection == 'camera_heat' %}{% t "Camera and heat agree, so this alert moves on by itself if you don't act in time." %}{% endif %}</p>
           </div>
 
-          {# Verdict buttons. app.js shows the result; the backend will save it. #}
+          {# Verdicts are validated and saved by the backend. #}
           <div class="flex flex-wrap gap-2" data-verdict-buttons>
-            <button class="btn btn-fire btn-lg" data-action="confirm">{% icon "flame" %}{% t "Confirm fire" %}</button>
-            <button class="btn btn-outline btn-lg" data-action="monitor">{% icon "eye" %}{% t "Monitor" %}</button>
-            <button class="btn btn-outline btn-lg" data-action="false_alarm">{% icon "x" %}{% t "False alarm" %}</button>
+            <button class="btn btn-fire btn-lg" data-action="confirm" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "flame" %}{% t "Confirm fire" %}</button>
+            <button class="btn btn-outline btn-lg" data-action="monitor" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "eye" %}{% t "Monitor" %}</button>
+            <button class="btn btn-outline btn-lg" data-action="false_alarm" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "x" %}{% t "False alarm" %}</button>
             <button class="btn btn-ghost btn-lg sm:ml-auto" data-action="escalate"
+                    data-api-url="{% url 'dashboards:api_alert_action' selected.id %}"
                     title="{% t 'Skip the guard and alert the nearest fire station now' %}">{% icon "zap" %}{% t "Escalate now" %}</button>
           </div>
 
           {# Shown after Confirm: the guard's 60 s window. #}
           <div class="hidden rounded-xl border border-fire/30 bg-fire/5 p-4 text-sm flex-wrap items-center justify-between gap-3" data-guard-panel>
             <span class="flex items-center gap-2">{% icon "siren" "h-5 w-5 text-fire" %}
-              {% t "Siren on · owner alerted. Guard can cancel for" %} <b class="tabular-nums" data-guard-countdown data-expired="{% t 'sent to station' %}"></b></span>
-            <button class="btn btn-fire btn-sm" data-action="escalate">{% icon "zap" %}{% t "Escalate now" %}</button>
+              {% t "Confirmation saved · guard can cancel for" %} <b class="tabular-nums" data-guard-countdown data-expired="{% t 'incident opened' %}"></b></span>
+            <button class="btn btn-fire btn-sm" data-action="escalate" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "zap" %}{% t "Escalate now" %}</button>
           </div>
 
         {% elif selected.status == 'guard' %}
           <div class="flex gap-3 rounded-xl bg-amber/10 border border-amber/25 p-4 text-sm">
             {% icon "siren" "h-5 w-5 text-amber shrink-0" %}
             <p>{% t "Confirmed by {who} at {time}." who=selected.verdict_by time=selected.verdict_at %}
-               {% t "The siren is on at the guard post and the owner has been alerted. If the guard doesn't press Cancel, the nearest station is alerted automatically." %}</p>
+               {% t "The guard countdown is active. If the deadline worker is running and no cancel is recorded, an incident is opened on the nearest station's dispatch board." %}</p>
           </div>
-          <button class="btn btn-fire btn-lg" data-action="escalate">{% icon "zap" %}{% t "Escalate now" %}</button>
+          <button class="btn btn-fire btn-lg" data-action="escalate" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "zap" %}{% t "Escalate now" %}</button>
 
         {% else %}
           <div class="flex gap-3 rounded-xl bg-soft p-4 text-sm">
@@ -211,7 +212,7 @@
               {% if selected.status == 'cancelled' %}<br>{% t "Every cancel is logged. You can override it if you think it is a real fire." %}{% endif %}</p>
           </div>
           {% if selected.status == 'cancelled' %}
-          <button class="btn btn-outline" data-action="override">{% icon "zap" %}{% t "Override cancel and escalate" %}</button>
+          <button class="btn btn-outline" data-action="override" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% icon "zap" %}{% t "Override cancel and escalate" %}</button>
           {% endif %}
         {% endif %}
 
