@@ -76,7 +76,7 @@
           <b class="text-ink" data-reviewed-text>{% num site.hazards_reviewed|date:"d/m/Y" %} ({% t "{n} days ago" n=site.hazards_age_days %})</b></p>
       </div>
       <div class="flex gap-2">
-        <button class="btn btn-outline btn-sm" data-mark-reviewed>{% icon "tick" %}{% t "Mark as reviewed" %}</button>
+        <button class="btn btn-outline btn-sm" data-mark-reviewed data-api-url="{% url 'dashboards:api_mark_reviewed' site.id %}">{% icon "tick" %}{% t "Mark as reviewed" %}</button>
         <button class="btn btn-fire btn-sm" data-open-dialog="material-dialog">{% icon "plus" %}{% t "Add material" %}</button>
       </div>
     </div>
@@ -153,7 +153,7 @@
 
 {# ---------- Add-material dialog (app.js adds the row to the table) ---------- #}
 <dialog id="material-dialog" class="modal max-w-md">
-  <form method="dialog" class="p-6 space-y-4" data-material-form>
+  <form method="dialog" class="p-6 space-y-4" data-material-form data-api-url="{% url 'dashboards:api_add_hazard' site.id %}">
     <div class="flex items-start gap-3">
       <span class="icon-badge is-fire">{% icon "flask" %}</span>
       <div>

@@ -3,7 +3,7 @@
 {% comment %} Fire station dispatch board (slides 12-13).
    The officer sees every escalation on a map, sorted by severity then distance, assigns
    teams to several sites at once, reassigns them as fires change, and can preview the
-   hazard briefing each team's phone receives.
+   hazard briefing available in the dispatch preview.
    The map, assigning and the briefing pop-ups are handled by static/dashboards/js/dispatch.js.
 {% endcomment %}
 {% block title %}{% t "Dispatch board" %} · Firefighter Safety Net{% endblock %}
@@ -35,12 +35,10 @@
     <section class="card">
       <div class="card-header">
         <div><h2 class="card-title">{% t "Activity" %}</h2><p class="card-subtitle">{% t "Also saved to the incident log" %}</p></div>
-        <span class="chip chip-teal chip-dot">{% t "Live" %}</span>
+        <span class="chip chip-teal chip-dot">{% t "Saved" %}</span>
       </div>
-      {# app.js adds a line here for every assignment or reassignment. #}
       <ol id="activity" class="divide-y divide-line text-sm">
-        <li class="px-5 py-3 flex gap-3"><span class="text-muted tabular-nums">{% num "17:43" %}</span><span>{% t "Islambagh Plastic Godown escalated by the owner. No team yet." %}</span></li>
-        <li class="px-5 py-3 flex gap-3"><span class="text-muted tabular-nums">{% num "17:37" %}</span><span>{% t "Team A and Team B assigned to Karim Traders Godown. Briefing sent." %}</span></li>
+        {% for event in activity %}<li class="px-5 py-3 flex gap-3"><span class="text-muted tabular-nums">{% num event.time %}</span><span>{{ event.text }}</span></li>{% empty %}<li class="px-5 py-3 text-muted">{% t "No saved dispatch activity yet." %}</li>{% endfor %}
       </ol>
     </section>
   </div>
@@ -77,7 +75,7 @@
         <p class="text-sm" data-assigned-for="{{ inc.id }}"></p>
         <div class="flex gap-2">
           <button class="btn btn-outline btn-sm" data-open-briefing="{{ inc.id }}">{% icon "phone" %}{% t "Briefing" %}</button>
-          <button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}">{% icon "users" %}{% t "Assign" %}</button>
+          {% if can_assign %}<button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}" data-api-url="{% url 'dashboards:api_assign_teams' inc.id %}">{% icon "users" %}{% t "Assign" %}</button>{% endif %}
         </div>
       </div>
     </article>
@@ -93,7 +91,7 @@
             <span><b class="font-semibold">{% t team.name %}</b> <span class="text-muted">· {% t "{n} members" n=team.members %}</span></span>
           </span>
           {# Filled in by dispatch.js: "Available" or the site the team is at. #}
-          <span class="chip" data-team-status="{{ team.name }}"></span>
+          <span class="chip" data-team-status="{{ team.name }}" data-team-id="{{ team.id }}"></span>
         </div>
         {% endfor %}
       </div>
@@ -112,7 +110,7 @@
       </div>
     </div>
     <div id="assign-options" class="space-y-2"></div>
-    <p class="text-xs text-muted">{% t "Ticking a team that is at another site moves it here. Each assigned team gets this site's hazard card on their phone." %}</p>
+    <p class="text-xs text-muted">{% t "Ticking a team that is at another site moves it here. The recorded hazard card is available in the dispatch briefing preview." %}</p>
     <div class="flex justify-end gap-2">
       <button value="cancel" class="btn btn-outline">{% t "Cancel" %}</button>
       <button value="ok" class="btn btn-fire">{% t "Save" %}</button>
@@ -125,7 +123,7 @@
 <dialog id="briefing-{{ inc.id }}" class="modal max-w-sm">
   <form method="dialog">
     <div class="bg-night text-white px-5 py-4">
-      <p class="text-[11px] text-amber font-bold tracking-widest uppercase">{% t "Hazard briefing · what the team's phone shows" %}</p>
+      <p class="text-[11px] text-amber font-bold tracking-widest uppercase">{% t "Hazard briefing · dispatch preview" %}</p>
       <p class="text-lg font-bold mt-1">{{ inc.site }}</p>
       <p class="text-sm text-white/70">{{ inc.zone }} · {% t "Severity" %} {% t inc.severity %}{% if inc.spreading %}, {% t "spreading" %}{% endif %}</p>
     </div>

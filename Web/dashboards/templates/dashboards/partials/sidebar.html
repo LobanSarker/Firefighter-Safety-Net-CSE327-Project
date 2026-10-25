@@ -11,8 +11,8 @@
     {% include "dashboards/partials/nav_links.html" %}
   </nav>
   <div class="m-3 rounded-xl bg-soft p-3 text-xs text-muted">
-    <p class="font-semibold text-ink">{% t "Frontend preview" %}</p>
-    <p class="mt-0.5">{% t "Switch roles from this menu until login is connected." %}</p>
+    <p class="font-semibold text-ink">{% t "Signed in" %}</p>
+    <p class="mt-0.5">{{ request.user.get_username }}</p>
   </div>
 </aside>
 

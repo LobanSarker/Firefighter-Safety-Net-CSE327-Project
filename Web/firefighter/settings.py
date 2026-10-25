@@ -12,7 +12,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -25,13 +27,28 @@ load_dotenv(BASE_DIR.parent / ".env")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-insecure-key-change-me")
+# Development-friendly defaults; production must supply its own secret, hosts and HTTPS settings.
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in {"1", "true", "yes", "on"}
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("SECRET_KEY must be set when DEBUG is False.")
+    SECRET_KEY = "local-development-only-change-before-deployment"
+if not DEBUG and SECRET_KEY.startswith("change-me"):
+    raise ImproperlyConfigured("Replace the example SECRET_KEY before deployment.")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "True") == "True"
+raw_allowed_hosts = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").strip()
+ALLOWED_HOSTS = [host.strip() for host in raw_allowed_hosts.split(",") if host.strip()]
+if not DEBUG and (
+    not os.getenv("ALLOWED_HOSTS", "").strip()
+    or set(ALLOWED_HOSTS).issubset({"127.0.0.1", "localhost"})
+):
+    raise ImproperlyConfigured("Set ALLOWED_HOSTS to the real hostnames served by this deployment.")
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
 
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+if os.getenv("TRUST_PROXY_SSL_HEADER", "False").strip().lower() in {"1", "true", "yes", "on"}:
+    # Enable only when a trusted reverse proxy overwrites X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Send our origin (not full URLs) to other sites, so map tile servers accept the requests.
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
@@ -89,12 +106,46 @@ WSGI_APPLICATION = "firefighter.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+def database_config():
+    url = os.getenv("DATABASE_URL", "sqlite:///db.sqlite3")
+    parsed = urlparse(url)
+    if parsed.scheme in {"sqlite", "sqlite3"}:
+        path = unquote(parsed.path or "")
+        if path in {"", "/", "/:memory:"}:
+            name = ":memory:" if path == "/:memory:" else BASE_DIR / "db.sqlite3"
+        else:
+            # Three-slash SQLite URLs such as sqlite:///db.sqlite3 are relative to Web/.
+            name = path.lstrip("/")
+            if not Path(name).is_absolute():
+                name = BASE_DIR / name
+        return {"ENGINE": "django.db.backends.sqlite3", "NAME": name}
+    if parsed.scheme in {"postgres", "postgresql"}:
+        config = {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote(parsed.path.lstrip("/")),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": parsed.hostname or "localhost",
+            "PORT": str(parsed.port or "5432"),
+            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        }
+        sslmode = os.getenv("DB_SSLMODE", "")
+        if sslmode:
+            config["OPTIONS"] = {"sslmode": sslmode}
+        return config
+    raise ImproperlyConfigured("DATABASE_URL must use sqlite:/// or postgresql://.")
+
+
+DATABASES = {"default": database_config()}
+
+SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", str(not DEBUG)).strip().lower() in {"1", "true", "yes", "on"}
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000" if not DEBUG else "0"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG and os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "False").lower() == "true"
+SECURE_HSTS_PRELOAD = not DEBUG and os.getenv("SECURE_HSTS_PRELOAD", "False").lower() == "true"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
 
 
 # Password validation
@@ -132,13 +183,25 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
+# Email: development prints messages to the console; deployments use SMTP settings from env.
+MAILER_BACKEND = os.getenv(
+    "MAILER_BACKEND",
+    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+)
 MAILERS = {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        "BACKEND": MAILER_BACKEND,
+        "HOST": os.getenv("EMAIL_HOST", "localhost"),
+        "PORT": int(os.getenv("EMAIL_PORT", "25")),
+        "USERNAME": os.getenv("EMAIL_HOST_USER", ""),
+        "PASSWORD": os.getenv("EMAIL_HOST_PASSWORD", ""),
+        "USE_TLS": os.getenv("EMAIL_USE_TLS", "False").strip().lower() in {"1", "true", "yes", "on"},
+        "USE_SSL": os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {"1", "true", "yes", "on"},
+        "TIMEOUT": int(os.getenv("EMAIL_TIMEOUT", "10")),
     },
 }
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "webmaster@localhost")

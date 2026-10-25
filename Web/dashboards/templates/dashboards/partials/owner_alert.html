@@ -1,6 +1,6 @@
 {% comment %} A verified alert as the owner sees it (user story 1, slide 23).
    Owners only see alerts the Safety Control Room has confirmed.
-   Pass `a` (an alert dict from mock_data.alerts_for_site).
+   Pass `a` (an alert dict from dashboard_data.alerts_for_site).
 {% endcomment %}
 <div class="card overflow-hidden !border-fire/40 ring-4 ring-fire/5 grid grid-cols-1 md:grid-cols-5" data-owner-alert>
   <div class="md:col-span-2 relative aspect-video md:aspect-auto bg-night min-h-[180px]">
@@ -20,10 +20,10 @@
         <div class="text-right">
           <p class="text-xs text-muted">{% t "Guard can cancel for" %}</p>
           <p class="countdown text-3xl font-bold tabular-nums" data-seconds="{{ a.guard_seconds_left }}"
-             data-expired="{% t 'fire station alerted' %}">{% num a.guard_seconds_left %}{% t "s" %}</p>
+             data-expired="{% t 'deadline passed' %}">{% num a.guard_seconds_left %}{% t "s" %}</p>
         </div>
       {% else %}
-        <span class="chip chip-fire chip-dot">{% t "Fire service on the way" %}</span>
+        <span class="chip chip-fire chip-dot">{% t "Incident open at station" %}</span>
       {% endif %}
     </div>
     <div class="grid grid-cols-3 gap-2 text-sm">
@@ -34,11 +34,11 @@
     {% if a.status == 'guard' %}
       <div class="flex flex-wrap items-center gap-3">
         {# One-tap escalation (slide 6: the owner "can escalate in one tap"). #}
-        <button class="btn btn-fire btn-lg" data-action="owner_escalate">{% icon "zap" %}{% t "Emergency escalate" %}</button>
-        <span class="text-xs text-muted">{% t "Sends the fire service now, without waiting for the guard." %}</span>
+        <button class="btn btn-fire btn-lg" data-action="owner_escalate" data-api-url="{% url 'dashboards:api_alert_action' a.id %}">{% icon "zap" %}{% t "Emergency escalate" %}</button>
+        <span class="text-xs text-muted">{% t "Creates the station incident now, without waiting for the guard." %}</span>
       </div>
     {% else %}
-      <p class="text-sm flex items-center gap-2">{% icon "check" "h-4 w-4 text-teal" %}{% t "The nearest station has your hazard profile, floor plan and this snapshot." %}</p>
+      <p class="text-sm flex items-center gap-2">{% icon "check" "h-4 w-4 text-teal" %}{% t "The nearest station's dispatch board has the incident and its recorded hazard profile." %}</p>
     {% endif %}
   </div>
 </div>

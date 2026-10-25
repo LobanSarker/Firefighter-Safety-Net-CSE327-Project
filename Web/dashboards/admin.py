@@ -1,10 +1,88 @@
 from django.contrib import admin
 
-from .models import DemoDataset
+from .models import (
+    Alert,
+    AuditEvent,
+    DemoDataset,
+    Device,
+    FireStation,
+    Hazard,
+    HazardClass,
+    Incident,
+    IncidentHazard,
+    ResponseTeam,
+    Site,
+    SiteMembership,
+    SiteVerification,
+    StationMembership,
+    Zone,
+)
 
 
-@admin.register(DemoDataset)
-class DemoDatasetAdmin(admin.ModelAdmin):
-    list_display = ("key", "updated_at")
-    search_fields = ("key",)
-    ordering = ("key",)
+class ZoneInline(admin.TabularInline):
+    model = Zone
+    extra = 0
+
+
+class HazardInline(admin.TabularInline):
+    model = Hazard
+    extra = 0
+
+
+@admin.register(Site)
+class SiteAdmin(admin.ModelAdmin):
+    list_display = ("name", "site_type", "owner", "verification_status", "status")
+    list_filter = ("verification_status", "status", "site_type")
+    search_fields = ("name", "address", "owner__username")
+    inlines = (ZoneInline, HazardInline)
+
+
+@admin.register(Alert)
+class AlertAdmin(admin.ModelAdmin):
+    list_display = ("id", "site_name", "zone_name", "severity", "status", "detected_at")
+    list_filter = ("status", "severity", "detection")
+    search_fields = ("site_name", "zone_name", "camera")
+    readonly_fields = ("detected_at", "updated_at")
+
+
+@admin.register(Incident)
+class IncidentAdmin(admin.ModelAdmin):
+    list_display = ("id", "site_name", "station", "severity", "status", "created_at")
+    list_filter = ("status", "severity", "station")
+    search_fields = ("site_name", "zone_name")
+    inlines = ()
+
+
+@admin.register(ResponseTeam)
+class ResponseTeamAdmin(admin.ModelAdmin):
+    list_display = ("name", "station", "members", "incident")
+    list_filter = ("station",)
+
+
+@admin.register(SiteVerification)
+class SiteVerificationAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "status", "submitted_at", "reviewed_by")
+    list_filter = ("kind", "status")
+    search_fields = ("name", "detail")
+    readonly_fields = ("submitted_at", "decided_at", "reviewed_by")
+
+
+@admin.register(AuditEvent)
+class AuditEventAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "action", "actor", "site", "alert", "incident")
+    list_filter = ("action", "created_at")
+    search_fields = ("action", "actor__username", "site__name", "alert__site_name")
+    readonly_fields = ("demo_key", "actor", "site", "alert", "incident", "action", "from_status", "to_status", "details", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        # Audit history must not be editable or removable through the admin UI.
+        return False
+
+
+admin.site.register((DemoDataset, Device, FireStation, Hazard, HazardClass, IncidentHazard, SiteMembership, StationMembership, Zone))

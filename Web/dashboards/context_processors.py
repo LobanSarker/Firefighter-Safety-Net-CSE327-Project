@@ -8,7 +8,7 @@ language    reads the visitor's language choice (English or Bangla) from the "la
 
 navigation  numbers shown in the menu, e.g. how many alerts wait for a verdict.
 """
-from . import mock_data
+from .models import Alert
 from .translations import DEFAULT_LANGUAGE, LANGUAGES, js_strings
 
 
@@ -23,7 +23,14 @@ def language(request):
 
 
 def navigation(request):
-    # Swap for a real query (alerts with status "pending") when the backend is ready.
+    """Expose only the menu data each request needs; do not load the full alert queue."""
+    user_roles = []
+    open_alert_count = 0
+    if request.user.is_authenticated:
+        user_roles = list(request.user.groups.values_list("name", flat=True))
+        if request.user.is_superuser or {"Platform admin", "Duty operator"}.intersection(user_roles):
+            open_alert_count = Alert.objects.filter(status=Alert.Status.PENDING).count()
     return {
-        "open_alert_count": sum(1 for a in mock_data.alerts() if a["status"] == "pending"),
+        "open_alert_count": open_alert_count,
+        "user_roles": user_roles,
     }

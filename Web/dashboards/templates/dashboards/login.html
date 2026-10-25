@@ -1,7 +1,4 @@
 {% load static %}<!doctype html>
-{% comment %} Sign-in page. Left: brand panel. Right: the form and "preview a role" shortcuts.
-   The form is not connected yet: real login (Django auth + roles) comes from the backend.
-{% endcomment %}
 <html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
@@ -11,8 +8,6 @@
 </head>
 <body class="bg-page text-ink font-sans antialiased">
   <div class="min-h-screen grid grid-cols-1 lg:grid-cols-2">
-
-    {# ---------- Brand panel (desktop only) ---------- #}
     <section class="hero-bg text-white p-10 xl:p-14 hidden lg:flex flex-col justify-between">
       {% include "dashboards/partials/logo.html" with on_dark=True %}
       <div>
@@ -28,7 +23,6 @@
       <a href="{% url 'dashboards:home' %}" class="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white">{% icon "arrow-left" "h-4 w-4" %}{% t "Back to the home page" %}</a>
     </section>
 
-    {# ---------- Form ---------- #}
     <section class="flex flex-col">
       <div class="flex items-center justify-between gap-3 p-4 sm:p-6">
         <div class="lg:hidden">{% include "dashboards/partials/logo.html" with compact=True %}</div>
@@ -37,44 +31,27 @@
           {% include "dashboards/partials/theme_toggle.html" %}
         </div>
       </div>
-
       <div class="flex-1 flex items-center justify-center px-4 sm:px-6 pb-12">
         <div class="w-full max-w-md">
           <h2 class="text-3xl font-bold tracking-tight">{% t "Sign in" %}</h2>
           <p class="text-muted mt-2">{% t "Use your account to open your dashboard." %}</p>
-
-          <form class="mt-8 space-y-4" method="get" action="{% url 'dashboards:control_room' %}">
+          <form class="mt-8 space-y-4" method="post" action="{% url 'dashboards:login' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% if form.non_field_errors %}<div class="rounded-lg border border-fire/30 bg-fire/5 p-3 text-sm text-fire" role="alert">{{ form.non_field_errors }}</div>{% endif %}
             <div>
-              <label class="field-label" for="email">{% t "Email or phone" %}</label>
-              <input id="email" type="text" placeholder="you@example.com" class="field">
+              <label class="field-label" for="id_username">{% t "Username" %}</label>
+              <input id="id_username" name="username" autocomplete="username" required autofocus class="field" value="{{ form.username.value|default:'' }}">
+              {% if form.username.errors %}<p class="mt-1 text-sm text-fire">{{ form.username.errors|join:", " }}</p>{% endif %}
             </div>
             <div>
-              <div class="flex items-center justify-between">
-                <label class="field-label" for="password">{% t "Password" %}</label>
-                <a href="#" class="text-xs font-semibold text-fire mb-1.5">{% t "Forgot password?" %}</a>
-              </div>
-              <input id="password" type="password" placeholder="••••••••" class="field">
+              <label class="field-label" for="id_password">{% t "Password" %}</label>
+              <input id="id_password" name="password" type="password" autocomplete="current-password" required class="field">
+              {% if form.password.errors %}<p class="mt-1 text-sm text-fire">{{ form.password.errors|join:", " }}</p>{% endif %}
             </div>
             <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "login" %}{% t "Sign in" %}</button>
-            <p class="text-xs text-muted text-center">{% t "Frontend preview: login is not connected to the backend yet." %}</p>
           </form>
-
-          <div class="mt-10">
-            <div class="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-muted">
-              <span class="h-px flex-1 bg-line"></span>{% t "Or preview a role" %}<span class="h-px flex-1 bg-line"></span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
-              {% for role in roles %}
-              <a href="{% url role.url_name %}" class="card flex items-center gap-3 p-3 transition hover:border-fire/50">
-                <span class="icon-badge is-sm {{ role.badge }}">{% icon role.icon %}</span>
-                <span class="min-w-0">
-                  <span class="block text-sm font-semibold truncate">{% t role.label %}</span>
-                  <span class="block text-xs text-muted truncate">{% t role.hint %}</span>
-                </span>
-              </a>
-              {% endfor %}
-            </div>
-          </div>
+          <p class="mt-6 text-xs text-muted">{% t "Contact your platform administrator if you need an account or role change." %}</p>
         </div>
       </div>
     </section>
