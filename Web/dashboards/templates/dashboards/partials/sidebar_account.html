@@ -1,0 +1,13 @@
+{# Bottom of the sidebar: who is signed in, and the sign-out button. #}
+<div class="px-5 py-4 text-xs text-white/50 border-t border-white/10">
+  {% if request.user.is_authenticated %}
+    <p>{% t "Signed in" %}</p>
+    <p class="text-sm font-semibold text-white truncate">{{ request.user.get_username }}</p>
+    <form method="post" action="{% url 'dashboards:logout' %}" class="mt-2" data-signout>
+      {% csrf_token %}
+      <button type="submit" class="rounded-lg border border-white/15 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10">{% t "Sign out" %}</button>
+    </form>
+  {% else %}
+    <a href="{% url 'dashboards:login' %}" class="text-white/80 underline">{% t "Sign in" %}</a>
+  {% endif %}
+</div>

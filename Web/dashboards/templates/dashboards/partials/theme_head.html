@@ -1,5 +1,5 @@
 {% load static %}
-{# Shared <head> setup for every page: theme (light/dark), fonts, Tailwind and our CSS. #}
+{# Shared <head> setup for every page: theme (light/dark), Tailwind and our CSS. #}
 <script>
   // Pick the theme before the page paints, so there is no white flash in dark mode.
   // Saved choice wins; otherwise follow the computer's setting.
@@ -10,32 +10,33 @@
     document.documentElement.classList.toggle("dark", dark);
   })();
 </script>
-
-{# Fonts: Inter for English, Noto Sans Bengali for Bangla (the browser picks per letter). #}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap">
-
-{# Tailwind Play CDN for development. Later we can switch to a compiled CSS file. #}
+{# Our shared styles first, so Tailwind classes in a template (e.g. "hidden") can override them. #}
+<link rel="stylesheet" href="{% static 'dashboards/css/app.css' %}">
+{% comment %} Tailwind: a pre-built CSS file, so pages look right with no internet.
+   After adding new Tailwind classes, rebuild it (see Web/README.md), or set
+   TAILWIND_CDN=True in .env to load Tailwind from the internet instead. {% endcomment %}
+{% if tailwind_cdn %}
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script>
-  // Colours are CSS variables (see app.css), so one class like bg-card works in both themes.
-  //   page = page background   card = panels   soft = light grey fills   line = borders
-  //   ink = main text          muted = secondary text   night = always-dark surfaces
-  //   fire / teal / navy / amber = accent and status colours
+  // Same settings as Web/tailwind/tailwind.config.js. Colours are CSS variables (see app.css),
+  // so one class like bg-card works in both themes.
+  //   cream (= page) page background   card panels   soft light grey fills   line borders
+  //   ink main text   muted secondary text   side (= night) surfaces that stay dark
   const c = (name) => `rgb(var(--${name}) / <alpha-value>)`;
   tailwind.config = {
     darkMode: "class",
     theme: {
       extend: {
         colors: {
-          page: c("page"), card: c("card"), soft: c("soft"), line: c("line"),
-          ink: c("ink"), muted: c("muted"), night: c("night"),
+          ink: c("ink"), muted: c("muted"), line: c("line"), cream: c("cream"), page: c("cream"),
+          card: c("card"), soft: c("soft"), side: c("side"), night: c("side"),
           fire: c("fire"), teal: c("teal"), navy: c("navy"), amber: c("amber"),
         },
-        fontFamily: { sans: ["Inter", "Noto Sans Bengali", "system-ui", "Segoe UI", "sans-serif"] },
+        fontFamily: { sans: ["Inter", "Segoe UI", "Nirmala UI", "Noto Sans Bengali", "system-ui", "sans-serif"] },
       },
     },
   };
 </script>
-<link rel="stylesheet" href="{% static 'dashboards/css/app.css' %}">
+{% else %}
+<link rel="stylesheet" href="{% static 'dashboards/css/tailwind.css' %}">
+{% endif %}

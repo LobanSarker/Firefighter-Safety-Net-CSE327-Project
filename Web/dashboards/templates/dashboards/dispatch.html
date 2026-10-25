@@ -1,87 +1,85 @@
 {% extends "dashboards/base.html" %}
 {% load static %}
-{% comment %} Fire station dispatch board (slides 12-13).
-   The officer sees every escalation on a map, sorted by severity then distance, assigns
-   teams to several sites at once, reassigns them as fires change, and can preview the
-   hazard briefing available in the dispatch preview.
-   The map, assigning and the briefing pop-ups are handled by static/dashboards/js/dispatch.js.
+{% comment %} Fire station dispatch board.
+   Left:  map of the station and every active incident, then the activity feed.
+   Right: active incidents (assign teams, hazard briefing, incident updates, close-out),
+          the station's teams, and inviting a firefighter.
+   The map, team assignment and briefing pop-ups are handled by static/dashboards/js/dispatch.js.
 {% endcomment %}
 {% block title %}{% t "Dispatch board" %} · Firefighter Safety Net{% endblock %}
-{% block kicker %}{{ station.name }} · {{ station.code }}{% endblock %}
+{% block kicker %}{% t station.name %}{% if station.code %} · {{ station.code }}{% endif %}{% endblock %}
 {% block heading %}{% t "Dispatch board" %}{% endblock %}
-{% block subheading %}{% t "{n} active sites · sorted by severity, then distance" n=incidents|length %}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:incident_log' %}" class="btn btn-outline">{% icon "clipboard" %}{% t "Incident log" %}</a>
+  <a href="{% url 'dashboards:incident_log' %}" class="btn btn-outline btn-sm">{% t "Incident log" %}</a>
 {% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {# Leaflet 1.9.4 is stored in static/, so the map code works with no internet. #}
+  <link rel="stylesheet" href="{% static 'dashboards/vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-6" data-incident-updates-url="{% url 'dashboards:api_dispatch_incident_updates' station.id %}">
-  <div class="xl:col-span-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-    <p data-dispatch-network-status>{% t "Incident briefings are saved in this tab for offline reference when this board is opened online." %}</p>
-    <a class="underline" href="{% static 'dashboards/offline.html' %}">{% t "Open saved offline briefing" %}</a>
-  </div>
+<div class="grid xl:grid-cols-3 gap-6" data-incident-updates-url="{% url 'dashboards:api_dispatch_incident_updates' station.id %}">
 
-  {# ---------- Map + activity ---------- #}
+  {# ---------- Left: map + activity ---------- #}
   <div class="xl:col-span-2 space-y-6 min-w-0">
-    <section class="card overflow-hidden relative isolate">  {# isolate: map layers stay below menus #}
-      <div id="map" class="min-h-[420px] xl:min-h-[560px] z-0"></div>
-      {# Map legend #}
-      <div class="absolute bottom-3 left-3 z-[500] card px-3 py-2 text-xs flex flex-wrap gap-x-4 gap-y-1">
-        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#C2410C]"></span>{% t "High" %}</span>
-        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#F2B705]"></span>{% t "Medium" %}</span>
-        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#2563EB]"></span>{% t "Fire station" %}</span>
+    <section class="rounded-2xl overflow-hidden border border-line bg-card relative isolate">
+      <div id="map" class="min-h-[520px] z-0"></div>
+      <p id="map-offline" class="hidden absolute top-3 left-14 z-[500] text-xs font-semibold bg-card/90 text-muted border border-line rounded-lg px-3 py-1.5">
+        {% t "Street map needs internet. Markers still show the locations." %}
+      </p>
+      <div class="absolute bottom-3 left-3 z-[500] rounded-lg border border-line bg-card/90 px-3 py-1.5 text-xs flex flex-wrap gap-x-4 gap-y-1">
+        <span class="flex items-center gap-1.5"><span class="dot bg-[#C2410C]"></span>{% t "High" %}</span>
+        <span class="flex items-center gap-1.5"><span class="dot bg-[#F2B705]"></span>{% t "Medium" %}</span>
+        <span class="flex items-center gap-1.5"><span class="dot bg-[#2E5A88]"></span>{% t "Fire station" %}</span>
       </div>
     </section>
 
-    <section class="card">
-      <div class="card-header">
-        <div><h2 class="card-title">{% t "Activity" %}</h2><p class="card-subtitle">{% t "Also saved to the incident log" %}</p></div>
-        <span class="chip chip-teal chip-dot">{% t "Saved" %}</span>
+    <section class="rounded-2xl border border-line bg-card">
+      <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
+        <div><h2 class="font-bold text-lg">{% t "Activity" %}</h2><p class="text-sm text-muted">{% t "Also saved to the incident log" %}</p></div>
       </div>
       <ol id="activity" class="divide-y divide-line text-sm">
-        {% for event in activity %}<li class="px-5 py-3 flex gap-3"><span class="text-muted tabular-nums">{% num event.time %}</span><span>{{ event.text }}</span></li>{% empty %}<li class="px-5 py-3 text-muted">{% t "No saved dispatch activity yet." %}</li>{% endfor %}
+        {% for event in activity %}<li class="px-5 py-2.5 flex gap-3"><span class="text-muted tabular-nums">{% num event.time %}</span><span>{{ event.text }}</span></li>{% empty %}<li class="px-5 py-3 text-muted">{% t "No saved dispatch activity yet." %}</li>{% endfor %}
       </ol>
     </section>
+    <p class="text-xs text-muted">
+      <span data-dispatch-network-status>{% t "Incident briefings are saved in this tab for offline reference when this board is opened online." %}</span>
+      <a class="underline" href="{% static 'dashboards/offline.html' %}">{% t "Open saved offline briefing" %}</a>
+    </p>
   </div>
 
-  {# ---------- Incidents and teams ---------- #}
-  <div class="space-y-4 min-w-0">
-    <h2 class="font-semibold">{% t "Active incidents" %}</h2>
+  {# ---------- Right: incidents and teams ---------- #}
+  <section class="space-y-4 min-w-0">
+    <h2 class="font-bold">{% t "Active incidents" %} <span class="text-muted font-normal">· {% t "sorted by severity, then distance" %}</span></h2>
 
     {% for inc in incidents %}
-    <article class="card p-4" data-incident-card="{{ inc.id }}">
-      <div class="flex items-start gap-3">
-        {# Number matches the marker on the map; colour shows severity #}
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold text-white {% if inc.severity == 'High' %}bg-[#C2410C]{% else %}bg-[#D9A300]{% endif %}">{% num forloop.counter %}</span>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="font-semibold">{{ inc.site }}</p>
-              <p class="text-sm text-muted">{% t inc.type %} · {{ inc.zone }}</p>
-            </div>
-            <span class="chip {% if inc.severity == 'High' %}chip-fire{% else %}chip-amber{% endif %}">{% t inc.severity %}{% if inc.spreading %} · {% t "spreading" %}{% endif %}</span>
+    <article class="rounded-xl border border-line bg-card p-4" data-incident-card="{{ inc.id }}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3 min-w-0">
+          {# Number matches the marker on the map; colour shows severity #}
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white {% if inc.severity == 'High' %}bg-[#C2410C]{% else %}bg-[#D9A300]{% endif %}">{% num forloop.counter %}</span>
+          <div class="min-w-0">
+            <p class="font-bold">{{ inc.site }}</p>
+            <p class="text-sm text-muted">{% t inc.type %} · {{ inc.zone }}</p>
           </div>
-          <div class="flex flex-wrap gap-1.5 mt-2.5">
-            {% for b in inc.badges %}<span class="chip chip-navy">{% t b %}</span>{% endfor %}
-          </div>
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-2.5">
-            <span class="inline-flex items-center gap-1">{% icon "pin" "h-3.5 w-3.5" %}{% num inc.distance_km %} {% t "km" %}</span>
-            <span class="inline-flex items-center gap-1">{% icon "clock" "h-3.5 w-3.5" %}{% t "{n} min ago" n=inc.minutes_since %}</span>
-            <span>{% t inc.source %}</span>
-          </p>
         </div>
+        <span class="chip {% if inc.severity == 'High' %}chip-fire{% else %}chip-amber{% endif %}">{% t inc.severity %}{% if inc.spreading %} · {% t "spreading" %}{% endif %}</span>
       </div>
-      <div class="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2 mt-3 text-xs">
+        {% for b in inc.badges %}<span class="chip chip-gray">{% t b %}</span>{% endfor %}
+        <span class="chip chip-gray">{% t "{n} km" n=inc.distance_km %}</span>
+        <span class="chip chip-gray">{% t "{n} min ago" n=inc.minutes_since %}</span>
+        {% if inc.source %}<span class="chip chip-gray">{% t inc.source %}</span>{% endif %}
+      </div>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
         {# Filled in by dispatch.js from the current team assignments. #}
         <p class="text-sm" data-assigned-for="{{ inc.id }}"></p>
         <div class="flex gap-2">
-          <button class="btn btn-outline btn-sm" data-open-briefing="{{ inc.id }}">{% icon "phone" %}{% t "Briefing" %}</button>
-          {% if can_assign %}<button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}" data-api-url="{% url 'dashboards:api_assign_teams' inc.id %}">{% icon "users" %}{% t "Assign" %}</button>{% endif %}
+          <button class="btn btn-outline btn-sm" data-open-briefing="{{ inc.id }}">{% t "Briefing" %}</button>
+          {% if can_assign %}<button class="btn btn-fire btn-sm" data-open-assign="{{ inc.id }}" data-api-url="{% url 'dashboards:api_assign_teams' inc.id %}">{% t "Assign team" %}</button>{% endif %}
         </div>
       </div>
+
       <details class="mt-3 border-t border-line pt-3">
         <summary class="cursor-pointer text-sm font-semibold">{% t "Incident updates" %} <span class="text-muted font-normal">· <span data-incident-update-count="{{ inc.id }}">{% num inc.updates|length %}</span></span></summary>
         <div class="space-y-3 mt-3">
@@ -107,6 +105,7 @@
           {% endif %}
         </div>
       </details>
+
       {% if can_assign %}
       <details class="mt-3 border-t border-line pt-3">
         <summary class="cursor-pointer text-sm font-semibold">{% t "Close incident and record review" %}</summary>
@@ -120,58 +119,51 @@
       </details>
       {% endif %}
     </article>
+    {% empty %}
+    <div class="rounded-xl border border-line bg-card p-6 text-center text-muted">{% t "No active incidents." %}</div>
     {% endfor %}
 
-    <section class="card">
-      <div class="card-header"><h2 class="card-title">{% t "Teams" %}</h2><span class="text-xs text-muted">{{ station.name }}</span></div>
-      <div class="divide-y divide-line">
-        {% for team in teams %}
-        <div class="flex items-center justify-between gap-2 px-5 py-2.5 text-sm">
-          <span class="flex items-center gap-3">
-            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-navy/10 text-navy text-xs font-bold">{{ team.name|slice:"-1:" }}</span>
-            <span><b class="font-semibold">{% t team.name %}</b> <span class="text-muted">· {% t "{n} members" n=team.members %}</span></span>
-          </span>
-          {# Filled in by dispatch.js: "Available" or the site the team is at. #}
-          <span class="chip" data-team-status="{{ team.name }}" data-team-id="{{ team.id }}"></span>
-        </div>
-        {% endfor %}
+    <h2 class="font-bold pt-2">{% t "Teams" %}</h2>
+    <div class="rounded-xl border border-line bg-card divide-y divide-line">
+      {% for team in teams %}
+      <div class="flex items-center justify-between px-4 py-2 text-sm">
+        <span><b>{% t team.name %}</b> · {% t "{n} members" n=team.members %}</span>
+        {# Filled in by dispatch.js: "Available" or the site the team is at. #}
+        <span class="chip" data-team-status="{{ team.name }}" data-team-id="{{ team.id }}"></span>
       </div>
-    </section>
+      {% empty %}
+      <p class="px-4 py-3 text-sm text-muted">{% t "No teams at this station yet." %}</p>
+      {% endfor %}
+    </div>
+
     {% if can_invite_firefighters %}
-    <section class="card p-5 space-y-3">
-      <div>
-        <h2 class="card-title">{% t "Add a firefighter" %}</h2>
-        <p class="card-subtitle">{% t "Invite a firefighter to" %} {{ station.name }}. {% t "They will receive an email link to create their account." %}</p>
-      </div>
-      <form method="post" action="{% url 'dashboards:invite_firefighter' %}" class="space-y-3">
+    <details class="rounded-xl border border-line bg-card p-4">
+      <summary class="cursor-pointer text-sm font-semibold">{% t "Add a firefighter" %}</summary>
+      <form method="post" action="{% url 'dashboards:invite_firefighter' %}" class="space-y-3 mt-3">
         {% csrf_token %}
+        <p class="text-sm text-muted">{% t "They will receive an email link to create their account." %}</p>
         <div><label class="field-label" for="firefighter-email">{% t "Email" %}</label><input class="field" id="firefighter-email" type="email" name="email" required maxlength="254"></div>
         <div class="grid grid-cols-2 gap-3">
           <div><label class="field-label" for="firefighter-first">{% t "First name" %}</label><input class="field" id="firefighter-first" name="first_name" maxlength="150"></div>
           <div><label class="field-label" for="firefighter-last">{% t "Last name" %}</label><input class="field" id="firefighter-last" name="last_name" maxlength="150"></div>
         </div>
-        <button type="submit" class="btn btn-outline btn-sm">{% icon "users" %}{% t "Send firefighter setup email" %}</button>
+        <button type="submit" class="btn btn-outline btn-sm">{% t "Send firefighter setup email" %}</button>
       </form>
-    </section>
+    </details>
     {% endif %}
-  </div>
+  </section>
 </div>
 
 {# ---------- Assign / reassign dialog (checkboxes are built by dispatch.js) ---------- #}
 <dialog id="assign-dialog" class="modal max-w-md">
   <form method="dialog" class="p-6 space-y-4">
-    <div class="flex items-start gap-3">
-      <span class="icon-badge is-fire">{% icon "users" %}</span>
-      <div>
-        <h3 class="text-lg font-semibold">{% t "Assign teams" %}</h3>
-        <p class="text-sm text-muted">{% t "To:" %} <span id="assign-site" class="font-semibold text-ink"></span></p>
-      </div>
-    </div>
+    <h3 class="text-lg font-bold">{% t "Assign a team" %}</h3>
+    <p class="text-sm text-muted">{% t "To:" %} <span id="assign-site" class="font-semibold text-ink"></span></p>
     <div id="assign-options" class="space-y-2"></div>
-    <p class="text-xs text-muted">{% t "Ticking a team that is at another site moves it here. The recorded hazard card is available in the dispatch briefing preview." %}</p>
+    <p class="text-xs text-muted">{% t "Each assigned team gets this site's hazard card on their phone." %}</p>
     <div class="flex justify-end gap-2">
-      <button value="cancel" class="btn btn-outline">{% t "Cancel" %}</button>
-      <button value="ok" class="btn btn-fire">{% t "Save" %}</button>
+      <button value="cancel" class="btn btn-ghost">{% t "Cancel" %}</button>
+      <button value="ok" class="btn btn-fire">{% t "Assign" %}</button>
     </div>
   </form>
 </dialog>
@@ -180,7 +172,7 @@
 {% for inc in incidents %}
 <dialog id="briefing-{{ inc.id }}" class="modal max-w-sm">
   <form method="dialog">
-    <div class="bg-night text-white px-5 py-4">
+    <div class="bg-side text-white px-5 py-4">
       <p class="text-[11px] text-amber font-bold tracking-widest uppercase">{% t "Hazard briefing · dispatch preview" %}</p>
       <p class="text-lg font-bold mt-1">{{ inc.site }}</p>
       <p class="text-sm text-white/70">{{ inc.zone }} · {% t "Severity" %} {% t inc.severity %}{% if inc.spreading %}, {% t "spreading" %}{% endif %}</p>
@@ -190,21 +182,22 @@
         <p class="font-semibold mb-2">{% t "Recorded materials" %}</p>
         <ul class="space-y-2">
           {% for h in inc.hazards %}
-          <li class="flex items-start justify-between gap-3 rounded-lg bg-soft px-3 py-2">
-            <span><b class="font-semibold">{{ h.material }}</b><br><span class="chip chip-fire mt-1">{% t h.hazard_class %}</span></span>
+          <li class="flex items-start justify-between gap-3 rounded-lg bg-cream px-3 py-2">
+            <span><b>{{ h.material }}</b><br><span class="chip chip-fire mt-1">{% t h.hazard_class %}</span></span>
             <span class="text-muted text-right text-xs">{{ h.quantity }}<br>{{ h.zone }}</span>
           </li>
+          {% empty %}<li class="text-muted">{% t "No hazardous materials recorded." %}</li>
           {% endfor %}
         </ul>
       </div>
       <div class="grid grid-cols-2 gap-3">
-        <div class="relative aspect-video rounded-lg overflow-hidden bg-night"><div class="snapshot-placeholder"></div>
+        <div class="relative aspect-video rounded-lg overflow-hidden bg-side"><div class="snapshot-placeholder"></div>
           <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "Live snapshot" %}</span></div>
         <div class="floorplan-placeholder rounded-lg aspect-video relative">
           <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "Floor plan" %}</span></div>
       </div>
-      <p class="flex gap-2">{% icon "pin" "h-4 w-4 text-muted shrink-0 mt-0.5" %}<span><b>{% t "Exits:" %}</b> {{ inc.exits }}</span></p>
-      <div class="flex justify-end"><button class="btn btn-outline btn-sm">{% t "Close" %}</button></div>
+      <p><b>{% t "Exits:" %}</b> {{ inc.exits }}</p>
+      <div class="flex justify-end"><button class="btn btn-ghost btn-sm">{% t "Close" %}</button></div>
     </div>
   </form>
 </dialog>
@@ -217,6 +210,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'dashboards/vendor/leaflet/leaflet.js' %}"></script>
 <script src="{% static 'dashboards/js/dispatch.js' %}"></script>
 {% endblock %}

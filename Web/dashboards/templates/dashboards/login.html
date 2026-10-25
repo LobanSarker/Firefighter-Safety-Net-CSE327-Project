@@ -6,54 +6,51 @@
   <title>{% t "Sign in" %} · Firefighter Safety Net</title>
   {% include "dashboards/partials/theme_head.html" %}
 </head>
-<body class="bg-page text-ink font-sans antialiased">
-  <div class="min-h-screen grid grid-cols-1 lg:grid-cols-2">
-    <section class="hero-bg text-white p-10 xl:p-14 hidden lg:flex flex-col justify-between">
-      {% include "dashboards/partials/logo.html" with on_dark=True %}
+<body class="bg-side text-ink min-h-screen flex items-center justify-center p-4 sm:p-6 font-sans">
+  <div class="w-full max-w-4xl grid md:grid-cols-2 bg-card rounded-2xl overflow-hidden shadow-2xl">
+    <section class="bg-side text-white p-8 sm:p-10 flex flex-col justify-between border-r border-white/10">
       <div>
-        <h1 class="text-4xl xl:text-5xl font-extrabold leading-tight tracking-tight">
-          {% t "Spot the fire early." %}<br><span class="text-gradient">{% t "Send every team in knowing what's inside." %}</span>
-        </h1>
-        <ul class="mt-10 space-y-4 text-white/80">
-          <li class="flex items-center gap-3">{% icon "cpu" "h-5 w-5 text-amber" %}{% t "AI watches cameras and heat sensors 24/7" %}</li>
-          <li class="flex items-center gap-3">{% icon "check" "h-5 w-5 text-amber" %}{% t "Every alert checked by a person within 30 s" %}</li>
-          <li class="flex items-center gap-3">{% icon "flask" "h-5 w-5 text-amber" %}{% t "Crews get the hazard list before they arrive" %}</li>
-        </ul>
+        <p class="text-xs tracking-widest text-amber font-bold">{% t "CSE327 · GROUP 3" %}</p>
+        <h1 class="text-4xl font-extrabold leading-tight mt-3">Firefighter<br>Safety Net</h1>
+        <p class="text-white/70 mt-4 text-sm leading-relaxed">
+          {% t "Spot the fire early. Tell the right people. Send every team in knowing what's inside." %}
+        </p>
       </div>
-      <a href="{% url 'dashboards:home' %}" class="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white">{% icon "arrow-left" "h-4 w-4" %}{% t "Back to the home page" %}</a>
+      <a href="{% url 'dashboards:home' %}" class="text-white/50 hover:text-white text-xs mt-10">← {% t "Back to the home page" %}</a>
     </section>
 
-    <section class="flex flex-col">
-      <div class="flex items-center justify-between gap-3 p-4 sm:p-6">
-        <div class="lg:hidden">{% include "dashboards/partials/logo.html" with compact=True %}</div>
-        <div class="ml-auto flex items-center gap-3">
-          {% include "dashboards/partials/lang_toggle.html" %}
-          {% include "dashboards/partials/theme_toggle.html" %}
-        </div>
+    <section class="p-8 sm:p-10 relative">
+      <div class="absolute top-6 right-6 flex items-center gap-2">
+        {% include "dashboards/partials/lang_toggle.html" %}
+        {% include "dashboards/partials/theme_toggle.html" %}
       </div>
-      <div class="flex-1 flex items-center justify-center px-4 sm:px-6 pb-12">
-        <div class="w-full max-w-md">
-          <h2 class="text-3xl font-bold tracking-tight">{% t "Sign in" %}</h2>
-          <p class="text-muted mt-2">{% t "Use your account to open your dashboard." %}</p>
-          <form class="mt-8 space-y-4" method="post" action="{% url 'dashboards:login' %}">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="{{ next }}">
-            {% if form.non_field_errors %}<div class="rounded-lg border border-fire/30 bg-fire/5 p-3 text-sm text-fire" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-            <div>
-              <label class="field-label" for="id_username">{% t "Username" %}</label>
-              <input id="id_username" name="username" autocomplete="username" required autofocus class="field" value="{{ form.username.value|default:'' }}">
-              {% if form.username.errors %}<p class="mt-1 text-sm text-fire">{{ form.username.errors|join:", " }}</p>{% endif %}
-            </div>
-            <div>
-              <label class="field-label" for="id_password">{% t "Password" %}</label>
-              <input id="id_password" name="password" type="password" autocomplete="current-password" required class="field">
-              {% if form.password.errors %}<p class="mt-1 text-sm text-fire">{{ form.password.errors|join:", " }}</p>{% endif %}
-            </div>
-            <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "login" %}{% t "Sign in" %}</button>
-          </form>
-          <p class="mt-6 text-sm text-muted">{% t "Need an owner account?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:owner_signup' %}">{% t "Sign up as an owner or manager" %}</a></p>
-          <p class="mt-3 text-xs text-muted">{% t "Contact your platform administrator if you need an account or role change." %}</p>
+      <h2 class="text-2xl font-bold">{% t "Sign in" %}</h2>
+      <p class="text-muted text-sm mt-1">{% t "Use your account to open your dashboard." %}</p>
+
+      <form class="mt-6 space-y-4" method="post" action="{% url 'dashboards:login' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% if form.non_field_errors %}<div class="rounded-lg border border-fire/30 bg-fire/5 p-3 text-sm text-fire" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <div>
+          <label class="block text-sm font-semibold mb-1" for="id_username">{% t "Username" %}</label>
+          <input id="id_username" name="username" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}"
+                 class="w-full rounded-lg border border-line bg-card px-3 py-2 focus:outline-none focus:ring-2 focus:ring-fire/40">
+          {% if form.username.errors %}<p class="mt-1 text-sm text-fire">{{ form.username.errors|join:", " }}</p>{% endif %}
         </div>
+        <div>
+          <label class="block text-sm font-semibold mb-1" for="id_password">{% t "Password" %}</label>
+          <input id="id_password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••"
+                 class="w-full rounded-lg border border-line bg-card px-3 py-2 focus:outline-none focus:ring-2 focus:ring-fire/40">
+          {% if form.password.errors %}<p class="mt-1 text-sm text-fire">{{ form.password.errors|join:", " }}</p>{% endif %}
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-fire text-white font-semibold py-2.5 hover:bg-fire/90">
+          {% t "Sign in" %}
+        </button>
+      </form>
+
+      <div class="mt-8 space-y-2 text-sm">
+        <p class="text-muted">{% t "Need an owner account?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:owner_signup' %}">{% t "Sign up as an owner or manager" %}</a></p>
+        <p class="text-xs text-muted">{% t "Contact your platform administrator if you need an account or role change." %}</p>
       </div>
     </section>
   </div>

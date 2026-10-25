@@ -8,7 +8,7 @@
 {% block heading %}{% t "Incident log and analytics" %}{% endblock %}
 {% block subheading %}{% t "Every incident's timeline, from detection to closure." %}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:dispatch' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "Dispatch board" %}</a>
+  <a href="{% url 'dashboards:dispatch' %}" class="btn btn-outline">{% t "Dispatch board" %}</a>
 {% endblock %}
 
 {% block content %}
@@ -22,21 +22,17 @@
   {# ---------- Key numbers (last 30 days) ---------- #}
   <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="kpi">
-      <span class="icon-badge is-fire is-sm mb-3">{% icon "flame" %}</span>
       <span class="kpi-label">{% t "Escalations · 30 days" %}</span><span class="kpi-value">{% num stats.escalations %}</span>
     </div>
     <div class="kpi">
-      <span class="icon-badge is-navy is-sm mb-3">{% icon "clock" %}</span>
       <span class="kpi-label">{% t "Detection → station alerted" %}</span><span class="kpi-value">{% t stats.median_to_dispatch %}</span>
       <span class="kpi-note">{% t "median · target ~95 s" %}</span>
     </div>
     <div class="kpi">
-      <span class="icon-badge is-amber is-sm mb-3">{% icon "users" %}</span>
       <span class="kpi-label">{% t "Escalation → team assigned" %}</span><span class="kpi-value">{% t stats.median_assign %}</span>
       <span class="kpi-note">{% t "median" %}</span>
     </div>
     <div class="kpi">
-      <span class="icon-badge is-teal is-sm mb-3">{% icon "flask" %}</span>
       <span class="kpi-label">{% t "Sent with hazard profile" %}</span><span class="kpi-value">{% num stats.with_hazard_profile %}</span>
       <span class="kpi-note">{% t "target 100%" %}</span>
     </div>
@@ -63,7 +59,6 @@
     <article class="card overflow-hidden">
       <div class="card-header">
         <div class="flex items-center gap-3 min-w-0">
-          <span class="icon-badge {% if inc.status == 'Active' %}is-fire{% else %}is-teal{% endif %}">{% if inc.status == 'Active' %}{% icon "flame" %}{% else %}{% icon "check" %}{% endif %}</span>
           <div class="min-w-0">
             <p class="font-semibold truncate">{{ inc.site }} <span class="text-muted font-normal">· {{ inc.zone }}</span></p>
             <p class="text-xs text-muted">#{% num inc.id %} · {% t "Teams" %}: {% if inc.teams %}{{ inc.teams }}{% else %}—{% endif %} · {% t "Response duration" %}: {% num inc.elapsed_minutes %} {% t "min" %}</p>

@@ -1,11 +1,15 @@
-{% comment %} Logo: flame mark + name.
-   on_dark=True  -> white text for dark backgrounds
-   compact=True  -> hide the name on very small screens (phone top bar)
+{% comment %} Project name block. Links to the public home page.
+   sidebar=True -> the block at the top of the dark sidebar
+   otherwise    -> a compact one-line version; on_dark=True for dark backgrounds
 {% endcomment %}
-<a href="{% url 'dashboards:home' %}" class="flex items-center gap-3 min-w-0">
-  <span class="logo-mark">{% icon "flame" %}</span>
-  <span class="min-w-0 leading-tight {% if compact %}hidden sm:block{% endif %}">
-    <span class="block font-bold whitespace-nowrap {% if on_dark %}text-white{% endif %}">Firefighter Safety Net</span>
-    <span class="block text-xs {% if on_dark %}text-white/60{% else %}text-muted{% endif %}">CSE327 · {% t "Group 3" %}</span>
-  </span>
+{% if sidebar %}
+<a href="{% url 'dashboards:home' %}" class="px-5 py-5 border-b border-white/10 block">
+  <span class="block text-xs tracking-widest text-amber font-bold">{% t "CSE327 · GROUP 3" %}</span>
+  <span class="block text-lg font-extrabold leading-tight mt-1 text-white">Firefighter<br>Safety Net</span>
 </a>
+{% else %}
+<a href="{% url 'dashboards:home' %}" class="block leading-tight min-w-0">
+  <span class="block text-[10px] tracking-widest text-amber font-bold">{% t "CSE327 · GROUP 3" %}</span>
+  <span class="block font-extrabold whitespace-nowrap {% if on_dark %}text-white{% else %}text-ink{% endif %}">Firefighter Safety Net</span>
+</a>
+{% endif %}

@@ -1,31 +1,29 @@
 {% comment %} Navigation for dashboard pages.
-   Desktop (lg and up): a fixed sidebar on the left.
-   Phones and tablets: the same links in a drawer that slides in from the menu button
-   in the top bar (app.js, section "Phone menu").
+   Tablet and desktop (md and up): the dark sidebar on the left.
+   Phones: the same links in a drawer opened by the ☰ button in the header
+   (app.js, section "Phone menu").
 {% endcomment %}
 
 {# ---------- Desktop sidebar ---------- #}
-<aside class="hidden lg:flex lg:flex-col w-[17rem] shrink-0 bg-card border-r border-line lg:sticky lg:top-0 lg:h-screen">
-  <div class="h-16 px-5 flex items-center border-b border-line">{% include "dashboards/partials/logo.html" %}</div>
-  <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5" aria-label="{% t 'Dashboards' %}">
+<aside class="w-60 shrink-0 bg-side text-white border-r border-white/5 hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen">
+  {% include "dashboards/partials/logo.html" with sidebar=True %}
+  <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm" aria-label="{% t 'Dashboards' %}">
     {% include "dashboards/partials/nav_links.html" %}
   </nav>
-  <div class="m-3 rounded-xl bg-soft p-3 text-xs text-muted">
-    <p class="font-semibold text-ink">{% t "Signed in" %}</p>
-    <p class="mt-0.5">{{ request.user.get_username }}</p>
-  </div>
+  {% include "dashboards/partials/sidebar_account.html" %}
 </aside>
 
-{# ---------- Phone / tablet drawer ---------- #}
-<div id="mobile-nav" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="{% t 'Menu' %}">
+{# ---------- Phone drawer ---------- #}
+<div id="mobile-nav" class="fixed inset-0 z-50 hidden md:hidden" role="dialog" aria-modal="true" aria-label="{% t 'Menu' %}">
   <div class="absolute inset-0 bg-black/50" data-close-nav></div>
-  <aside class="relative w-80 max-w-[88%] h-full bg-card border-r border-line flex flex-col shadow-2xl">
-    <div class="h-16 px-4 flex items-center justify-between gap-2 border-b border-line">
-      {% include "dashboards/partials/logo.html" %}
-      <button type="button" class="btn btn-ghost btn-sm" data-close-nav aria-label="{% t 'Close menu' %}">{% icon "x" "h-4 w-4" %}</button>
+  <aside class="relative w-64 max-w-[85%] h-full bg-side text-white flex flex-col shadow-2xl">
+    <div class="flex items-start justify-between border-b border-white/10">
+      <div class="flex-1 -mb-px">{% include "dashboards/partials/logo.html" with sidebar=True %}</div>
+      <button type="button" class="m-4 rounded-lg px-2 py-1 text-white/70 hover:bg-white/10" data-close-nav aria-label="{% t 'Close menu' %}">✕</button>
     </div>
-    <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5" aria-label="{% t 'Dashboards' %}">
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm" aria-label="{% t 'Dashboards' %}">
       {% include "dashboards/partials/nav_links.html" %}
     </nav>
+    {% include "dashboards/partials/sidebar_account.html" %}
   </aside>
 </div>

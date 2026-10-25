@@ -11,10 +11,11 @@
 {% block heading %}{% t "Add a site" %}{% endblock %}
 {% block subheading %}{% t "Register your premises and plan where cameras and heat sensors go." %}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "All sites" %}</a>
+  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-ghost btn-sm">← {% t "All sites" %}</a>
 {% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {# Leaflet 1.9.4 is stored in static/, so the map code works with no internet. #}
+  <link rel="stylesheet" href="{% static 'dashboards/vendor/leaflet/leaflet.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -65,7 +66,7 @@
         <div>
           <p class="field-label">{% t "GPS pin" %} <span class="text-muted font-normal">· {% t "click the map to place it" %}</span></p>
           <div id="pin-map" class="h-64 rounded-xl border border-line relative isolate"></div>
-          <p class="text-xs text-muted mt-1.5 flex items-center gap-1">{% icon "pin" "h-3.5 w-3.5" %}<span id="pin-text" class="tabular-nums">{% t "not set" %}</span></p>
+          <p class="text-xs text-muted mt-1.5 flex items-center gap-1"><span id="pin-text" class="tabular-nums">{% t "not set" %}</span></p>
         </div>
       </div>
     </section>
@@ -81,8 +82,8 @@
           </div>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="btn btn-outline btn-sm" id="load-template">{% icon "layers" %}{% t "Use template for this type" %}</button>
-          <button type="button" class="btn btn-fire btn-sm" id="add-zone">{% icon "plus" %}{% t "Add zone" %}</button>
+          <button type="button" class="btn btn-outline btn-sm" id="load-template">{% t "Use template for this type" %}</button>
+          <button type="button" class="btn btn-fire btn-sm" id="add-zone">{% t "Add zone" %}</button>
         </div>
       </div>
       <div class="overflow-x-auto relative">
@@ -104,7 +105,7 @@
         </table>
       </div>
       <div id="no-zones" class="px-5 py-10 text-center text-muted text-sm">
-        {% icon "layers" "h-8 w-8 mx-auto mb-2" %}
+        
         {% t "No zones yet. Add one, or use the template for this business type." %}
       </div>
     </section>
@@ -131,7 +132,7 @@
         </table>
         <p class="text-xs text-teal font-medium" id="saving-note"></p>
         <p class="text-xs text-muted">{% t "Prices: BDTronics, TechShopBD (Oct 2026); ~ = estimate. Plans start at Tk 499 / month." %}</p>
-        <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "upload" %}{% t "Submit for verification" %}</button>
+        <button type="submit" class="btn btn-fire btn-lg w-full">{% t "Submit for verification" %}</button>
         <p class="text-xs text-muted text-center">{% t "Our admin team checks every new site before it goes live." %}</p>
       </div>
     </section>
@@ -148,7 +149,7 @@
     <td class="text-center"><select class="field !py-1.5 w-16" data-field="value"><option value="1">{% num 1 %}</option><option value="2">{% num 2 %}</option><option value="3">{% num 3 %}</option></select></td>
     <td class="text-center font-bold tabular-nums" data-total></td>
     <td><span class="chip chip-teal" data-placement></span></td>
-    <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-remove-zone aria-label="{% t 'Remove zone' %}">{% icon "trash" %}</button></td>
+    <td class="text-right"><button type="button" class="btn btn-ghost btn-sm" data-remove-zone aria-label="{% t 'Remove zone' %}"></button></td>
   </tr>
 </template>
 
@@ -160,6 +161,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'dashboards/vendor/leaflet/leaflet.js' %}"></script>
 <script src="{% static 'dashboards/js/add_site.js' %}"></script>
 {% endblock %}

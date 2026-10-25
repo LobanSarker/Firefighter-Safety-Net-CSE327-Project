@@ -23,7 +23,7 @@
             {% for error in field.errors %}<p class="mt-1 text-sm text-fire" role="alert">{{ error }}</p>{% endfor %}
           </div>
         {% endfor %}
-        <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "users" %}{% t "Continue with email" %}</button>
+        <button type="submit" class="btn btn-fire btn-lg w-full">{% t "Continue with email" %}</button>
       </form>
       <p class="text-sm text-muted mt-5">{% t "Already registered?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:login' %}">{% t "Sign in" %}</a></p>
     </section>

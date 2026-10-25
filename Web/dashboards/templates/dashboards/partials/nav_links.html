@@ -1,39 +1,41 @@
-{% comment %} Dashboard navigation links, grouped by role.
-   Used twice: in the desktop sidebar and in the phone menu drawer.
+{% comment %} Sidebar links, grouped by role. Each user only sees the dashboards their role allows
+   (a superuser sees all). Used twice: in the desktop sidebar and in the phone drawer.
    `active` comes from the view and decides which link is highlighted.
+   Coloured dots match the original design: teal = control room, amber = guard,
+   navy = fire station, fire = owner, white = admin.
 {% endcomment %}
 {% with a=active %}
-<a href="{% url 'dashboards:home' %}" class="nav-link">{% icon "home" %}{% t "Home page" %}</a>
+<a href="{% url 'dashboards:home' %}" class="nav-link"><span class="dot bg-white/30"></span>{% t "Home page" %}</a>
 
 {% if request.user.is_superuser or 'Duty operator' in user_roles %}
 <p class="nav-heading">{% t "Safety Control Room" %}</p>
 <a href="{% url 'dashboards:control_room' %}" class="nav-link {% if a == 'control_room' %}nav-active{% endif %}">
-  {% icon "bell" %}<span class="flex-1">{% t "Live alert queue" %}</span>
-  {% if open_alert_count %}<span class="chip chip-fire">{% num open_alert_count %}</span>{% endif %}
+  <span class="dot bg-teal"></span><span class="flex-1">{% t "Live alert queue" %}</span>
+  {% if open_alert_count %}<span class="nav-count">{% num open_alert_count %}</span>{% endif %}
 </a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Security guard' in user_roles %}
 <p class="nav-heading">{% t "Security guard" %}</p>
-<a href="{% url 'dashboards:guard_dashboard' %}" class="nav-link {% if a == 'guard' %}nav-active{% endif %}">{% icon "siren" %}{% t "Guard alerts" %}</a>
-<a href="{% url 'dashboards:guard_monitoring' %}" class="nav-link {% if a == 'guard_monitoring' %}nav-active{% endif %}">{% icon "camera" %}{% t "Site cameras and sensors" %}</a>
+<a href="{% url 'dashboards:guard_dashboard' %}" class="nav-link {% if a == 'guard' %}nav-active{% endif %}"><span class="dot bg-amber"></span>{% t "Guard alerts" %}</a>
+<a href="{% url 'dashboards:guard_monitoring' %}" class="nav-link {% if a == 'guard_monitoring' %}nav-active{% endif %}"><span class="dot bg-amber"></span>{% t "Site cameras and sensors" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Station officer' in user_roles or 'Firefighter' in user_roles %}
 <p class="nav-heading">{% t "Fire station" %}</p>
-<a href="{% url 'dashboards:dispatch' %}" class="nav-link {% if a == 'dispatch' %}nav-active{% endif %}">{% icon "map" %}{% t "Dispatch board" %}</a>
-<a href="{% url 'dashboards:incident_log' %}" class="nav-link {% if a == 'incident_log' %}nav-active{% endif %}">{% icon "clipboard" %}{% t "Incident log" %}</a>
-{% if request.user.is_superuser or 'Firefighter' in user_roles %}<a href="{% url 'dashboards:firefighter_monitoring' %}" class="nav-link {% if a == 'firefighter_monitoring' %}nav-active{% endif %}">{% icon "camera" %}{% t "Available site cameras" %}</a>{% endif %}
+<a href="{% url 'dashboards:dispatch' %}" class="nav-link {% if a == 'dispatch' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Dispatch board" %}</a>
+<a href="{% url 'dashboards:incident_log' %}" class="nav-link {% if a == 'incident_log' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Incident log" %}</a>
+{% if request.user.is_superuser or 'Firefighter' in user_roles %}<a href="{% url 'dashboards:firefighter_monitoring' %}" class="nav-link {% if a == 'firefighter_monitoring' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Available site cameras" %}</a>{% endif %}
 {% endif %}
 
 {% if request.user.is_superuser or 'Owner / manager' in user_roles %}
 <p class="nav-heading">{% t "Owner / manager" %}</p>
-<a href="{% url 'dashboards:owner_sites' %}" class="nav-link {% if a == 'owner' %}nav-active{% endif %}">{% icon "building" %}{% t "My sites" %}</a>
-<a href="{% url 'dashboards:owner_add_site' %}" class="nav-link {% if a == 'owner_add' %}nav-active{% endif %}">{% icon "plus" %}{% t "Add a site" %}</a>
+<a href="{% url 'dashboards:owner_sites' %}" class="nav-link {% if a == 'owner' %}nav-active{% endif %}"><span class="dot bg-fire"></span>{% t "Owner · my sites" %}</a>
+<a href="{% url 'dashboards:owner_add_site' %}" class="nav-link {% if a == 'owner_add' %}nav-active{% endif %}"><span class="dot bg-fire"></span>{% t "Add a site" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Platform admin' in user_roles %}
 <p class="nav-heading">{% t "Platform" %}</p>
-<a href="{% url 'dashboards:admin_panel' %}" class="nav-link {% if a == 'admin' %}nav-active{% endif %}">{% icon "shield" %}{% t "Platform admin" %}</a>
+<a href="{% url 'dashboards:admin_panel' %}" class="nav-link {% if a == 'admin' %}nav-active{% endif %}"><span class="dot bg-white/60"></span>{% t "Platform admin" %}</a>
 {% endif %}
 {% endwith %}
