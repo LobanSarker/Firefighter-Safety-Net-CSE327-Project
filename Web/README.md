@@ -1,7 +1,9 @@
 # Web — Firefighter Safety Net dashboards
 
 Django project for all web dashboards. The frontend lives in the `dashboards` app and
-currently runs on **sample data** (`dashboards/mock_data.py`) until the backend is ready.
+loads demonstration records from SQLite through the `DemoDataset` model. The repeatable
+seed source is `dashboards/fixtures/demo_data.json`; views do not keep a second copy of
+the scenario in Python.
 
 ## Pages
 
@@ -71,20 +73,28 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 cd Web
+python manage.py migrate
+python manage.py seed_demo_data
 python manage.py runserver
 ```
 
 Then open http://127.0.0.1:8000/. Needs Python 3.12 or newer and an internet connection
 (Tailwind, Leaflet and map tiles load from CDNs).
 
+The seed command is safe to rerun: it refreshes the 24 database-backed demo datasets
+without creating duplicate keys. Operational dashboard records are fictional
+demonstration placeholders. To view and edit them at `/django-admin/` under
+**Demo datasets**, first create a staff account with `python manage.py createsuperuser`.
+
 ## For the backend (Fuad)
 
 - Put backend apps (models, REST API, Celery, escalation) in this same Django project,
   e.g. `python manage.py startapp alerts`, and add them to `INSTALLED_APPS`.
-- `dashboards/models.py` is intentionally empty — models belong to the backend apps.
-- Each view in `dashboards/views.py` calls a `mock_data.*()` function. Replace that call
-  with a real query that returns the **same field names** and the templates keep working.
-- Field names the templates expect are documented by the dicts in `mock_data.py`.
+- `dashboards/mock_data.py` contains database queries and presentation helpers only.
+- Each view calls a `mock_data.*()` accessor, which reads its dataset from SQLite. Replace
+  the demo storage with domain models or an API while keeping the same field names and the
+  templates will continue to work.
+- Field shapes are represented in `dashboards/fixtures/demo_data.json`.
 
 ## Files
 
@@ -93,7 +103,10 @@ Web/
   manage.py
   firefighter/            project settings and root urls
   dashboards/
-    mock_data.py          sample data (swap for real queries)
+    models.py             SQLite model for demonstration datasets
+    fixtures/demo_data.json repeatable seed source; runtime reads SQLite
+    management/commands/seed_demo_data.py refreshes demo records
+    mock_data.py          database accessors and presentation helpers
     translations.py       English -> Bangla text for the whole site
     context_processors.py language + menu numbers for every page
     templatetags/         {% t %}, {% num %} (language) and {% icon %} tags

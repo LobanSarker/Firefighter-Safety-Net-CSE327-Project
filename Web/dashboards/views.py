@@ -1,12 +1,9 @@
 """
-Views for the website: the public landing page, sign-in, and one dashboard per role.
+Views for the public landing page, sign-in and role dashboards.
 
-For now every view reads from `mock_data`. When the backend is ready, replace the
-mock_data calls with real queries (or API calls) that return the same fields.
-
-Buttons that would change data (Confirm, Assign, Approve, ...) are handled in the
-browser by `static/dashboards/js/app.js` and only show what would happen. The backend
-will turn them into real POST requests.
+Dashboard data is read from SQLite through the accessors in `mock_data`. Buttons that
+would change data (Confirm, Assign, Approve, ...) are still browser demonstrations; the
+backend can later replace those handlers with real POST requests.
 """
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -125,8 +122,8 @@ def owner_site_detail(request, site_id):
         "active": "owner",
         "site": site,
         "site_alerts": mock_data.alerts_for_site(site_id),
-        "critical_total": mock_data.CRITICAL_TOTAL,
-        "hazard_classes": mock_data.HAZARD_CLASS_NAMES,
+        "critical_total": mock_data.critical_total(),
+        "hazard_classes": mock_data.hazard_class_names(),
     })
 
 
@@ -135,9 +132,9 @@ def owner_add_site(request):
     return render(request, "dashboards/owner_add_site.html", {
         "active": "owner_add",
         "templates": mock_data.zone_templates(),
-        "prices": mock_data.PRICES,
-        "sensors_per_board": mock_data.SENSORS_PER_BOARD,
-        "critical_total": mock_data.CRITICAL_TOTAL,
+        "prices": mock_data.prices(),
+        "sensors_per_board": mock_data.sensors_per_board(),
+        "critical_total": mock_data.critical_total(),
     })
 
 
