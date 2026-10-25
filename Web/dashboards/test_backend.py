@@ -1,13 +1,18 @@
 import json
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.html import escape
 from django.utils import timezone
@@ -15,15 +20,19 @@ from django.utils import timezone
 from .forms import SiteSubmissionForm
 from .models import (
     Alert,
+    AccountSetup,
     AuditEvent,
     Device,
     FireStation,
     Hazard,
     HazardClass,
     Incident,
+    OwnerProfile,
     ResponseTeam,
+    SiteMembership,
     Site,
     SiteVerification,
+    StationMembership,
     Zone,
 )
 from .services import (
@@ -308,7 +317,9 @@ class AuthorizationAndApiTests(TestCase):
         self.assertEqual(site.verification_requests.get().status, SiteVerification.Status.PENDING)
 
     def test_superuser_role_change_is_saved_and_audited(self):
-        target = get_user_model().objects.create_user("new-officer", password="safe-pass")
+        target = get_user_model().objects.create_user(
+            "new-officer", email="new-officer@example.test", password="safe-pass",
+        )
         admin = get_user_model().objects.create_superuser(
             "role-admin", email="roles@example.test", password="admin-pass",
         )
@@ -326,6 +337,300 @@ class AuthorizationAndApiTests(TestCase):
             details__target_user_id=target.pk,
             details__role="Duty operator",
         ).exists())
+        self.assertEqual(mail.outbox[-1].to, [target.email])
+        self.assertIn("Duty operator", mail.outbox[-1].body)
+
+    def test_role_change_api_requires_and_persists_station_or_site_scope(self):
+        target = self.other_owner
+        admin = get_user_model().objects.create_superuser(
+            "scope-admin", email="scope-admin@example.test", password="admin-pass",
+        )
+        station = FireStation.objects.create(name="North Station", code="N-01", lat=23.7, lng=90.4)
+        self.client.force_login(admin)
+        url = reverse("dashboards:api_change_user_role", args=[target.pk])
+
+        response = self.client.post(
+            url, data=json.dumps({"role": "Station officer"}), content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("station", response.json()["error"])
+
+        response = self.client.post(
+            url,
+            data=json.dumps({"role": "Station officer", "station_id": station.pk}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(target.station_memberships.get().station, station)
+        self.assertEqual(target.station_memberships.get().role, StationMembership.Role.OFFICER)
+
+        response = self.client.post(
+            url,
+            data=json.dumps({"role": "Security guard", "site_id": self.site.pk}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(target.station_memberships.exists())
+        self.assertEqual(target.site_memberships.get().site, self.site)
+        self.assertEqual(target.site_memberships.get().role, SiteMembership.Role.GUARD)
+
+
+class AccountInvitationAndSignupTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_superuser(
+            "invite-admin", email="admin@example.test", password="admin-pass",
+        )
+        self.owner = User.objects.create_user("owner", email="owner@example.test", password="owner-pass")
+        owner_group, _ = Group.objects.get_or_create(name="Owner / manager")
+        self.owner.groups.add(owner_group)
+        self.station = FireStation.objects.create(
+            name="Dhaka Central", code="D-01", lat=23.72, lng=90.41,
+        )
+        self.site = Site.objects.create(
+            owner=self.owner, name="Guarded Warehouse", site_type="Warehouse", address="Dhaka",
+            lat=23.72, lng=90.41,
+        )
+
+    def _email_token(self):
+        match = re.search(r"/account/setup/([A-Za-z0-9_-]+)/", mail.outbox[-1].body)
+        self.assertIsNotNone(match, mail.outbox[-1].body)
+        return match.group(1)
+
+    def test_admin_invite_activates_account_after_one_time_setup_and_assigns_station(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("dashboards:invite_user"), {
+            "email": "new-officer@example.test",
+            "first_name": "Nadia",
+            "last_name": "Rahman",
+            "role": "Station officer",
+            "station": str(self.station.pk),
+            "site": "",
+        })
+        self.assertRedirects(response, reverse("dashboards:admin_panel"), fetch_redirect_response=False)
+
+        user = get_user_model().objects.get(email="new-officer@example.test")
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.groups.exists())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Station officer", mail.outbox[0].body)
+
+        token = self._email_token()
+        setup = AccountSetup.objects.get(user=user)
+        self.assertNotEqual(setup.token_hash, token)
+        setup_url = reverse("dashboards:complete_account_setup", args=[token])
+        self.assertEqual(self.client.get(setup_url).status_code, 200)
+        response = self.client.post(setup_url, {
+            "username": "nadia.rahman",
+            "first_name": "Nadia",
+            "last_name": "Rahman",
+            "new_password1": "A-Very-Strong-Password-471!",
+            "new_password2": "A-Very-Strong-Password-471!",
+        })
+        self.assertRedirects(response, reverse("dashboards:dispatch"), fetch_redirect_response=False)
+
+        user.refresh_from_db()
+        setup.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.check_password("A-Very-Strong-Password-471!"))
+        self.assertTrue(user.groups.filter(name="Station officer").exists())
+        self.assertEqual(user.station_memberships.get().station, self.station)
+        self.assertEqual(user.station_memberships.get().role, StationMembership.Role.OFFICER)
+        self.assertIsNotNone(setup.accepted_at)
+        self.assertEqual(self.client.get(setup_url).status_code, 410)
+
+    def test_guard_invite_requires_and_creates_site_scope(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("dashboards:invite_user"), {
+            "email": "guard@example.test", "role": "Security guard", "site": "",
+        })
+        self.assertRedirects(response, reverse("dashboards:admin_panel"), fetch_redirect_response=False)
+        self.assertFalse(get_user_model().objects.filter(email="guard@example.test").exists())
+
+        response = self.client.post(reverse("dashboards:invite_user"), {
+            "email": "guard@example.test", "role": "Security guard", "site": str(self.site.pk),
+        })
+        self.assertRedirects(response, reverse("dashboards:admin_panel"), fetch_redirect_response=False)
+        user = get_user_model().objects.get(email="guard@example.test")
+        token = self._email_token()
+        response = self.client.post(reverse("dashboards:complete_account_setup", args=[token]), {
+            "username": "site.guard",
+            "first_name": "Site",
+            "last_name": "Guard",
+            "new_password1": "Another-Strong-Password-582!",
+            "new_password2": "Another-Strong-Password-582!",
+        })
+        self.assertRedirects(response, reverse("dashboards:guard_dashboard"), fetch_redirect_response=False)
+        self.assertEqual(user.site_memberships.get().site, self.site)
+        self.assertEqual(user.site_memberships.get().role, SiteMembership.Role.GUARD)
+
+    def test_owner_signup_verifies_email_and_uploads_private_document(self):
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            upload = SimpleUploadedFile(
+                "business-license.pdf", b"%PDF-1.4\nexample document", content_type="application/pdf",
+            )
+            response = self.client.post(reverse("dashboards:owner_signup"), {
+                "first_name": "Sara",
+                "last_name": "Khan",
+                "email": "sara@example.test",
+                "organization_name": "Khan Textiles",
+                "phone": "+8801700000000",
+                "verification_document": upload,
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertTemplateUsed(response, "dashboards/signup_sent.html")
+            user = get_user_model().objects.get(email="sara@example.test")
+            self.assertFalse(user.is_active)
+            token = self._email_token()
+
+            response = self.client.post(reverse("dashboards:complete_account_setup", args=[token]), {
+                "username": "sara.khan",
+                "first_name": "Sara",
+                "last_name": "Khan",
+                "organization_name": "Khan Textiles",
+                "phone": "+8801700000000",
+                "new_password1": "One-More-Strong-Password-834!",
+                "new_password2": "One-More-Strong-Password-834!",
+            })
+            self.assertRedirects(response, reverse("dashboards:owner_sites"), fetch_redirect_response=False)
+            user.refresh_from_db()
+            profile = OwnerProfile.objects.get(user=user)
+            self.assertTrue(user.is_active)
+            self.assertTrue(user.groups.filter(name="Owner / manager").exists())
+            self.assertEqual(profile.organization_name, "Khan Textiles")
+            self.assertEqual(profile.phone, "+8801700000000")
+            self.assertTrue(Path(profile.verification_document.path).is_file())
+
+            self.assertEqual(self.client.get(reverse("dashboards:owner_document_download", args=[user.pk])).status_code, 403)
+            self.client.force_login(self.admin)
+            download = self.client.get(reverse("dashboards:owner_document_download", args=[user.pk]))
+            self.assertEqual(download.status_code, 200)
+            self.assertTrue(download["Content-Disposition"].startswith("attachment;"))
+            self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4\nexample document")
+
+    def test_public_signup_is_owner_only_and_login_links_to_signup(self):
+        response = self.client.get(reverse("dashboards:owner_signup"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Create an owner account")
+        self.assertContains(self.client.get(reverse("dashboards:login")), reverse("dashboards:owner_signup"))
+
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("dashboards:owner_signup"), {
+            "first_name": "Public", "email": "public-owner@example.test",
+            "organization_name": "Public Business", "phone": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        user = get_user_model().objects.get(email="public-owner@example.test")
+        setup = AccountSetup.objects.get(user=user)
+        self.assertEqual(setup.role, "Owner / manager")
+
+    def test_station_officer_can_invite_firefighter_only_to_their_station(self):
+        officer = get_user_model().objects.create_user(
+            "station-officer", email="officer@example.test", password="officer-pass",
+        )
+        officer_group, _ = Group.objects.get_or_create(name="Station officer")
+        officer.groups.add(officer_group)
+        StationMembership.objects.create(
+            user=officer, station=self.station, role=StationMembership.Role.OFFICER,
+        )
+        other_station = FireStation.objects.create(name="South Station", code="S-02", lat=23.6, lng=90.3)
+        self.client.force_login(officer)
+
+        response = self.client.post(reverse("dashboards:invite_firefighter"), {
+            "email": "firefighter@example.test",
+            "first_name": "Mina",
+            "last_name": "Akter",
+            "station_id": str(other_station.pk),  # The endpoint ignores client-selected station IDs.
+        })
+        self.assertRedirects(response, reverse("dashboards:dispatch"), fetch_redirect_response=False)
+        user = get_user_model().objects.get(email="firefighter@example.test")
+        setup = AccountSetup.objects.get(user=user)
+        self.assertEqual(setup.role, "Firefighter")
+        self.assertEqual(setup.station, self.station)
+        self.assertEqual(setup.requested_by, officer)
+
+        token = self._email_token()
+        response = self.client.post(reverse("dashboards:complete_account_setup", args=[token]), {
+            "username": "mina.akter",
+            "first_name": "Mina",
+            "last_name": "Akter",
+            "new_password1": "Firefighter-Password-907!",
+            "new_password2": "Firefighter-Password-907!",
+        })
+        self.assertRedirects(response, reverse("dashboards:dispatch"), fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertTrue(user.groups.filter(name="Firefighter").exists())
+        self.assertEqual(user.station_memberships.get().station, self.station)
+        self.assertEqual(user.station_memberships.get().role, StationMembership.Role.FIREFIGHTER)
+
+    def test_owner_can_invite_guard_to_owned_site_and_guard_receives_site_scope(self):
+        response = self.client.post(reverse("dashboards:invite_site_guard", args=[self.site.pk]), {
+            "email": "site-guard@example.test",
+            "first_name": "Kamal",
+            "last_name": "Hossain",
+        })
+        # The public client is anonymous, so it cannot create a guard account.
+        self.assertEqual(response.status_code, 302)
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("dashboards:invite_site_guard", args=[self.site.pk]), {
+            "email": "site-guard@example.test",
+            "first_name": "Kamal",
+            "last_name": "Hossain",
+        })
+        self.assertRedirects(
+            response,
+            reverse("dashboards:owner_site_detail", args=[self.site.pk]),
+            fetch_redirect_response=False,
+        )
+        user = get_user_model().objects.get(email="site-guard@example.test")
+        setup = AccountSetup.objects.get(user=user)
+        self.assertEqual(setup.role, "Security guard")
+        self.assertEqual(setup.site, self.site)
+        token = self._email_token()
+        response = self.client.post(reverse("dashboards:complete_account_setup", args=[token]), {
+            "username": "kamal.guard",
+            "first_name": "Kamal",
+            "last_name": "Hossain",
+            "new_password1": "Site-Guard-Password-258!",
+            "new_password2": "Site-Guard-Password-258!",
+        })
+        self.assertRedirects(response, reverse("dashboards:guard_dashboard"), fetch_redirect_response=False)
+        self.assertEqual(user.site_memberships.get().site, self.site)
+        self.assertEqual(user.site_memberships.get().role, SiteMembership.Role.GUARD)
+
+    def test_owner_can_configure_camera_stream_and_view_database_sensor_readings(self):
+        call_command("seed_demo_data", verbosity=0, force=True)
+        zone = Zone.objects.create(
+            site=self.site, name="Boiler room", ignition=3, fuel=2, people=1, value=2,
+            temperature=48.5,
+        )
+        camera = Device.objects.create(
+            site=self.site, zone=zone, identifier="CAM-OWNER-1", kind=Device.Kind.CAMERA,
+        )
+        Device.objects.create(
+            site=self.site, zone=zone, identifier="HS-OWNER-1", kind=Device.Kind.HEAT_SENSOR,
+        )
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("dashboards:configure_camera_stream", args=[self.site.pk]), {
+            "device": str(camera.pk),
+            "stream_type": Device.StreamType.MJPEG,
+            "stream_url": "https://camera.example.test/live.mjpg",
+        })
+        self.assertRedirects(
+            response,
+            reverse("dashboards:owner_site_detail", args=[self.site.pk]),
+            fetch_redirect_response=False,
+        )
+        camera.refresh_from_db()
+        self.assertEqual(camera.stream_url, "https://camera.example.test/live.mjpg")
+        self.assertEqual(camera.stream_type, Device.StreamType.MJPEG)
+
+        page = self.client.get(reverse("dashboards:owner_site_detail", args=[self.site.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "https://camera.example.test/live.mjpg")
+        self.assertContains(page, "48.5")
+        self.assertContains(page, "latest readings saved in the database")
 
 
 class SeededDashboardRenderTests(TestCase):

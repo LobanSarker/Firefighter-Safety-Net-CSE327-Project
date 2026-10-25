@@ -3,10 +3,19 @@
 Operational state is relational. DemoDataset is reserved for presentation and
 configuration values that do not represent live business state.
 """
+from pathlib import Path
+import uuid
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+
+
+def private_owner_document_path(instance, filename):
+    """Store sensitive owner documents under an opaque, non-public filename."""
+    suffix = Path(filename).suffix.lower()
+    return f"private/owner-verification/{instance.user_id}/{uuid.uuid4().hex}{suffix}"
 
 
 class DemoDataset(models.Model):
@@ -125,11 +134,17 @@ class Device(models.Model):
         HEAT_SENSOR = "heat_sensor", "Heat sensor"
         GUARD_BOX = "guard_box", "Guard box"
 
+    class StreamType(models.TextChoices):
+        MJPEG = "mjpeg", "MJPEG image stream"
+        BROWSER_VIDEO = "video", "Browser-compatible video"
+
     demo_key = models.CharField(max_length=140, unique=True, null=True, blank=True)
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="devices")
     zone = models.ForeignKey(Zone, null=True, blank=True, on_delete=models.SET_NULL, related_name="devices")
     identifier = models.CharField(max_length=80, unique=True)
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    stream_url = models.URLField(max_length=1000, blank=True)
+    stream_type = models.CharField(max_length=12, choices=StreamType.choices, default=StreamType.MJPEG)
     online = models.BooleanField(default=True)
     last_seen = models.DateTimeField(null=True, blank=True)
 
@@ -138,6 +153,31 @@ class Device(models.Model):
 
     def __str__(self):
         return self.identifier
+
+
+class DeviceMaintenance(models.Model):
+    """A dated inspection or repair record for a site's camera or sensor."""
+
+    class Kind(models.TextChoices):
+        INSPECTION = "inspection", "Inspection"
+        CLEANING = "cleaning", "Cleaning"
+        REPAIR = "repair", "Repair"
+        REPLACEMENT = "replacement", "Replacement"
+
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="maintenance_records")
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="device_maintenance_records",
+    )
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    notes = models.CharField(max_length=1000, blank=True)
+    performed_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ("-performed_at", "-id")
+
+    def __str__(self):
+        return f"{self.device.identifier} · {self.get_kind_display()}"
 
 
 class HazardClass(models.Model):
@@ -210,6 +250,13 @@ class Incident(models.Model):
         ACTIVE = "active", "Active"
         CLOSED = "closed", "Closed"
 
+    class Outcome(models.TextChoices):
+        CONTAINED = "contained", "Contained"
+        RESOLVED = "resolved", "Resolved"
+        NO_FIRE = "no_fire", "No fire found"
+        TRANSFERRED = "transferred", "Transferred"
+        OTHER = "other", "Other"
+
     demo_key = models.CharField(max_length=100, unique=True, null=True, blank=True)
     alert = models.OneToOneField("Alert", null=True, blank=True, on_delete=models.SET_NULL, related_name="incident")
     site = models.ForeignKey(Site, null=True, blank=True, on_delete=models.SET_NULL, related_name="incidents")
@@ -226,6 +273,13 @@ class Incident(models.Model):
     exits = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     closed_at = models.DateTimeField(null=True, blank=True)
+    closeout_outcome = models.CharField(max_length=16, choices=Outcome.choices, blank=True)
+    closeout_summary = models.TextField(blank=True)
+    after_action_notes = models.TextField(blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="closed_fire_incidents",
+    )
 
     class Meta:
         ordering = ("-created_at",)
@@ -240,6 +294,35 @@ class Incident(models.Model):
         return f"{self.site_name} · {self.zone_name}"
 
 
+class IncidentUpdate(models.Model):
+    """A timestamped, incident-scoped message shared by station members."""
+
+    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="updates")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="incident_updates")
+    message = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return f"Update for incident {self.incident_id} by {self.author}"
+
+
+class IncidentUpdateAcknowledgement(models.Model):
+    """A read receipt for an incident update, unique per responder and update."""
+
+    update = models.ForeignKey(IncidentUpdate, on_delete=models.CASCADE, related_name="acknowledgements")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="incident_update_acknowledgements")
+    acknowledged_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ("acknowledged_at",)
+        constraints = [
+            models.UniqueConstraint(fields=("update", "user"), name="unique_incident_update_ack"),
+        ]
+
+
 class Alert(models.Model):
     """A detection progressing through operator review and the guard countdown."""
 
@@ -250,6 +333,7 @@ class Alert(models.Model):
         FALSE_ALARM = "false_alarm", "False alarm"
         CANCELLED = "cancelled", "Cancelled by guard"
         ESCALATED = "escalated", "Incident open at station"
+        CLOSED = "closed", "Incident closed"
 
     demo_key = models.CharField(max_length=100, unique=True, null=True, blank=True)
     site = models.ForeignKey(Site, null=True, blank=True, on_delete=models.SET_NULL, related_name="alerts")
@@ -348,6 +432,53 @@ class SiteVerification(models.Model):
 
     class Meta:
         ordering = ("submitted_at",)
+
+
+class OwnerProfile(models.Model):
+    """Optional business details and private supporting documents for an owner account."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_profile")
+    organization_name = models.CharField(max_length=160, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    verification_document = models.FileField(upload_to=private_owner_document_path, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Owner profile: {self.user.get_username()}"
+
+
+class AccountSetup(models.Model):
+    """Short-lived, single-use link for an invited or self-registered account."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account_setups")
+    role = models.CharField(max_length=40)
+    token_hash = models.CharField(max_length=64, unique=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="sent_account_setups",
+    )
+    station = models.ForeignKey(
+        "FireStation", null=True, blank=True, on_delete=models.SET_NULL, related_name="account_setups",
+    )
+    site = models.ForeignKey(
+        Site, null=True, blank=True, on_delete=models.SET_NULL, related_name="account_setups",
+    )
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
+    organization_name = models.CharField(max_length=160, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    verification_document = models.FileField(upload_to=private_owner_document_path, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("user", "accepted_at"), name="setup_user_accepted_idx")]
+
+    def __str__(self):
+        return f"{self.role} setup for {self.user.get_username()}"
 
 
 class AuditEvent(models.Model):

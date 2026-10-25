@@ -13,6 +13,35 @@ const incidents = JSON.parse(document.getElementById("incidents-data").textConte
 const teams = JSON.parse(document.getElementById("teams-data").textContent);
 const station = JSON.parse(document.getElementById("station-data").textContent);
 
+// Briefly cache only the incident briefing data needed during a network outage.
+// The offline shell never caches an authenticated HTML response or live API response.
+function saveOfflineBriefing() {
+  try {
+    sessionStorage.setItem(`fsn:offline:dispatch:${station.id}`, JSON.stringify({
+      version: 1,
+      savedAt: Date.now(),
+      station: { name: station.name, code: station.code },
+      incidents: incidents.map((incident) => ({
+        id: incident.id,
+        site: incident.site,
+        address: incident.address || "",
+        zone: incident.zone,
+        type: incident.type,
+        severity: incident.severity,
+        spreading: incident.spreading,
+        createdAt: incident.created_at,
+        exits: incident.exits,
+        hazards: incident.hazards,
+        teams: incident.teams,
+        updates: incident.updates,
+      })),
+    }));
+  } catch (_) {
+    // Storage can be disabled; the live dispatch board still works normally.
+  }
+}
+saveOfflineBriefing();
+
 // Look up an incident by id, and the incident's number on the board ("Site 1", "Site 2" ...).
 const incidentById = (id) => incidents.find((inc) => inc.id === id);
 const siteNumber = (id) => incidents.findIndex((inc) => inc.id === id) + 1;
@@ -121,6 +150,116 @@ dialog.addEventListener("close", async () => {
 });
 
 render();
+
+// Refresh incident messages and read receipts without reloading the dispatch board.
+const incidentUpdateFeed = document.querySelector("[data-incident-updates-url]");
+function renderIncidentUpdates(incidentId, updates) {
+  const list = document.querySelector(`[data-incident-updates-for="${incidentId}"]`);
+  if (!list) return;
+  list.replaceChildren();
+  if (!updates.length) {
+    const empty = document.createElement("p");
+    empty.className = "text-sm text-muted";
+    empty.textContent = t("No incident updates have been posted.");
+    list.append(empty);
+  }
+  for (const update of updates) {
+    const article = document.createElement("article");
+    article.className = "rounded-lg bg-soft p-3 text-sm";
+    article.dataset.updateItem = String(update.id);
+
+    const heading = document.createElement("div");
+    heading.className = "flex items-start justify-between gap-2";
+    const author = document.createElement("b");
+    author.textContent = update.author;
+    const time = document.createElement("time");
+    time.className = "text-xs text-muted whitespace-nowrap";
+    time.dateTime = update.created_at;
+    time.textContent = new Date(update.created_at).toLocaleString();
+    heading.append(author, time);
+
+    const message = document.createElement("p");
+    message.className = "mt-1 whitespace-pre-line";
+    message.textContent = update.message;
+    const footer = document.createElement("div");
+    footer.className = "mt-2 flex items-center justify-between gap-2 text-xs text-muted";
+    const count = document.createElement("span");
+    count.textContent = `${num(update.ack_count)} ${t("acknowledged")}`;
+    footer.append(count);
+
+    if (!update.acknowledged && update.ack_form_url && update.ack_api_url) {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = update.ack_form_url;
+      form.dataset.incidentUpdateAck = "true";
+      const csrf = document.createElement("input");
+      csrf.type = "hidden";
+      csrf.name = "csrfmiddlewaretoken";
+      csrf.value = document.cookie.split(";").map((part) => part.trim())
+        .find((part) => part.startsWith("csrftoken="))?.slice("csrftoken=".length) || "";
+      const apiUrl = document.createElement("input");
+      apiUrl.type = "hidden";
+      apiUrl.dataset.ackApiUrl = update.ack_api_url;
+      const button = document.createElement("button");
+      button.type = "submit";
+      button.className = "btn btn-outline btn-sm";
+      button.textContent = t("Acknowledge");
+      form.append(csrf, apiUrl, button);
+      footer.append(form);
+    }
+
+    article.append(heading, message, footer);
+    list.append(article);
+  }
+  const counter = document.querySelector(`[data-incident-update-count="${incidentId}"]`);
+  if (counter) counter.textContent = num(updates.length);
+}
+
+async function refreshIncidentUpdates() {
+  if (!incidentUpdateFeed || document.hidden) return;
+  try {
+    const response = await fetch(incidentUpdateFeed.dataset.incidentUpdatesUrl, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    const currentIds = incidents.map((incident) => Number(incident.id)).sort((a, b) => a - b);
+    const activeIds = (data.active_incident_ids || []).map(Number).sort((a, b) => a - b);
+    if (JSON.stringify(currentIds) !== JSON.stringify(activeIds)) {
+      // A new incident opened or one closed; reload the authoritative dispatch board.
+      window.location.reload();
+      return;
+    }
+    for (const item of data.incidents || []) {
+      const incident = incidentById(item.incident_id);
+      if (!incident) continue;
+      incident.updates = item.updates;
+      renderIncidentUpdates(item.incident_id, item.updates);
+    }
+    saveOfflineBriefing();
+  } catch (_) {
+    // Keep the last successful messages visible while offline.
+  }
+}
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest("[data-incident-update-ack]");
+  const apiUrl = form?.querySelector("[data-ack-api-url]")?.dataset.ackApiUrl;
+  if (!form || !apiUrl || !window.apiPost) return;
+  event.preventDefault();
+  try {
+    await window.apiPost(apiUrl, {});
+    showToast(t("Update acknowledged."));
+    await refreshIncidentUpdates();
+  } catch (error) {
+    showToast(error.message);
+  }
+});
+
+refreshIncidentUpdates();
+window.setInterval(refreshIncidentUpdates, 7000);
 
 // ---------------------------------------------------------------------------
 // 3. Hazard briefing preview (one <dialog id="briefing-<id>"> per incident)

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c2410c">
+  <title>Offline incident briefings · Firefighter Safety Net</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #fafafa; color: #18181b; }
+    main { max-width: 900px; margin: auto; padding: 1rem; }
+    header, article { background: white; border: 1px solid #e4e4e7; border-radius: 1rem; padding: 1rem; margin: 1rem 0; }
+    h1 { font-size: 1.4rem; margin: 0 0 .4rem; }
+    h2 { font-size: 1.1rem; margin: 0; }
+    h3 { font-size: .95rem; margin: 1rem 0 .4rem; }
+    p, li { line-height: 1.5; }
+    .muted { color: #64646e; font-size: .9rem; }
+    .notice { border-left: 4px solid #d97706; padding-left: .75rem; }
+    .severity { color: #c2410c; font-weight: 700; }
+    button { border: 0; border-radius: .6rem; padding: .65rem .9rem; background: #c2410c; color: white; font-weight: 600; cursor: pointer; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #09090b; color: #f4f4f5; }
+      header, article { background: #18181b; border-color: #27272a; }
+      .muted { color: #a1a1aa; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Offline incident briefings</h1>
+      <p class="notice">This is a saved briefing from this browser tab. It may be out of date. Confirm information through your station's normal channels before acting.</p>
+      <p class="muted" id="cache-time"></p>
+      <button type="button" id="retry">Try to reconnect</button>
+    </header>
+    <section id="briefings" aria-live="polite"></section>
+  </main>
+  <script>
+    (() => {
+      const container = document.getElementById("briefings");
+      const cacheTime = document.getElementById("cache-time");
+      const maxAge = 8 * 60 * 60 * 1000;
+      const text = (tag, value, className = "") => {
+        const node = document.createElement(tag);
+        node.textContent = value == null ? "" : String(value);
+        if (className) node.className = className;
+        return node;
+      };
+      let saved = null;
+      try {
+        const entries = Object.keys(sessionStorage)
+          .filter((key) => key.startsWith("fsn:offline:dispatch:"))
+          .map((key) => {
+            const value = JSON.parse(sessionStorage.getItem(key));
+            return { key, value };
+          })
+          .filter(({ value }) => value && value.version === 1 && Date.now() - value.savedAt <= maxAge)
+          .sort((a, b) => b.value.savedAt - a.value.savedAt);
+        saved = entries[0]?.value || null;
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith("fsn:offline:dispatch:") && (!saved || key !== entries[0]?.key)) sessionStorage.removeItem(key);
+        }
+      } catch (_) {
+        saved = null;
+      }
+
+      document.getElementById("retry").addEventListener("click", () => location.replace("/dispatch/"));
+      if (!saved) {
+        container.append(text("p", "No recent incident briefing is saved in this browser tab.", "muted"));
+        return;
+      }
+
+      cacheTime.textContent = `${saved.station?.name || "Station"} · saved ${new Date(saved.savedAt).toLocaleString()}`;
+      if (!saved.incidents?.length) {
+        container.append(text("p", "No active incidents were on the board when this briefing was saved.", "muted"));
+        return;
+      }
+      for (const incident of saved.incidents) {
+        const card = document.createElement("article");
+        const heading = document.createElement("div");
+        heading.append(text("h2", `${incident.site || "Unknown site"} · ${incident.zone || ""}`));
+        heading.append(text("p", `${incident.type || "Incident"} · ${incident.severity || ""}${incident.spreading ? " · spreading" : ""}`, "severity"));
+        if (incident.address) heading.append(text("p", incident.address, "muted"));
+        card.append(heading);
+        if (incident.exits) {
+          card.append(text("h3", "Recorded exits"));
+          card.append(text("p", incident.exits));
+        }
+        if (incident.hazards?.length) {
+          card.append(text("h3", "Recorded hazards"));
+          const list = document.createElement("ul");
+          for (const hazard of incident.hazards) {
+            list.append(text("li", `${hazard.material} · ${hazard.hazard_class} · ${hazard.quantity} · ${hazard.zone}`));
+          }
+          card.append(list);
+        }
+        if (incident.teams?.length) card.append(text("p", `Assigned teams: ${incident.teams.join(", ")}`));
+        if (incident.updates?.length) {
+          card.append(text("h3", "Recent incident updates"));
+          const list = document.createElement("ul");
+          for (const update of incident.updates) {
+            list.append(text("li", `${update.author}: ${update.message}`));
+          }
+          card.append(list);
+        }
+        container.append(card);
+      }
+    })();
+  </script>
+</body>
+</html>

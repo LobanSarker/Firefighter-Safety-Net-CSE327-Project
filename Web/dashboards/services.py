@@ -268,6 +268,64 @@ def assign_teams(incident_id, team_ids, actor):
 
 
 @transaction.atomic
+def close_incident(incident_id, *, outcome, summary, after_action_notes, actor):
+    """Close an active incident, release its teams, and preserve a reviewable record."""
+    incident = Incident.objects.select_for_update().select_related("site", "alert").get(pk=incident_id)
+    if incident.status != Incident.Status.ACTIVE:
+        raise ValidationError("This incident is already closed.")
+
+    teams = list(ResponseTeam.objects.select_for_update().filter(incident=incident).order_by("name"))
+    team_names = [team.name for team in teams]
+    now = timezone.now()
+    incident.status = Incident.Status.CLOSED
+    incident.closed_at = now
+    incident.closed_by = actor
+    incident.closeout_outcome = outcome
+    incident.closeout_summary = summary
+    incident.after_action_notes = after_action_notes
+    incident.save(update_fields=[
+        "status", "closed_at", "closed_by", "closeout_outcome", "closeout_summary",
+        "after_action_notes",
+    ])
+
+    for team in teams:
+        team.incident = None
+        team.save(update_fields=["incident"])
+        AuditEvent.objects.create(
+            actor=actor,
+            site=incident.site,
+            incident=incident,
+            action="team_released",
+            details={"team": team.name, "label": "Team released", "description": f"{team.name} released after incident closeout."},
+            created_at=now,
+        )
+
+    if incident.alert_id and incident.alert.status == Alert.Status.ESCALATED:
+        incident.alert.status = Alert.Status.CLOSED
+        incident.alert.save(update_fields=["status", "updated_at"])
+    _refresh_site_status(incident.site)
+    AuditEvent.objects.create(
+        actor=actor,
+        site=incident.site,
+        alert=incident.alert,
+        incident=incident,
+        action="incident_closed",
+        from_status=Incident.Status.ACTIVE,
+        to_status=Incident.Status.CLOSED,
+        details={
+            "outcome": outcome,
+            "summary": summary,
+            "after_action_notes": after_action_notes,
+            "teams": team_names,
+            "label": "Incident closed",
+            "description": summary,
+        },
+        created_at=now,
+    )
+    return incident
+
+
+@transaction.atomic
 def add_hazard(site, *, material, hazard_class, quantity, zone_name, actor):
     zone = Zone.objects.filter(site=site, name=zone_name).first()
     if zone is None:

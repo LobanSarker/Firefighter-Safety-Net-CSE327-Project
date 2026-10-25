@@ -1,4 +1,4 @@
-// Shared front-end behaviour for every page (no backend calls yet).
+// Shared front-end behaviour for every page.
 //
 // Buttons that would change data only show what *would* happen ("demo"). When the
 // backend is ready, each handler below becomes a POST to the REST API.
@@ -8,7 +8,8 @@
 //   2. Helpers: showToast, startCountdown
 //   3. Countdown timers
 //   4. Safety Control Room: verdict buttons, live-feed switch
-//   5. Owner: Emergency escalate, add material, mark hazard profile reviewed
+//   5. Owner: Emergency escalate, add material, mark hazard profile reviewed,
+//      and refresh database-backed sensor readings
 //   6. Platform admin: approve/reject, role filter, role change
 //   7. Dialogs opened by a button
 //   8. Phone menu drawer
@@ -82,6 +83,121 @@ async function apiPost(url, payload) {
   return data;
 }
 window.apiPost = apiPost;
+
+// Keep an offline shell available for dispatch. Authenticated HTML stays network-only.
+if ("serviceWorker" in navigator && document.querySelector("[data-signout]")) {
+  navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
+}
+
+// Offline briefings live only for this tab/session and are discarded on sign-out.
+document.querySelectorAll("[data-signout]").forEach((form) => {
+  form.addEventListener("submit", () => {
+    try {
+      for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+        const key = sessionStorage.key(index);
+        if (key?.startsWith("fsn:offline:dispatch:")) sessionStorage.removeItem(key);
+      }
+    } catch (_) {
+      // Storage may be unavailable in restricted browser contexts.
+    }
+  });
+});
+
+const dispatchNetworkStatus = document.querySelector("[data-dispatch-network-status]");
+if (dispatchNetworkStatus) {
+  const updateDispatchNetworkStatus = () => {
+    dispatchNetworkStatus.textContent = t(navigator.onLine
+      ? "Offline briefing cache is ready for this browser tab."
+      : "You are offline. Use the saved briefing link for the latest cached incident details.");
+  };
+  updateDispatchNetworkStatus();
+  window.addEventListener("online", updateDispatchNetworkStatus);
+  window.addEventListener("offline", updateDispatchNetworkStatus);
+}
+
+// Keep the latest database-backed heat readings fresh on owner and guard pages.
+// This refreshes stored telemetry; a connected sensor service must write new readings
+// to the database for the displayed temperature to change.
+const sensorMonitors = document.querySelectorAll("[data-sensor-poll-url]");
+for (const sensorMonitor of sensorMonitors) {
+  let sensorPollInFlight = false;
+  const refreshSensorReadings = async () => {
+    const idleGatedPanel = sensorMonitor.closest("[data-idle-monitoring-panel]");
+    if (document.hidden || sensorPollInFlight || idleGatedPanel?.classList.contains("hidden")) return;
+    sensorPollInFlight = true;
+    try {
+      const response = await fetch(sensorMonitor.dataset.sensorPollUrl, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (response.status === 409 && sensorMonitor.hasAttribute("data-idle-monitoring-gated")) {
+        const monitoringPanel = document.querySelector("[data-idle-monitoring-panel]");
+        const idleWarning = document.querySelector("[data-idle-monitoring-warning]");
+        if (monitoringPanel) {
+          monitoringPanel.classList.add("hidden");
+          monitoringPanel.querySelectorAll("video").forEach((video) => {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+          });
+          monitoringPanel.querySelectorAll("img").forEach((image) => image.removeAttribute("src"));
+        }
+        if (idleWarning) idleWarning.classList.remove("hidden");
+        return;
+      }
+      if (!response.ok) return;
+      const data = await response.json();
+      for (const device of data.devices || []) {
+        const row = [...sensorMonitor.querySelectorAll("[data-device-row]")]
+          .find((item) => item.dataset.deviceRow === String(device.id));
+        if (!row) continue;
+        const status = row.querySelector("[data-device-status]");
+        if (status) {
+          status.dataset.health = device.health;
+          status.textContent = t(device.health === "online" ? "Device online" : device.health === "stale" ? "Device stale" : "Device offline");
+          status.classList.toggle("chip-teal", device.health === "online");
+          status.classList.toggle("chip-dot", device.health === "online");
+          status.classList.toggle("chip-amber", device.health !== "online");
+        }
+        const lastSeen = row.querySelector("[data-device-last-seen]");
+        if (lastSeen) lastSeen.textContent = device.last_seen ? new Date(device.last_seen).toLocaleString() : "—";
+      }
+      for (const sensor of data.sensors || []) {
+        const row = [...sensorMonitor.querySelectorAll("[data-sensor-row]")]
+          .find((item) => item.dataset.sensorRow === String(sensor.id));
+        if (!row) continue;
+
+        const reading = row.querySelector("[data-sensor-reading]");
+        if (reading) {
+          const temperature = sensor.temperature == null ? null : Number(sensor.temperature);
+          reading.textContent = temperature == null ? "—" : `${num(temperature.toFixed(1))} °C`;
+          reading.classList.toggle("text-fire", temperature != null && temperature >= 40);
+        }
+        const status = row.querySelector("[data-sensor-status]");
+        if (status) {
+          const health = sensor.health || (sensor.online ? "online" : "offline");
+          status.dataset.health = health;
+          status.textContent = t(health === "online" ? "Device online" : health === "stale" ? "Device stale" : "Device offline");
+          status.classList.toggle("text-teal", health === "online");
+          status.classList.toggle("text-amber", health !== "online");
+        }
+        const simulated = row.querySelector("[data-sensor-simulated]");
+        if (simulated) simulated.hidden = !sensor.simulated;
+        const lastSeen = row.querySelector("[data-sensor-last-seen]");
+        if (lastSeen) {
+          lastSeen.textContent = sensor.last_seen ? new Date(sensor.last_seen).toLocaleString() : "—";
+        }
+      }
+    } catch (_) {
+      // Keep the last successful reading visible during a temporary network issue.
+    } finally {
+      sensorPollInFlight = false;
+    }
+  };
+  refreshSensorReadings();
+  window.setInterval(refreshSensorReadings, 5000);
+}
 
 // Count an element down once per second: "22s", "21s", ... then its data-expired text.
 // Turns orange for the last 10 seconds. Returns a function that stops the countdown.
@@ -308,21 +424,72 @@ if (roleFilter) {
 
 // Changing a user's role.
 document.querySelectorAll("[data-role-select]").forEach((select) => {
-  select.addEventListener("change", async () => {
+  const row = select.closest("[data-user-row]");
+  let pendingRole = null;
+  let saving = false;
+  const updateAssignmentVisibility = (role) => {
+    const needsStation = role === "Station officer" || role === "Firefighter";
+    const needsSite = role === "Security guard";
+    row.querySelector("[data-station-scope-wrap]")?.classList.toggle("hidden", !needsStation);
+    row.querySelector("[data-site-scope-wrap]")?.classList.toggle("hidden", !needsSite);
+    row.querySelector("[data-no-scope]")?.classList.toggle("hidden", needsStation || needsSite);
+  };
+  const saveRole = async (role) => {
+    if (saving) return;
     const previous = select.dataset.previousRole || "";
+    const payload = { role };
+    if (role === "Station officer" || role === "Firefighter") {
+      const stationId = row.querySelector("[data-station-scope]")?.value;
+      if (!stationId) {
+        showToast(t("Choose a fire station before assigning this role."));
+        pendingRole = role;
+        return;
+      }
+      payload.station_id = Number(stationId);
+    } else if (role === "Security guard") {
+      const siteId = row.querySelector("[data-site-scope]")?.value;
+      if (!siteId) {
+        showToast(t("Choose a site before assigning the guard role."));
+        pendingRole = role;
+        return;
+      }
+      payload.site_id = Number(siteId);
+    }
+    pendingRole = null;
+    saving = true;
     select.disabled = true;
     try {
-      await apiPost(select.dataset.apiUrl, { role: select.value });
-      select.closest("[data-user-row]").dataset.role = select.value;
-      select.dataset.previousRole = select.value;
+      const result = await apiPost(select.dataset.apiUrl, payload);
+      row.dataset.role = role;
+      select.dataset.previousRole = role;
       const roleName = select.selectedOptions[0].textContent;
-      showToast(t("{name} is now: {role}.", { name: select.dataset.name, role: roleName }));
+      if (!result.role_changed) {
+        showToast(t("Assignment for {name} saved.", { name: select.dataset.name }));
+      } else {
+        showToast(result.email_sent
+          ? t("{name} is now: {role}. Email sent.", { name: select.dataset.name, role: roleName })
+          : t("{name} is now: {role}, but no email was sent.", { name: select.dataset.name, role: roleName }));
+      }
     } catch (error) {
       select.value = previous;
+      updateAssignmentVisibility(previous);
       showToast(error.message);
     } finally {
       select.disabled = false;
+      saving = false;
     }
+  };
+  select.addEventListener("change", () => {
+    updateAssignmentVisibility(select.value);
+    saveRole(select.value);
+  });
+  row.querySelector("[data-station-scope]")?.addEventListener("change", () => {
+    if (pendingRole) saveRole(pendingRole);
+    else if (select.value === "Station officer" || select.value === "Firefighter") saveRole(select.value);
+  });
+  row.querySelector("[data-site-scope]")?.addEventListener("change", () => {
+    if (pendingRole) saveRole(pendingRole);
+    else if (select.value === "Security guard") saveRole(select.value);
   });
   select.dataset.previousRole = select.value;
 });

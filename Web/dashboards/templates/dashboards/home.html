@@ -29,6 +29,7 @@
         {% include "dashboards/partials/lang_toggle.html" with extra_class="switch-on-dark" %}
         {% include "dashboards/partials/theme_toggle.html" with extra_class="switch-on-dark" %}
         <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-sm hidden sm:inline-flex">{% t "Sign in" %}</a>
+        <a href="{% url 'dashboards:owner_signup' %}" class="btn btn-outline btn-sm hidden sm:inline-flex">{% t "Owner sign up" %}</a>
       </div>
     </div>
   </header>

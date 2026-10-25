@@ -31,7 +31,7 @@
           <div class="ml-auto flex items-center gap-2 sm:gap-3">
             {% if request.user.is_authenticated %}
               <span class="hidden md:inline text-sm text-muted">{{ request.user.get_username }}</span>
-              <form method="post" action="{% url 'dashboards:logout' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">{% t "Sign out" %}</button></form>
+              <form method="post" action="{% url 'dashboards:logout' %}" data-signout>{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">{% t "Sign out" %}</button></form>
             {% endif %}
             {% include "dashboards/partials/lang_toggle.html" %}
             {% include "dashboards/partials/theme_toggle.html" %}
@@ -40,6 +40,13 @@
       </header>
 
       <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 w-full max-w-[1500px] mx-auto">
+        {% if messages %}
+          <div class="space-y-2 mb-5" aria-live="polite">
+            {% for message in messages %}
+              <div class="rounded-xl border p-3 text-sm {% if message.tags == 'error' %}border-fire/30 bg-fire/5 text-fire{% else %}border-teal/30 bg-teal/5 text-teal{% endif %}" role="status">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
         {# ---------- Page header ---------- #}
         <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div class="min-w-0">
