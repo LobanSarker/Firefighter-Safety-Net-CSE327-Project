@@ -122,8 +122,7 @@ const sensorMonitors = document.querySelectorAll("[data-sensor-poll-url]");
 for (const sensorMonitor of sensorMonitors) {
   let sensorPollInFlight = false;
   const refreshSensorReadings = async () => {
-    const idleGatedPanel = sensorMonitor.closest("[data-idle-monitoring-panel]");
-    if (document.hidden || sensorPollInFlight || idleGatedPanel?.classList.contains("hidden")) return;
+    if (document.hidden || sensorPollInFlight) return;
     sensorPollInFlight = true;
     try {
       const response = await fetch(sensorMonitor.dataset.sensorPollUrl, {
@@ -131,21 +130,6 @@ for (const sensorMonitor of sensorMonitors) {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });
-      if (response.status === 409 && sensorMonitor.hasAttribute("data-idle-monitoring-gated")) {
-        const monitoringPanel = document.querySelector("[data-idle-monitoring-panel]");
-        const idleWarning = document.querySelector("[data-idle-monitoring-warning]");
-        if (monitoringPanel) {
-          monitoringPanel.classList.add("hidden");
-          monitoringPanel.querySelectorAll("video").forEach((video) => {
-            video.pause();
-            video.removeAttribute("src");
-            video.load();
-          });
-          monitoringPanel.querySelectorAll("img").forEach((image) => image.removeAttribute("src"));
-        }
-        if (idleWarning) idleWarning.classList.remove("hidden");
-        return;
-      }
       if (!response.ok) return;
       const data = await response.json();
       for (const device of data.devices || []) {
@@ -385,6 +369,21 @@ document.querySelectorAll("[data-mark-reviewed]").forEach((btn) => {
 // ---------------------------------------------------------------------------
 // 6. Platform admin
 // ---------------------------------------------------------------------------
+
+// Verification checklist: each pending request has a dropdown of submitted documents.
+// The admin ticks every document after checking it; only then is Approve enabled.
+document.querySelectorAll("[data-pending-row]").forEach((row) => {
+  const approveButton = row.querySelector('[data-verify="approve"]');
+  const checks = row.querySelectorAll("[data-review-check]");
+  const countLabel = row.querySelector("[data-review-count]");
+  const updateApprove = () => {
+    const checked = [...checks].filter((box) => box.checked).length;
+    if (countLabel) countLabel.textContent = num(checked);
+    if (approveButton) approveButton.disabled = checked < checks.length;
+  };
+  checks.forEach((box) => box.addEventListener("change", updateApprove));
+  updateApprove();
+});
 
 // Approve / Reject a premises or fire station: remove its row and update the count.
 document.querySelectorAll("[data-verify]").forEach((btn) => {

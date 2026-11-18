@@ -44,6 +44,11 @@ urlpatterns = [
     path("admin-panel/", views.admin_panel, name="admin_panel"),
     path("admin-panel/users/invite/", views.invite_user, name="invite_user"),
     path("admin-panel/users/<int:user_id>/owner-document/", views.owner_document_download, name="owner_document_download"),
+    path(
+        "admin-panel/verifications/<int:verification_id>/documents/<slug:slug>/",
+        views.verification_document,
+        name="verification_document",
+    ),
 
     # Authenticated write endpoints.
     path("api/sites/", views.api_create_site, name="api_create_site"),

@@ -21,16 +21,62 @@
       </div>
       <div class="divide-y divide-line" id="pending-list">
         {% for p in pending %}
-        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3" data-pending-row>
-          <div class="min-w-0">
-            <span class="chip {% if p.kind == 'Fire station' %}chip-navy{% else %}chip-gray{% endif %}">{% t p.kind %}</span>
-            <p class="font-bold mt-1">{{ p.name }}</p>
-            <p class="text-sm text-muted">{{ p.detail }} · {% t p.submitted %}</p>
+        <div class="px-5 py-4" data-pending-row>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <span class="chip {% if p.kind == 'Fire station' %}chip-navy{% else %}chip-gray{% endif %}">{% t p.kind %}</span>
+              <p class="font-bold mt-1">{{ p.name }}</p>
+              <p class="text-sm text-muted">{{ p.detail }} · {% t p.submitted %}</p>
+            </div>
+            <div class="flex gap-2">
+              <button class="btn btn-ghost btn-sm" data-verify="reject" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}">{% t "Reject" %}</button>
+              {# Approve stays disabled until every document below is ticked as checked (app.js). #}
+              <button class="btn btn-fire btn-sm" data-verify="approve" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}" disabled title="{% t 'Check every document first.' %}">{% t "Approve" %}</button>
+            </div>
           </div>
-          <div class="flex gap-2">
-            <button class="btn btn-ghost btn-sm" data-verify="reject" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}">{% t "Reject" %}</button>
-            <button class="btn btn-fire btn-sm" data-verify="approve" data-name="{{ p.name }}" data-api-url="{% url 'dashboards:api_review_verification' p.id %}">{% t "Approve" %}</button>
-          </div>
+
+          {# Dropdown: everything that was submitted with this request. #}
+          <details class="mt-3 rounded-lg border border-line bg-cream" data-review-panel>
+            <summary class="px-4 py-2 cursor-pointer text-sm font-semibold">
+              {% t "Submitted documents and information" %}
+              <span class="text-muted font-normal">· <span data-review-count>{% num 0 %}</span>/{% num p.documents|length %} {% t "checked" %}</span>
+            </summary>
+            <div class="px-4 pb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {# Left: the information typed into the form. #}
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">{% t "Submitted information" %}</h3>
+                <dl class="text-sm divide-y divide-line">
+                  {% for label, value in p.info %}
+                    <div class="py-1.5 flex justify-between gap-4">
+                      <dt class="text-muted shrink-0">{% t label %}</dt>
+                      <dd class="text-right min-w-0 break-words">{{ value }}</dd>
+                    </div>
+                  {% endfor %}
+                </dl>
+              </div>
+
+              {# Right: the documents; tick each one after opening and checking it. #}
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted mb-2">{% t "Documents" %}</h3>
+                <ul class="space-y-2">
+                  {% for d in p.documents %}
+                    <li class="rounded-lg border border-line bg-card p-3 flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <a href="{{ d.url }}" target="_blank" rel="noopener" class="text-sm font-semibold underline">{% t d.title %}</a>
+                        {% if d.sample %}<span class="chip chip-amber ml-1">{% t "Sample" %}</span>{% endif %}
+                        <p class="text-xs text-muted mt-0.5">{{ d.issuer }}{% if d.number %} · {{ d.number }}{% endif %}</p>
+                      </div>
+                      <label class="text-xs flex items-center gap-1.5 shrink-0 cursor-pointer">
+                        <input type="checkbox" data-review-check>
+                        {% t "Checked" %}
+                      </label>
+                    </li>
+                  {% endfor %}
+                </ul>
+                <p class="text-xs text-muted mt-2">{% t "Open each document, then tick it. Approve unlocks when all are checked." %}</p>
+              </div>
+            </div>
+          </details>
         </div>
         {% endfor %}
       </div>

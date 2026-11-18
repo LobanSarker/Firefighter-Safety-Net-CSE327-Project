@@ -676,3 +676,45 @@ class SeededDashboardRenderTests(TestCase):
     def test_seed_command_requires_force_when_debug_is_disabled(self):
         with self.assertRaises(CommandError):
             call_command("seed_demo_data", verbosity=0)
+
+
+class VerificationDocumentTests(TestCase):
+    """The admin panel's verification dropdown and its sample document pages."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo_data", verbosity=0, force=True)
+        cls.admin = get_user_model().objects.create_superuser(
+            "docs-admin", email="docs-admin@example.test", password="docs-admin-pass",
+        )
+        cls.owner = get_user_model().objects.create_user("docs-owner", password="owner-pass")
+        cls.owner.groups.add(Group.objects.get_or_create(name="Owner / manager")[0])
+
+    def test_admin_panel_lists_documents_for_each_pending_request(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("dashboards:admin_panel"))
+        pending = SiteVerification.objects.filter(status=SiteVerification.Status.PENDING)
+        self.assertContains(response, "data-review-panel", count=pending.count())
+        self.assertContains(response, "Trade licence")
+        self.assertContains(response, "Fire station registration certificate")
+
+    def test_admin_can_open_every_sample_document(self):
+        self.client.force_login(self.admin)
+        for request in SiteVerification.objects.filter(status=SiteVerification.Status.PENDING):
+            for slug in ("trade-licence", "fire-safety-licence", "floor-plan", "owner-id") if request.kind == "Premises" \
+                    else ("station-registration", "officer-appointment", "equipment-inventory"):
+                with self.subTest(request=request.name, slug=slug):
+                    response = self.client.get(reverse("dashboards:verification_document", args=[request.pk, slug]))
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, "SAMPLE")
+                    self.assertContains(response, escape(request.name))
+
+    def test_unknown_document_is_404_and_non_admin_is_refused(self):
+        request = SiteVerification.objects.filter(kind="Premises").first()
+        self.client.force_login(self.admin)
+        missing = self.client.get(reverse("dashboards:verification_document", args=[request.pk, "not-a-document"]))
+        self.assertEqual(missing.status_code, 404)
+
+        self.client.force_login(self.owner)
+        refused = self.client.get(reverse("dashboards:verification_document", args=[request.pk, "trade-licence"]))
+        self.assertEqual(refused.status_code, 403)

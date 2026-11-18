@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
 
-from . import dashboard_data
+from . import dashboard_data, verification_documents
 from .accounts import (
     ExistingAccountError,
     account_setup_token_hash,
@@ -372,6 +372,18 @@ def owner_document_download(request, user_id):
     )
 
 
+@role_required("Platform admin")
+def verification_document(request, verification_id, slug):
+    """Show one supporting document of a verification request (fake template for now)."""
+    verification = get_object_or_404(
+        SiteVerification.objects.select_related("site", "site__owner"), pk=verification_id,
+    )
+    context = verification_documents.render_document(verification, slug)
+    if context is None:
+        raise Http404("Document not found")
+    return render(request, "dashboards/verification_document.html", context)
+
+
 @require_POST
 def logout_view(request):
     logout(request)
@@ -422,17 +434,16 @@ def guard_monitoring(request):
 
 @role_required("Firefighter")
 def firefighter_monitoring(request):
-    """Let idle firefighters select a nearby approved owner site to monitor."""
-    monitoring = dashboard_data.firefighter_monitoring_sites(request.user)
+    """Let firefighters select a nearby approved owner site to monitor, at any time."""
+    monitoring_sites = dashboard_data.firefighter_monitoring_sites(request.user)
     selected_id = request.GET.get("site", "")
     selected_monitoring = next(
-        (entry for entry in monitoring["sites"] if str(entry["site"].pk) == selected_id),
+        (entry for entry in monitoring_sites if str(entry["site"].pk) == selected_id),
         None,
     )
     return render(request, "dashboards/firefighter_monitoring.html", {
         "active": "firefighter_monitoring",
-        "monitoring_idle": monitoring["idle"],
-        "monitoring_sites": monitoring["sites"],
+        "monitoring_sites": monitoring_sites,
         "selected_monitoring": selected_monitoring,
     })
 
@@ -634,14 +645,11 @@ def api_guard_sensor_readings(request, site_id):
 @role_required("Firefighter")
 @require_http_methods(["GET"])
 def api_firefighter_sensor_readings(request, site_id):
-    """Serve sensor updates only for an assigned station's site while the station is idle."""
+    """Serve sensor updates for a site in the firefighter's station area, at any time."""
     site = get_object_or_404(Site, pk=site_id)
     station = dashboard_data.firefighter_service_station(request.user, site)
     if station is None:
         raise Http404("Site not found")
-    assigned_stations = dashboard_data.firefighter_monitoring_station_ids(request.user)
-    if not dashboard_data.firefighter_monitoring_is_idle(assigned_stations):
-        return JsonResponse({"available": False}, status=409)
     return JsonResponse({
         "devices": dashboard_data.site_device_health(site),
         "sensors": dashboard_data.site_sensor_readings(site),

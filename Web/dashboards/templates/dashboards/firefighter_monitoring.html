@@ -1,58 +1,47 @@
 {% extends "dashboards/base.html" %}
+{# Firefighters can check the cameras and heat sensors of approved owner sites in their
+   station's area at any time, including while the station is handling an incident. #}
 {% block title %}{% t "Available site cameras" %} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t "Firefighter" %}{% endblock %}
 {% block heading %}{% t "Available site cameras" %}{% endblock %}
-{% block subheading %}{% t "Monitor owner locations near your station when no active incident is assigned there." %}{% endblock %}
+{% block subheading %}{% t "Monitor owner locations near your station at any time." %}{% endblock %}
 {% block content %}
 <div class="space-y-5">
-  {% if monitoring_idle %}
-    <div class="rounded-xl border border-teal/30 bg-teal/5 p-4 text-sm">
-      <p class="font-semibold">{% t "No active incidents are assigned to your station. You can check an owner's camera and sensor readings while idle." %}</p>
-    </div>
-
-    {% if monitoring_sites %}
-      <form method="get" class="card p-5 flex flex-col sm:flex-row sm:items-end gap-3">
-        <div class="flex-1">
-          <label class="field-label" for="monitoring-site">{% t "Choose an owner's location" %}</label>
-          <select class="field" id="monitoring-site" name="site" required>
-            <option value="">{% t "Choose an owner's location" %}</option>
-            {% for monitoring in monitoring_sites %}
-              <option value="{{ monitoring.site.id }}" {% if selected_monitoring.site.id == monitoring.site.id %}selected{% endif %}>
-                {{ monitoring.site.name }} · {{ monitoring.site.address }}
-              </option>
-            {% endfor %}
-          </select>
-        </div>
-        <button type="submit" class="btn btn-fire">{% t "View cameras and sensors" %}</button>
-      </form>
-
-      {% if selected_monitoring %}
-        {% url 'dashboards:api_firefighter_sensor_readings' selected_monitoring.site.id as sensor_poll_url %}
-        <section class="card overflow-hidden" data-idle-monitoring-panel>
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">{{ selected_monitoring.site.name }}</h2>
-              <p class="card-subtitle">{{ selected_monitoring.site.address }}</p>
-            </div>
-            <span class="chip chip-teal chip-dot">{% t "Available" %}</span>
-          </div>
-          {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=selected_monitoring.cameras monitor_heat_sensors=selected_monitoring.heat_sensors sensor_poll_url=sensor_poll_url idle_gate=True %}
-        </section>
-      {% else %}
-        <div class="card p-6 text-center text-sm text-muted">{% t "Choose a location to view its camera feeds and heat sensors." %}</div>
-      {% endif %}
-
-      <div class="rounded-xl border border-amber/30 bg-amber/5 p-4 text-sm hidden" data-idle-monitoring-warning>
-        {% t "Camera monitoring is unavailable while your station has an active incident." %}
+  {% if monitoring_sites %}
+    {# Site picker: lists every approved site whose nearest station is one of yours. #}
+    <form method="get" class="card p-5 flex flex-col sm:flex-row sm:items-end gap-3">
+      <div class="flex-1">
+        <label class="field-label" for="monitoring-site">{% t "Choose an owner's location" %}</label>
+        <select class="field" id="monitoring-site" name="site" required>
+          <option value="">{% t "Choose an owner's location" %}</option>
+          {% for monitoring in monitoring_sites %}
+            <option value="{{ monitoring.site.id }}" {% if selected_monitoring.site.id == monitoring.site.id %}selected{% endif %}>
+              {{ monitoring.site.name }} · {{ monitoring.site.address }}
+            </option>
+          {% endfor %}
+        </select>
       </div>
+      <button type="submit" class="btn btn-fire">{% t "View cameras and sensors" %}</button>
+    </form>
+
+    {% if selected_monitoring %}
+      {# Live panel for the chosen site; heat readings refresh through the sensor API. #}
+      {% url 'dashboards:api_firefighter_sensor_readings' selected_monitoring.site.id as sensor_poll_url %}
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">{{ selected_monitoring.site.name }}</h2>
+            <p class="card-subtitle">{{ selected_monitoring.site.address }}</p>
+          </div>
+          <span class="chip chip-teal chip-dot">{% t "Available" %}</span>
+        </div>
+        {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=selected_monitoring.cameras monitor_heat_sensors=selected_monitoring.heat_sensors sensor_poll_url=sensor_poll_url %}
+      </section>
     {% else %}
-      <div class="card p-6 text-center text-sm text-muted">{% t "No approved owner locations are available in your station's response area." %}</div>
+      <div class="card p-6 text-center text-sm text-muted">{% t "Choose a location to view its camera feeds and heat sensors." %}</div>
     {% endif %}
   {% else %}
-    <div class="rounded-xl border border-amber/30 bg-amber/5 p-5 text-sm" role="status">
-      <p class="font-semibold">{% t "Camera monitoring is unavailable while your station has an active incident." %}</p>
-      <p class="mt-1 text-muted">{% t "Check your dispatch board for assigned work. Monitoring will be available again when your station is idle." %}</p>
-    </div>
+    <div class="card p-6 text-center text-sm text-muted">{% t "No approved owner locations are available in your station's response area." %}</div>
   {% endif %}
 </div>
 {% endblock %}

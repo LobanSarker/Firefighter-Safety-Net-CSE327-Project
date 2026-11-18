@@ -33,6 +33,7 @@ from .models import (
     StationMembership,
 )
 from .permissions import ROLE_NAMES
+from . import verification_documents
 
 
 SITE_STATUS_LABELS = {
@@ -315,23 +316,15 @@ def firefighter_service_station(user, site):
     return nearest if nearest.pk in station_ids else None
 
 
-def firefighter_monitoring_is_idle(station_ids):
-    """Require no active incident at any station assigned to this firefighter."""
-    return bool(station_ids) and not Incident.objects.filter(
-        station_id__in=station_ids,
-        status=Incident.Status.ACTIVE,
-    ).exists()
-
-
 def firefighter_monitoring_sites(user):
-    """List approved sites served by the firefighter, only while their stations are idle."""
-    station_ids = firefighter_monitoring_station_ids(user)
-    if not firefighter_monitoring_is_idle(station_ids):
-        return {"idle": False, "sites": []}
+    """List approved sites served by the firefighter's stations.
 
+    Cameras stay available at all times, even while the station has an active incident.
+    """
+    station_ids = firefighter_monitoring_station_ids(user)
     stations = list(FireStation.objects.all())
     if not station_ids or not stations:
-        return {"idle": False, "sites": []}
+        return []
     station_ids = set(station_ids)
     result = []
     site_query = Site.objects.filter(
@@ -353,7 +346,7 @@ def firefighter_monitoring_sites(user):
             "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
             "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
         })
-    return {"idle": True, "sites": result}
+    return result
 
 
 def zone_templates():
@@ -686,7 +679,11 @@ def station_analytics(station_id=None):
 
 
 def pending_verifications():
-    now = timezone.localtime()
+    """Pending requests for the admin panel, each with its submitted info and documents.
+
+    "info" and "documents" fill the dropdown the admin opens to check a request
+    before approving it (see verification_documents.py).
+    """
     return [
         {
             "id": request.pk,
@@ -694,8 +691,10 @@ def pending_verifications():
             "name": request.name,
             "detail": request.detail,
             "submitted": timezone.localtime(request.submitted_at).strftime("%d %b, %H:%M"),
+            "info": verification_documents.submitted_information(request),
+            "documents": verification_documents.documents_for(request),
         }
-        for request in SiteVerification.objects.filter(status=SiteVerification.Status.PENDING)
+        for request in verification_documents.pending_requests()
     ]
 
 

@@ -297,14 +297,8 @@ BANGLA = {
     "Available site cameras": "উপলভ্য স্থাপনার ক্যামেরা",
     "Choose an owner's location": "মালিকের স্থাপনা বাছুন",
     "View cameras and sensors": "ক্যামেরা ও সেন্সর দেখুন",
-    "Monitor owner locations near your station when no active incident is assigned there.":
-        "আপনার স্টেশনে কোনো সক্রিয় ঘটনা না থাকলে কাছাকাছি মালিকের স্থাপনাগুলো পর্যবেক্ষণ করুন।",
-    "No active incidents are assigned to your station. You can check an owner's camera and sensor readings while idle.":
-        "আপনার স্টেশনে কোনো সক্রিয় ঘটনা নেই। অবসরে মালিকের ক্যামেরা ও সেন্সরের রিডিং দেখতে পারেন।",
-    "Camera monitoring is unavailable while your station has an active incident.":
-        "আপনার স্টেশনে সক্রিয় ঘটনা থাকলে ক্যামেরা পর্যবেক্ষণ বন্ধ থাকবে।",
-    "Check your dispatch board for assigned work. Monitoring will be available again when your station is idle.":
-        "ডিসপ্যাচ বোর্ডে কাজ দেখুন। আপনার স্টেশন অবসরে এলে আবার পর্যবেক্ষণ করা যাবে।",
+    "Monitor owner locations near your station at any time.":
+        "যেকোনো সময় আপনার স্টেশনের কাছাকাছি মালিকের স্থাপনাগুলো পর্যবেক্ষণ করুন।",
     "No approved owner locations are available in your station's response area.":
         "আপনার স্টেশনের আওতায় অনুমোদিত মালিকের কোনো স্থাপনা নেই।",
     "Choose a location to view its camera feeds and heat sensors.":
@@ -470,6 +464,37 @@ BANGLA = {
     "What happened to alerts": "সতর্কতাগুলোর কী হলো",
     "Last 30 days, all sites": "গত ৩০ দিন, সব স্থাপনা",
     "Waiting for verification": "যাচাইয়ের অপেক্ষায়",
+    # Verification dropdown: submitted information and (sample) documents.
+    "Submitted documents and information": "জমা দেওয়া কাগজপত্র ও তথ্য",
+    "checked": "যাচাই করা হয়েছে",
+    "Checked": "যাচাই করা হয়েছে",
+    "Submitted information": "জমা দেওয়া তথ্য",
+    "Documents": "কাগজপত্র",
+    "Sample": "নমুনা",
+    "Open each document, then tick it. Approve unlocks when all are checked.":
+        "প্রতিটি কাগজ খুলে দেখে টিক দিন। সবগুলো যাচাই হলে অনুমোদন বোতাম চালু হবে।",
+    "Check every document first.": "আগে প্রতিটি কাগজ যাচাই করুন।",
+    "Print": "প্রিন্ট",
+    "Request type": "আবেদনের ধরন",
+    "Details": "বিস্তারিত",
+    "Submitted on": "জমার সময়",
+    "Site type": "স্থাপনার ধরন",
+    "GPS location": "জিপিএস অবস্থান",
+    "Camera setup": "ক্যামেরা ব্যবস্থা",
+    "Risk zones": "ঝুঁকিপূর্ণ জোন",
+    "Owner email": "মালিকের ইমেইল",
+    "Organisation": "প্রতিষ্ঠান",
+    "Phone": "ফোন",
+    "Officer in charge": "দায়িত্বপ্রাপ্ত কর্মকর্তা",
+    "Station code": "স্টেশন কোড",
+    "Trade licence": "ট্রেড লাইসেন্স",
+    "Fire safety licence": "অগ্নি নিরাপত্তা লাইসেন্স",
+    "Building floor plan and exits": "ভবনের নকশা ও বের হওয়ার পথ",
+    "Owner national ID card": "মালিকের জাতীয় পরিচয়পত্র",
+    "Fire station registration certificate": "ফায়ার স্টেশন নিবন্ধন সনদ",
+    "Officer-in-charge appointment letter": "দায়িত্বপ্রাপ্ত কর্মকর্তার নিয়োগপত্র",
+    "Equipment and vehicle inventory": "সরঞ্জাম ও যানবাহনের তালিকা",
+    "Owner's uploaded supporting document": "মালিকের আপলোড করা সহায়ক কাগজ",
     "Check documents before a premises or fire station can go live.": "স্থাপনা বা ফায়ার স্টেশন চালুর আগে কাগজপত্র যাচাই করুন।",
     "Reject": "বাতিল করুন",
     "Approve": "অনুমোদন দিন",
