@@ -172,6 +172,27 @@ html[lang="bn"] .section-title { line-height: 1.35; }
 .feature-card { display: flex; flex-direction: column; gap: .6rem; padding: 1.25rem; border-radius: 1rem; border: 1px solid rgb(var(--line)); background: rgb(var(--card)); }
 a.feature-card:hover { border-color: rgb(var(--fire)); }
 
+/* Home page header, hero and team band: dark in dark mode, light in light mode.
+   Elements sitting on an orange or black background keep an explicit text-white. */
+html:not(.dark) .follow-theme.hero-bg { background: rgb(var(--card)); }
+html:not(.dark) header.follow-theme { background: rgb(var(--card) / .9); border-color: rgb(var(--line)); }
+html:not(.dark) .follow-theme.text-white { color: rgb(var(--ink)); }
+html:not(.dark) .follow-theme .text-white\/80, html:not(.dark) .follow-theme .text-white\/70,
+html:not(.dark) .follow-theme .text-white\/65, html:not(.dark) .follow-theme .text-white\/60,
+html:not(.dark) .follow-theme .text-white\/55, html:not(.dark) .follow-theme .text-white\/50 { color: rgb(var(--muted)); }
+html:not(.dark) .follow-theme .hover\:text-white:hover { color: rgb(var(--ink)); }
+html:not(.dark) .follow-theme .border-white\/10, html:not(.dark) .follow-theme .border-white\/15 { border-color: rgb(var(--line)); }
+html:not(.dark) .follow-theme .bg-white\/5, html:not(.dark) .follow-theme .bg-white\/\[\.04\] { background: rgb(var(--cream)); }
+html:not(.dark) .follow-theme .bg-white\/10, html:not(.dark) .follow-theme .bg-white\/20 { background: rgb(var(--soft)); }
+html:not(.dark) .follow-theme .text-amber { color: #8A6100; }
+html:not(.dark) .follow-theme .btn-on-dark { background: rgb(var(--card)); border-color: rgb(var(--ink)); color: rgb(var(--ink)); }
+html:not(.dark) .follow-theme .btn-on-dark:hover { background: rgb(var(--cream)); }
+html:not(.dark) .follow-theme .text-gradient { color: rgb(var(--fire)); }
+html:not(.dark) .follow-theme .switch-on-dark { background: rgb(var(--soft)); border-color: rgb(var(--line)); }
+html:not(.dark) .follow-theme .switch-on-dark span { color: rgb(var(--muted)); }
+html:not(.dark) .follow-theme .switch-on-dark span.is-active { color: rgb(var(--ink)); }
+html:not(.dark) .follow-theme .switch-on-dark.lang-switch::before { background: rgb(var(--card)); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+
 /* ---------- 11. Maps and placeholders ---------- */
 /* Dark map: invert the street tiles only (markers keep their real colours). */
 html.dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
