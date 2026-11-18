@@ -17,6 +17,9 @@ urlpatterns = [
     # Safety Control Room (duty operator)
     path("control-room/", views.control_room, name="control_room"),
     path("guard/", views.guard_dashboard, name="guard_dashboard"),
+    path("control-room/monitoring/", views.operator_monitoring, name="operator_monitoring"),
+    path("station/monitoring/", views.officer_monitoring, name="officer_monitoring"),
+    path("monitoring/sites/<int:site_id>/sensor-readings/", views.api_any_site_sensor_readings, name="api_any_site_sensor_readings"),
     path("guard/monitoring/", views.guard_monitoring, name="guard_monitoring"),
     path("guard/sites/<int:site_id>/sensor-readings/", views.api_guard_sensor_readings, name="api_guard_sensor_readings"),
     path("firefighter/monitoring/", views.firefighter_monitoring, name="firefighter_monitoring"),

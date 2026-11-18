@@ -13,6 +13,7 @@
   <span class="dot bg-teal"></span><span class="flex-1">{% t "Live alert queue" %}</span>
   {% if open_alert_count %}<span class="nav-count">{% num open_alert_count %}</span>{% endif %}
 </a>
+<a href="{% url 'dashboards:operator_monitoring' %}" class="nav-link {% if a == 'operator_monitoring' %}nav-active{% endif %}"><span class="dot bg-teal"></span>{% t "Owner site cameras" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Security guard' in user_roles %}
@@ -25,6 +26,7 @@
 <p class="nav-heading">{% t "Fire station" %}</p>
 <a href="{% url 'dashboards:dispatch' %}" class="nav-link {% if a == 'dispatch' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Dispatch board" %}</a>
 <a href="{% url 'dashboards:incident_log' %}" class="nav-link {% if a == 'incident_log' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Incident log" %}</a>
+{% if request.user.is_superuser or 'Station officer' in user_roles %}<a href="{% url 'dashboards:officer_monitoring' %}" class="nav-link {% if a == 'officer_monitoring' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Owner site cameras" %}</a>{% endif %}
 {% if request.user.is_superuser or 'Firefighter' in user_roles %}<a href="{% url 'dashboards:firefighter_monitoring' %}" class="nav-link {% if a == 'firefighter_monitoring' %}nav-active{% endif %}"><span class="dot bg-navy"></span>{% t "Available site cameras" %}</a>{% endif %}
 {% endif %}
 

@@ -441,11 +441,46 @@ def firefighter_monitoring(request):
         (entry for entry in monitoring_sites if str(entry["site"].pk) == selected_id),
         None,
     )
-    return render(request, "dashboards/firefighter_monitoring.html", {
+    return render(request, "dashboards/site_picker_monitoring.html", {
         "active": "firefighter_monitoring",
+        "kicker": "Firefighter",
+        "subheading": "Monitor owner locations near your station at any time.",
+        "empty_message": "No approved owner locations are available in your station's response area.",
+        "sensor_api": "dashboards:api_firefighter_sensor_readings",
         "monitoring_sites": monitoring_sites,
         "selected_monitoring": selected_monitoring,
     })
+
+
+def _all_sites_monitoring(request, active, kicker):
+    """Render the site picker over every approved owner location (operators and officers)."""
+    monitoring_sites = dashboard_data.operator_monitoring_sites()
+    selected_id = request.GET.get("site", "")
+    selected_monitoring = next(
+        (entry for entry in monitoring_sites if str(entry["site"].pk) == selected_id),
+        None,
+    )
+    return render(request, "dashboards/site_picker_monitoring.html", {
+        "active": active,
+        "kicker": kicker,
+        "subheading": "Watch the cameras and heat sensors at any owner's location.",
+        "empty_message": "No approved owner locations yet.",
+        "sensor_api": "dashboards:api_any_site_sensor_readings",
+        "monitoring_sites": monitoring_sites,
+        "selected_monitoring": selected_monitoring,
+    })
+
+
+@role_required("Duty operator")
+def operator_monitoring(request):
+    """Control room: pick any approved owner location and watch its cameras."""
+    return _all_sites_monitoring(request, "operator_monitoring", "Safety Control Room")
+
+
+@role_required("Station officer")
+def officer_monitoring(request):
+    """Station officer: pick any approved owner location and watch its cameras."""
+    return _all_sites_monitoring(request, "officer_monitoring", "Station officer")
 
 
 @role_required("Station officer", "Firefighter")
@@ -636,6 +671,17 @@ def api_guard_sensor_readings(request, site_id):
     site = get_object_or_404(Site, pk=site_id)
     if not can_guard_site(request.user, site):
         raise Http404("Site not found")
+    return JsonResponse({
+        "devices": dashboard_data.site_device_health(site),
+        "sensors": dashboard_data.site_sensor_readings(site),
+    })
+
+
+@role_required("Duty operator", "Station officer")
+@require_http_methods(["GET"])
+def api_any_site_sensor_readings(request, site_id):
+    """Serve live sensor updates for any approved owner site (operators and station officers)."""
+    site = get_object_or_404(Site, pk=site_id, verification_status=Site.VerificationStatus.APPROVED)
     return JsonResponse({
         "devices": dashboard_data.site_device_health(site),
         "sensors": dashboard_data.site_sensor_readings(site),

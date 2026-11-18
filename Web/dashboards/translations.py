@@ -297,6 +297,10 @@ BANGLA = {
     "Available site cameras": "উপলভ্য স্থাপনার ক্যামেরা",
     "Choose an owner's location": "মালিকের স্থাপনা বাছুন",
     "View cameras and sensors": "ক্যামেরা ও সেন্সর দেখুন",
+    "Owner site cameras": "মালিকদের স্থাপনার ক্যামেরা",
+    "Watch the cameras and heat sensors at any owner's location.":
+        "যেকোনো মালিকের স্থাপনার ক্যামেরা ও তাপ সেন্সর দেখুন।",
+    "No approved owner locations yet.": "এখনো কোনো অনুমোদিত মালিকের স্থাপনা নেই।",
     "Monitor owner locations near your station at any time.":
         "যেকোনো সময় আপনার স্টেশনের কাছাকাছি মালিকের স্থাপনাগুলো পর্যবেক্ষণ করুন।",
     "No approved owner locations are available in your station's response area.":
@@ -354,6 +358,7 @@ BANGLA = {
     "Hazard profile not reviewed for {n} days": "ঝুঁকি প্রোফাইল {n} দিন পর্যালোচনা হয়নি",
     "All normal": "সব স্বাভাবিক",
     "Control room checking": "কন্ট্রোল রুম যাচাই করছে",
+    "Guard checking": "গার্ড যাচাই করছেন",
     "Fire confirmed · guard checking": "আগুন নিশ্চিত · গার্ড দেখছেন",
     "Fire service on the way": "ফায়ার সার্ভিস আসছে",
     "School": "স্কুল",

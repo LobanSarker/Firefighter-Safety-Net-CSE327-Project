@@ -292,6 +292,32 @@ def guard_monitoring_sites(user):
     return result
 
 
+def operator_monitoring_sites():
+    """Every approved owner site with its cameras and heat sensors.
+
+    Used by duty operators and station officers, who watch all owners' locations, so this
+    is not limited to one station's
+    area. Pending or rejected sites are left out because they are not live yet.
+    """
+    sites = Site.objects.filter(
+        verification_status=Site.VerificationStatus.APPROVED,
+    ).select_related("owner").prefetch_related(
+        Prefetch("devices", queryset=Device.objects.select_related("zone").order_by("identifier"))
+    ).order_by("name")
+    result = []
+    for site in sites:
+        devices = list(site.devices.all())
+        _annotate_device_health(devices)
+        owner = site.owner
+        result.append({
+            "site": site,
+            "owner_name": (owner.get_full_name() or owner.get_username()) if owner else "",
+            "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
+            "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
+        })
+    return result
+
+
 def firefighter_monitoring_station_ids(user):
     """Return station IDs the firefighter is assigned to; superusers can inspect all."""
     if user.is_superuser:

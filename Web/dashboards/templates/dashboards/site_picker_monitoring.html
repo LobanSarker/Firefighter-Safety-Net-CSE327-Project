@@ -1,0 +1,64 @@
+{% extends "dashboards/base.html" %}
+{% comment %}
+  "Pick a site, then watch its cameras and heat sensors." Shared by three roles:
+    - Firefighter:    approved owner sites in the station's response area (views.firefighter_monitoring)
+    - Duty operator and Station officer: every approved owner site
+      (views.operator_monitoring, views.officer_monitoring)
+  Security guards use guard_monitoring.html instead, which shows only their assigned sites.
+  The view passes:
+    kicker, subheading, empty_message  - role-specific wording
+    sensor_api                         - URL name of the role's live sensor-reading API
+    monitoring_sites, selected_monitoring
+  All of them can use the page at any time, including while incidents are active.
+{% endcomment %}
+{% block title %}{% t "Available site cameras" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{% t kicker %}{% endblock %}
+{% block heading %}{% t "Available site cameras" %}{% endblock %}
+{% block subheading %}{% t subheading %}{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  {% if monitoring_sites %}
+    {# Site picker. The owner's name is shown when the view supplies it (control room). #}
+    <form method="get" class="card p-5 flex flex-col sm:flex-row sm:items-end gap-3">
+      <div class="flex-1">
+        <label class="field-label" for="monitoring-site">{% t "Choose an owner's location" %}</label>
+        <select class="field" id="monitoring-site" name="site" required>
+          <option value="">{% t "Choose an owner's location" %}</option>
+          {% for monitoring in monitoring_sites %}
+            <option value="{{ monitoring.site.id }}" {% if selected_monitoring.site.id == monitoring.site.id %}selected{% endif %}>
+              {{ monitoring.site.name }} · {{ monitoring.site.address }}{% if monitoring.owner_name %} · {% t "Owner" %}: {{ monitoring.owner_name }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-fire">{% t "View cameras and sensors" %}</button>
+    </form>
+
+    {% if selected_monitoring %}
+      {# Live panel for the chosen site; heat readings refresh through the role's sensor API. #}
+      {% url sensor_api selected_monitoring.site.id as sensor_poll_url %}
+      <section class="card overflow-hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">{{ selected_monitoring.site.name }}</h2>
+            <p class="card-subtitle">
+              {{ selected_monitoring.site.address }}{% if selected_monitoring.owner_name %} · {% t "Owner" %}: {{ selected_monitoring.owner_name }}{% endif %}
+            </p>
+          </div>
+          {# "Available" when all is normal; otherwise the site's current alert state. #}
+          {% if selected_monitoring.site.status == "normal" %}
+            <span class="chip chip-teal chip-dot">{% t "Available" %}</span>
+          {% else %}
+            <span class="chip chip-amber chip-dot">{% t selected_monitoring.site.get_status_display %}</span>
+          {% endif %}
+        </div>
+        {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=selected_monitoring.cameras monitor_heat_sensors=selected_monitoring.heat_sensors sensor_poll_url=sensor_poll_url %}
+      </section>
+    {% else %}
+      <div class="card p-6 text-center text-sm text-muted">{% t "Choose a location to view its camera feeds and heat sensors." %}</div>
+    {% endif %}
+  {% else %}
+    <div class="card p-6 text-center text-sm text-muted">{% t empty_message %}</div>
+  {% endif %}
+</div>
+{% endblock %}
