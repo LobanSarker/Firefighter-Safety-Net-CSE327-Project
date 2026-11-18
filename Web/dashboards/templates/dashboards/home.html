@@ -15,9 +15,9 @@
 <body class="bg-page text-ink font-sans antialiased">
 
   {# ---------- Top bar (sits on the dark hero) ---------- #}
-  <header class="sticky top-0 z-40 bg-night/85 backdrop-blur border-b border-white/10">
+  <header class="follow-theme sticky top-0 z-40 bg-night/85 backdrop-blur border-b border-white/10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      {% include "dashboards/partials/logo.html" with on_dark=True compact=True %}
+      {% include "dashboards/partials/logo.html" with compact=True %}
       <nav class="hidden lg:flex items-center gap-7 text-sm text-white/70">
         <a href="#how" class="hover:text-white">{% t "How it works" %}</a>
         <a href="#roles" class="hover:text-white">{% t "For whom" %}</a>
@@ -35,7 +35,7 @@
   </header>
 
   {# ---------- Hero ---------- #}
-  <section class="hero-bg text-white overflow-hidden">
+  <section class="follow-theme hero-bg text-white overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28 grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
       <div>
         <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/80">
@@ -69,8 +69,8 @@
           <div class="p-4">
             <div class="relative aspect-video rounded-xl overflow-hidden">
               <div class="snapshot-placeholder"></div>
-              <span class="absolute top-2 left-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-black/60 px-2 py-1 rounded-md"><span class="live-dot"></span>CAM-LAB-01</span>
-              <span class="absolute bottom-2 left-2 text-xs bg-fire px-2 py-1 rounded-md font-semibold">{% t "AI: fire" %} {% num "0.91" %} · {% num "61.4" %} °C</span>
+              <span class="absolute top-2 left-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-black/60 text-white px-2 py-1 rounded-md"><span class="live-dot"></span>CAM-LAB-01</span>
+              <span class="absolute bottom-2 left-2 text-xs bg-fire text-white px-2 py-1 rounded-md font-semibold">{% t "AI: fire" %} {% num "0.91" %} · {% num "61.4" %} °C</span>
             </div>
             <div class="flex items-center justify-between mt-4">
               <div>
@@ -80,7 +80,7 @@
               <span class="text-2xl font-bold tabular-nums text-amber">{% num 22 %}{% t "s" %}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 mt-4 text-xs">
-              <span class="rounded-lg bg-[#C2410C] text-center py-2 font-semibold">{% t "Confirm" %}</span>
+              <span class="rounded-lg bg-[#C2410C] text-white text-center py-2 font-semibold">{% t "Confirm" %}</span>
               <span class="rounded-lg bg-white/10 text-center py-2 font-semibold">{% t "Monitor" %}</span>
               <span class="rounded-lg bg-white/10 text-center py-2 font-semibold">{% t "False alarm" %}</span>
             </div>
@@ -238,14 +238,14 @@
     </section>
 
     {# ---------- Team ---------- #}
-    <section id="team" class="hero-bg text-white scroll-mt-16">
+    <section id="team" class="follow-theme hero-bg text-white scroll-mt-16">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20">
         <p class="section-kicker !text-amber">{% t "The team" %}</p>
         <h2 class="section-title">CSE327 · {% t "Section 3" %} · {% t "Group 3" %}</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-10">
           {% for m in team %}
           <div class="rounded-2xl bg-white/[.04] border border-white/10 p-6 flex items-center gap-4">
-            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-600 font-bold">{{ m.name|slice:":1" }}</span>
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-600 text-white font-bold">{{ m.name|slice:":1" }}</span>
             <div class="min-w-0">
               <p class="font-semibold">{{ m.name }}</p>
               <p class="text-amber text-sm font-medium">{% t m.role %}</p>
