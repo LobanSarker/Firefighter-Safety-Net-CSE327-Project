@@ -1,0 +1,23 @@
+# Python virtual environment (each person makes their own)
+venv/
+__pycache__/
+*.pyc
+
+# Dataset: 21,527 images, far too big for GitHub. Download it instead (see README).
+D-fire/
+D-Fire/
+datasets/
+*.cache
+
+# YOLO run folders (copy only the useful results into results/)
+runs/
+
+# Downloaded base weights (YOLO re-downloads these automatically)
+yolov8n.pt
+yolov8s.pt
+
+# Test videos and images
+test/
+*.mp4
+*.avi
+*.mov
