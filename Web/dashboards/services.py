@@ -105,7 +105,9 @@ def apply_alert_action(alert_id, action, actor):
     Locking the alert prevents two operators from winning the same transition at
     once. The incident row is created in the same transaction as the escalation.
     """
-    alert = Alert.objects.select_for_update().select_related("site").get(pk=alert_id)
+    # of=("self",) locks only the alert row, not the joined site row. PostgreSQL refuses
+    # to lock rows on the nullable side of the join that select_related() adds.
+    alert = Alert.objects.select_for_update(of=("self",)).select_related("site").get(pk=alert_id)
     old_status = alert.status
     now = timezone.now()
 
@@ -191,7 +193,8 @@ def review_site(verification_id, decision, actor, note=""):
         raise ValidationError("Decision must be approved or rejected.")
     if decision == SiteVerification.Status.REJECTED and not note.strip():
         raise ValidationError("Add a short reason when rejecting a verification request.")
-    request = SiteVerification.objects.select_for_update().select_related("site").get(pk=verification_id)
+    # Lock only the verification row (see apply_alert_action for why of=("self",) is needed).
+    request = SiteVerification.objects.select_for_update(of=("self",)).select_related("site").get(pk=verification_id)
     if request.status != SiteVerification.Status.PENDING:
         raise ValidationError("This verification request has already been decided.")
     old_status = request.status
@@ -270,7 +273,8 @@ def assign_teams(incident_id, team_ids, actor):
 @transaction.atomic
 def close_incident(incident_id, *, outcome, summary, after_action_notes, actor):
     """Close an active incident, release its teams, and preserve a reviewable record."""
-    incident = Incident.objects.select_for_update().select_related("site", "alert").get(pk=incident_id)
+    # Lock only the incident row (see apply_alert_action for why of=("self",) is needed).
+    incident = Incident.objects.select_for_update(of=("self",)).select_related("site", "alert").get(pk=incident_id)
     if incident.status != Incident.Status.ACTIVE:
         raise ValidationError("This incident is already closed.")
 
@@ -353,7 +357,8 @@ def mark_hazards_reviewed(site, actor):
 def _process_expired_alert(alert_id, *, deadline_kind, now):
     """Apply one expired deadline atomically; return false if another worker won."""
     with transaction.atomic():
-        alert = Alert.objects.select_for_update().select_related("site").get(pk=alert_id)
+        # Lock only the alert row (see apply_alert_action for why of=("self",) is needed).
+        alert = Alert.objects.select_for_update(of=("self",)).select_related("site").get(pk=alert_id)
         if deadline_kind == "operator":
             if (
                 alert.status != Alert.Status.PENDING
