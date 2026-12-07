@@ -16,7 +16,6 @@ from django.utils import timezone
 
 from .models import (
     Alert,
-    AccountSetup,
     AuditEvent,
     Device,
     DeviceMaintenance,
@@ -251,23 +250,17 @@ def device_maintenance_history(site_id, limit=20):
 
 
 def site_guard_access(site_id):
-    """Separate active guard memberships from invitations that still need setup."""
-    active = SiteMembership.objects.filter(
+    """List the guard accounts assigned to one site."""
+    guards = SiteMembership.objects.filter(
         site_id=site_id, role=SiteMembership.Role.GUARD,
     ).select_related("user").order_by("user__last_name", "user__first_name", "user__username")
-    pending = AccountSetup.objects.filter(
-        site_id=site_id,
-        role="Security guard",
-        accepted_at__isnull=True,
-        expires_at__gt=timezone.now(),
-    ).select_related("user").order_by("-created_at")
     return {
         "active": [
             {"name": membership.user.get_full_name() or membership.user.get_username(),
+             "username": membership.user.get_username(),
              "email": membership.user.email, "active": membership.user.is_active}
-            for membership in active
+            for membership in guards
         ],
-        "pending": [setup.user.email for setup in pending],
     }
 
 
@@ -730,20 +723,10 @@ def users():
     result = []
     user_rows = list(get_user_model().objects.prefetch_related("groups", "fire_safety_sites").order_by("username"))
     user_ids = [user.pk for user in user_rows]
-    pending_setups = {}
-    for setup in AccountSetup.objects.filter(
-        user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
-    ).order_by("-created_at"):
-        pending_setups.setdefault(setup.user_id, setup)
     document_user_ids = set(
         OwnerProfile.objects.filter(user_id__in=user_ids)
         .exclude(verification_document="")
         .values_list("user_id", flat=True)
-    )
-    document_user_ids.update(
-        AccountSetup.objects.filter(
-            user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
-        ).exclude(verification_document="").values_list("user_id", flat=True)
     )
     station_by_user = {}
     for user_id, station_id in StationMembership.objects.filter(user_id__in=user_ids).order_by("id").values_list("user_id", "station_id"):
@@ -755,20 +738,19 @@ def users():
         guard_site_by_user.setdefault(user_id, site_id)
     for user in user_rows:
         group_names = [group.name for group in user.groups.all()]
-        setup = pending_setups.get(user.pk)
-        role = "Platform admin" if user.is_superuser else (
-            setup.role if setup else next((name for name in ROLE_NAMES if name in group_names), "—")
+        role = "Platform admin" if user.is_superuser else next(
+            (name for name in ROLE_NAMES if name in group_names), "—",
         )
         owned_sites = [site.name for site in user.fire_safety_sites.all()]
         site_label = f"{len(owned_sites)} sites" if len(owned_sites) > 1 else (owned_sites[0] if owned_sites else "—")
         result.append({
             "id": user.pk,
-            "name": user.get_full_name() or user.email or user.get_username(),
+            "name": user.get_full_name() or user.get_username(),
+            "username": user.get_username(),
             "email": user.email,
             "role": role,
             "site": site_label,
             "active": user.is_active,
-            "pending_setup": bool(setup),
             "has_document": user.pk in document_user_ids,
             "station_id": station_by_user.get(user.pk),
             "guard_site_id": guard_site_by_user.get(user.pk),

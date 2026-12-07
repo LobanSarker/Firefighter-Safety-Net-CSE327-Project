@@ -465,9 +465,8 @@ document.querySelectorAll("[data-role-select]").forEach((select) => {
       if (!result.role_changed) {
         showToast(t("Assignment for {name} saved.", { name: select.dataset.name }));
       } else {
-        showToast(result.email_sent
-          ? t("{name} is now: {role}. Email sent.", { name: select.dataset.name, role: roleName })
-          : t("{name} is now: {role}, but no email was sent.", { name: select.dataset.name, role: roleName }));
+        // No email is sent to the user; the admin tells them about the new role.
+        showToast(t("{name} is now: {role}.", { name: select.dataset.name, role: roleName }));
       }
     } catch (error) {
       select.value = previous;

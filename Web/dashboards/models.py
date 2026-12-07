@@ -448,39 +448,6 @@ class OwnerProfile(models.Model):
         return f"Owner profile: {self.user.get_username()}"
 
 
-class AccountSetup(models.Model):
-    """Short-lived, single-use link for an invited or self-registered account."""
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account_setups")
-    role = models.CharField(max_length=40)
-    token_hash = models.CharField(max_length=64, unique=True)
-    requested_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="sent_account_setups",
-    )
-    station = models.ForeignKey(
-        "FireStation", null=True, blank=True, on_delete=models.SET_NULL, related_name="account_setups",
-    )
-    site = models.ForeignKey(
-        Site, null=True, blank=True, on_delete=models.SET_NULL, related_name="account_setups",
-    )
-    first_name = models.CharField(max_length=150, blank=True)
-    last_name = models.CharField(max_length=150, blank=True)
-    organization_name = models.CharField(max_length=160, blank=True)
-    phone = models.CharField(max_length=40, blank=True)
-    verification_document = models.FileField(upload_to=private_owner_document_path, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField(db_index=True)
-    accepted_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ("-created_at",)
-        indexes = [models.Index(fields=("user", "accepted_at"), name="setup_user_accepted_idx")]
-
-    def __str__(self):
-        return f"{self.role} setup for {self.user.get_username()}"
-
-
 class AuditEvent(models.Model):
     """Append-only event history for alert, verification, and dispatch changes."""
 

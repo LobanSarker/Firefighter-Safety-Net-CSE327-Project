@@ -10,7 +10,6 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("login/", views.login_view, name="login"),
     path("signup/owner/", views.owner_signup, name="owner_signup"),
-    path("account/setup/<str:token>/", views.complete_account_setup, name="complete_account_setup"),
     path("logout/", views.logout_view, name="logout"),
     path("language/<str:lang>/", views.set_language, name="set_language"),   # EN / বাংলা switch
 
@@ -28,7 +27,7 @@ urlpatterns = [
     # Fire station officer
     path("dispatch/", views.dispatch, name="dispatch"),
     path("dispatch/log/", views.incident_log, name="incident_log"),
-    path("dispatch/invite-firefighter/", views.invite_firefighter, name="invite_firefighter"),
+    path("dispatch/firefighters/new/", views.add_firefighter, name="add_firefighter"),
     path("dispatch/incidents/<int:incident_id>/updates/", views.post_incident_update, name="post_incident_update"),
     path("dispatch/incidents/<int:incident_id>/close/", views.close_incident_view, name="close_incident"),
     path("dispatch/updates/<int:update_id>/acknowledge/", views.acknowledge_incident_update, name="acknowledge_incident_update"),
@@ -38,14 +37,14 @@ urlpatterns = [
     path("owner/", views.owner_sites, name="owner_sites"),
     path("owner/sites/new/", views.owner_add_site, name="owner_add_site"),
     path("owner/sites/<int:site_id>/", views.owner_site_detail, name="owner_site_detail"),
-    path("owner/sites/<int:site_id>/invite-guard/", views.invite_site_guard, name="invite_site_guard"),
+    path("owner/sites/<int:site_id>/guards/new/", views.add_site_guard, name="add_site_guard"),
     path("owner/sites/<int:site_id>/camera-stream/", views.configure_camera_stream, name="configure_camera_stream"),
     path("owner/sites/<int:site_id>/maintenance/", views.log_device_maintenance, name="log_device_maintenance"),
     path("owner/sites/<int:site_id>/sensor-readings/", views.api_site_sensor_readings, name="api_site_sensor_readings"),
 
     # Platform admin
     path("admin-panel/", views.admin_panel, name="admin_panel"),
-    path("admin-panel/users/invite/", views.invite_user, name="invite_user"),
+    path("admin-panel/users/new/", views.create_user, name="create_user"),
     path("admin-panel/users/<int:user_id>/owner-document/", views.owner_document_download, name="owner_document_download"),
     path(
         "admin-panel/verifications/<int:verification_id>/documents/<slug:slug>/",

@@ -136,18 +136,25 @@
       {% endfor %}
     </div>
 
-    {% if can_invite_firefighters %}
+    {# Officer only: create a firefighter account at this station. No email is sent;
+       the officer sets the username and password and passes them on. #}
+    {% if can_add_firefighters %}
     <details class="rounded-xl border border-line bg-card p-4">
       <summary class="cursor-pointer text-sm font-semibold">{% t "Add a firefighter" %}</summary>
-      <form method="post" action="{% url 'dashboards:invite_firefighter' %}" class="space-y-3 mt-3">
+      <form method="post" action="{% url 'dashboards:add_firefighter' %}" class="space-y-3 mt-3" autocomplete="off">
         {% csrf_token %}
-        <p class="text-sm text-muted">{% t "They will receive an email link to create their account." %}</p>
-        <div><label class="field-label" for="firefighter-email">{% t "Email" %}</label><input class="field" id="firefighter-email" type="email" name="email" required maxlength="254"></div>
+        <p class="text-sm text-muted">{% t "Set a username and password, then share them with the firefighter." %}</p>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="field-label" for="firefighter-first">{% t "First name" %}</label><input class="field" id="firefighter-first" name="first_name" maxlength="150"></div>
-          <div><label class="field-label" for="firefighter-last">{% t "Last name" %}</label><input class="field" id="firefighter-last" name="last_name" maxlength="150"></div>
+          <div><label class="field-label" for="{{ firefighter_form.first_name.id_for_label }}">{% t "First name" %}</label>{{ firefighter_form.first_name }}</div>
+          <div><label class="field-label" for="{{ firefighter_form.last_name.id_for_label }}">{% t "Last name" %}</label>{{ firefighter_form.last_name }}</div>
         </div>
-        <button type="submit" class="btn btn-outline btn-sm">{% t "Send firefighter setup email" %}</button>
+        <div><label class="field-label" for="{{ firefighter_form.username.id_for_label }}">{% t "Username" %}</label>{{ firefighter_form.username }}</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="field-label" for="{{ firefighter_form.password1.id_for_label }}">{% t "Password" %}</label>{{ firefighter_form.password1 }}</div>
+          <div><label class="field-label" for="{{ firefighter_form.password2.id_for_label }}">{% t "Confirm password" %}</label>{{ firefighter_form.password2 }}</div>
+        </div>
+        <div><label class="field-label" for="{{ firefighter_form.email.id_for_label }}">{% t "Email (optional)" %}</label>{{ firefighter_form.email }}</div>
+        <button type="submit" class="btn btn-outline btn-sm">{% t "Create firefighter account" %}</button>
       </form>
     </details>
     {% endif %}

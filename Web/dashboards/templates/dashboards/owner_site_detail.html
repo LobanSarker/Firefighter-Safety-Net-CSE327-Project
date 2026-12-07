@@ -214,27 +214,32 @@
   {# ---------- 6. Guard access ---------- #}
   <section class="card overflow-hidden">
     <div class="card-header">
-      <div><h2 class="card-title">{% t "Security guard access" %}</h2><p class="card-subtitle">{% t "Invite a guard to this site. They set their password from the email link." %}</p></div>
+      <div><h2 class="card-title">{% t "Security guard access" %}</h2><p class="card-subtitle">{% t "Create a guard account for this site and share the username and password with them." %}</p></div>
     </div>
     <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div>
         <h3 class="font-semibold mb-2">{% t "Assigned guards" %}</h3>
         <ul class="space-y-2 text-sm">
           {% for guard in guard_access.active %}
-            <li class="flex items-center justify-between gap-3"><span>{{ guard.name }} <span class="text-muted">{{ guard.email }}</span></span>{% if guard.active %}<span class="chip chip-teal">{% t "Active" %}</span>{% else %}<span class="chip chip-gray">{% t "Disabled" %}</span>{% endif %}</li>
+            <li class="flex items-center justify-between gap-3"><span>{{ guard.name }} <span class="text-muted">@{{ guard.username }}{% if guard.email %} · {{ guard.email }}{% endif %}</span></span>{% if guard.active %}<span class="chip chip-teal">{% t "Active" %}</span>{% else %}<span class="chip chip-gray">{% t "Disabled" %}</span>{% endif %}</li>
           {% empty %}<li class="text-muted">{% t "No guards assigned yet." %}</li>{% endfor %}
         </ul>
-        {% if guard_access.pending %}<h3 class="font-semibold mt-4 mb-2">{% t "Invitations awaiting setup" %}</h3><ul class="text-sm text-muted space-y-1">{% for email in guard_access.pending %}<li>{{ email }}</li>{% endfor %}</ul>{% endif %}
       </div>
-      <form method="post" action="{% url 'dashboards:invite_site_guard' site.id %}" class="space-y-3">
+      {# Create the guard account directly (no email); it is scoped to this site only. #}
+      <form method="post" action="{% url 'dashboards:add_site_guard' site.id %}" class="space-y-3" autocomplete="off">
         {% csrf_token %}
         <h3 class="font-semibold">{% t "Add a security guard" %}</h3>
-        <div><label class="field-label" for="guard-email">{% t "Email" %}</label>{{ guard_form.email }}</div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="field-label" for="guard-first-name">{% t "First name" %}</label>{{ guard_form.first_name }}</div>
-          <div><label class="field-label" for="guard-last-name">{% t "Last name" %}</label>{{ guard_form.last_name }}</div>
+          <div><label class="field-label" for="{{ guard_form.first_name.id_for_label }}">{% t "First name" %}</label>{{ guard_form.first_name }}</div>
+          <div><label class="field-label" for="{{ guard_form.last_name.id_for_label }}">{% t "Last name" %}</label>{{ guard_form.last_name }}</div>
         </div>
-        <button type="submit" class="btn btn-fire btn-sm">{% t "Send guard setup email" %}</button>
+        <div><label class="field-label" for="{{ guard_form.username.id_for_label }}">{% t "Username" %}</label>{{ guard_form.username }}</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="field-label" for="{{ guard_form.password1.id_for_label }}">{% t "Password" %}</label>{{ guard_form.password1 }}</div>
+          <div><label class="field-label" for="{{ guard_form.password2.id_for_label }}">{% t "Confirm password" %}</label>{{ guard_form.password2 }}</div>
+        </div>
+        <div><label class="field-label" for="{{ guard_form.email.id_for_label }}">{% t "Email (optional)" %}</label>{{ guard_form.email }}</div>
+        <button type="submit" class="btn btn-fire btn-sm">{% t "Create guard account" %}</button>
       </form>
     </div>
   </section>

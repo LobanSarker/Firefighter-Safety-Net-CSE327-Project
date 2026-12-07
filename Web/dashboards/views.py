@@ -2,9 +2,7 @@ import json
 import logging
 from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth import login, logout, get_user_model
-from django.contrib.auth.models import Group
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -12,22 +10,13 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_http_methods
 
 from . import dashboard_data, verification_documents
-from .accounts import (
-    ExistingAccountError,
-    account_setup_token_hash,
-    create_pending_user,
-    issue_account_setup,
-    prepare_account_invitation,
-    send_account_setup_email,
-    send_role_change_email,
-)
-from .forms import AccountSetupForm, CameraStreamForm, DeviceMaintenanceForm, HazardForm, IncidentCloseoutForm, IncidentUpdateForm, InviteFirefighterForm, InviteSecurityGuardForm, InviteUserForm, OwnerSignupForm, SiteSubmissionForm
-from .models import AccountSetup, Alert, AuditEvent, Device, DeviceMaintenance, FireStation, Incident, IncidentUpdate, IncidentUpdateAcknowledgement, OwnerProfile, Site, SiteVerification, SiteMembership, StationMembership
+from .accounts import assign_role, create_account
+from .forms import AddFirefighterForm, AddSecurityGuardForm, CameraStreamForm, CreateUserForm, DeviceMaintenanceForm, HazardForm, IncidentCloseoutForm, IncidentUpdateForm, OwnerSignupForm, SiteSubmissionForm
+from .models import Alert, AuditEvent, Device, DeviceMaintenance, FireStation, Incident, IncidentUpdate, IncidentUpdateAcknowledgement, OwnerProfile, Site, SiteVerification, SiteMembership, StationMembership
 from .permissions import ROLE_NAMES, api_post, can_guard_site, can_manage_site, has_role, role_required
 from .services import (
     add_hazard,
@@ -88,6 +77,11 @@ def _validation_message(error):
     return error.messages[0] if error.messages else "Invalid request."
 
 
+def _form_error_text(form):
+    """Join every error of a form into one line for a flash message."""
+    return "; ".join(error for errors in form.errors.values() for error in errors)
+
+
 def set_language(request, lang):
     next_url = _safe_next(request, request.GET.get("next", "/")) or "/"
     response = redirect(next_url)
@@ -113,138 +107,37 @@ def login_view(request):
 
 @require_http_methods(["GET", "POST"])
 def owner_signup(request):
-    """Register an owner account, then verify their email through the setup link."""
+    """Public owner / manager sign-up: the owner chooses a username and password.
+
+    No confirmation email is sent. The account is active straight away and the
+    owner is signed in. Their business details (and optional document) are kept
+    on OwnerProfile for the platform admin to review.
+    """
     form = OwnerSignupForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"]
-        User = get_user_model()
-        user = User.objects.filter(email__iexact=email).first()
-        can_prepare = user is None or (
-            user.username.startswith("setup_")
-            and not user.is_active
-            and not user.has_usable_password()
-            and not user.account_setups.filter(accepted_at__isnull=True, role__gt="").exclude(role="Owner / manager").exists()
-        )
-        if can_prepare:
-            with transaction.atomic():
-                if user is None:
-                    user = create_pending_user(email)
-                user.first_name = form.cleaned_data["first_name"]
-                user.last_name = form.cleaned_data["last_name"]
-                user.save(update_fields=["first_name", "last_name"])
-                _, raw_token = issue_account_setup(
-                    user,
-                    "Owner / manager",
-                    first_name=user.first_name,
-                    last_name=user.last_name,
-                    organization_name=form.cleaned_data["organization_name"],
-                    phone=form.cleaned_data["phone"],
-                    verification_document=form.cleaned_data.get("verification_document") or "",
-                )
-            try:
-                send_account_setup_email(request, user, "Owner / manager", raw_token)
-            except Exception:
-                logger.exception("Could not send owner signup setup email to %s", email)
-        return render(request, "dashboards/signup_sent.html", {
-            "email": email, "ttl_hours": max(1, settings.ACCOUNT_SETUP_TTL_HOURS),
-        })
-    return render(request, "dashboards/signup.html", {"form": form})
-
-
-def complete_account_setup(request, token):
-    """Validate a one-time email token, then activate the account and assigned role."""
-    token_hash = account_setup_token_hash(token)
-    setup = AccountSetup.objects.select_related("user", "station", "site").filter(token_hash=token_hash).first()
-    if setup is None:
-        raise Http404("Account setup link not found.")
-
-    if setup.accepted_at or setup.expires_at <= timezone.now():
-        return render(request, "dashboards/account_setup.html", {
-            "form": None, "setup": setup, "invalid_link": True,
-        }, status=410)
-
-    owner_account = setup.role == "Owner / manager"
-    initial = {
-        "username": "",
-        "first_name": setup.first_name or setup.user.first_name,
-        "last_name": setup.last_name or setup.user.last_name,
-        "organization_name": setup.organization_name,
-        "phone": setup.phone,
-    }
-    form = AccountSetupForm(
-        setup.user,
-        request.POST or None,
-        request.FILES or None,
-        owner_account=owner_account,
-        initial=initial,
-    )
-    if request.method == "POST" and form.is_valid():
+        values = form.cleaned_data
         with transaction.atomic():
-            setup = AccountSetup.objects.select_for_update().select_related("user", "station", "site").get(pk=setup.pk)
-            if setup.accepted_at or setup.expires_at <= timezone.now():
-                return render(request, "dashboards/account_setup.html", {
-                    "form": None, "setup": setup, "invalid_link": True,
-                }, status=410)
-            if setup.role == "Platform admin" and not (setup.requested_by_id and setup.requested_by.is_superuser):
-                return render(request, "dashboards/account_setup.html", {
-                    "form": None, "setup": setup, "invalid_link": True,
-                }, status=410)
-
-            user = form.save(commit=False)
-            user.username = form.cleaned_data["username"]
-            user.first_name = form.cleaned_data["first_name"]
-            user.last_name = form.cleaned_data["last_name"]
-            user.is_active = True
-            user.save()
-
-            for role_name in ROLE_NAMES:
-                user.groups.remove(*user.groups.filter(name__in=ROLE_NAMES))
-            role_group, _ = Group.objects.get_or_create(name=setup.role)
-            user.groups.add(role_group)
-
-            if setup.role == "Station officer" and setup.station_id:
-                StationMembership.objects.update_or_create(
-                    user=user,
-                    defaults={"station": setup.station, "role": StationMembership.Role.OFFICER},
-                )
-            elif setup.role == "Firefighter" and setup.station_id:
-                StationMembership.objects.update_or_create(
-                    user=user,
-                    defaults={"station": setup.station, "role": StationMembership.Role.FIREFIGHTER},
-                )
-            elif setup.role == "Security guard" and setup.site_id:
-                SiteMembership.objects.get_or_create(
-                    site=setup.site, user=user, role=SiteMembership.Role.GUARD,
-                )
-
-            if owner_account:
-                profile, _ = OwnerProfile.objects.get_or_create(user=user)
-                profile.organization_name = form.cleaned_data.get("organization_name", setup.organization_name)
-                profile.phone = form.cleaned_data.get("phone", setup.phone)
-                uploaded_document = form.cleaned_data.get("verification_document")
-                if uploaded_document:
-                    profile.verification_document = uploaded_document
-                elif setup.verification_document:
-                    profile.verification_document = setup.verification_document.name
-                profile.save()
-                # Transfer the file reference to the profile; retain the private file.
-                if setup.verification_document:
-                    setup.verification_document = ""
-
-            setup.accepted_at = timezone.now()
-            setup.save(update_fields=["accepted_at", "verification_document"])
-            AuditEvent.objects.create(
-                actor=user,
-                action="account_setup_completed",
-                details={"role": setup.role, "setup_id": setup.pk},
+            user = create_account(
+                username=values["username"],
+                password=values["password1"],
+                role="Owner / manager",
+                email=values["email"],
+                first_name=values["first_name"],
+                last_name=values["last_name"],
             )
-
+            OwnerProfile.objects.create(
+                user=user,
+                organization_name=values["organization_name"],
+                phone=values["phone"],
+                verification_document=values.get("verification_document") or "",
+            )
+            AuditEvent.objects.create(
+                actor=user, action="owner_signed_up", details={"username": user.username},
+            )
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, "Your owner account is ready.")
         return redirect(_role_home(user))
-
-    return render(request, "dashboards/account_setup.html", {
-        "form": form, "setup": setup, "invalid_link": False,
-    })
+    return render(request, "dashboards/signup.html", {"form": form})
 
 
 def service_worker(request):
@@ -258,93 +151,77 @@ def service_worker(request):
 
 @role_required("Platform admin")
 @require_POST
-def invite_user(request):
-    """Prepare an inactive account and email the recipient their one-time setup link."""
-    form = InviteUserForm(request.POST, allow_platform_admin=request.user.is_superuser)
+def create_user(request):
+    """Platform admin creates an account of any role with a password they assign.
+
+    The admin passes the username and password on to the person; no email is sent.
+    """
+    form = CreateUserForm(request.POST, allow_platform_admin=request.user.is_superuser)
     if not form.is_valid():
-        messages.error(request, "Please correct the invitation form: " + "; ".join(
-            error for errors in form.errors.values() for error in errors
-        ))
+        messages.error(request, "Please correct the new account form: " + _form_error_text(form))
         return redirect("dashboards:admin_panel")
 
     values = form.cleaned_data
-    email = values["email"]
-    try:
-        with transaction.atomic():
-            user, setup, raw_token = prepare_account_invitation(
-                email,
-                values["role"],
-                requested_by=request.user,
-                station=values.get("station"),
-                site=values.get("site"),
-                first_name=values["first_name"],
-                last_name=values["last_name"],
-                allow_pending_resend=True,
-            )
-            AuditEvent.objects.create(
-                actor=request.user,
-                action="account_invited",
-                details={"target_email": email, "role": values["role"], "setup_id": setup.pk},
-            )
-    except ExistingAccountError:
-        messages.error(request, "An account already uses that email. Change the role from the Users and roles list.")
-        return redirect("dashboards:admin_panel")
-
-    try:
-        send_account_setup_email(request, user, values["role"], raw_token)
-    except Exception:
-        logger.exception("Could not send account setup email to %s", email)
-        messages.error(request, "The account is pending, but its email could not be sent. Check email settings and invite again.")
-    else:
-        messages.success(request, f"Setup email sent to {email}. The link expires in {settings.ACCOUNT_SETUP_TTL_HOURS} hours.")
+    with transaction.atomic():
+        user = create_account(
+            username=values["username"],
+            password=values["password1"],
+            role=values["role"],
+            email=values["email"],
+            first_name=values["first_name"],
+            last_name=values["last_name"],
+            station=values.get("station"),
+            site=values.get("site"),
+        )
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="account_created",
+            details={
+                "target_user_id": user.pk,
+                "target_username": user.username,
+                "role": values["role"],
+                "station_id": values["station"].pk if values.get("station") else None,
+                "site_id": values["site"].pk if values.get("site") else None,
+            },
+        )
+    messages.success(request, f"Account \"{user.username}\" created as {values['role']}. Share the username and password with them.")
     return redirect("dashboards:admin_panel")
 
 
 @role_required("Station officer")
 @require_POST
-def invite_firefighter(request):
-    """Let a station officer invite a firefighter into the officer's current station."""
-    form = InviteFirefighterForm(request.POST)
+def add_firefighter(request):
+    """Let a station officer create a firefighter account at the officer's own station."""
+    form = AddFirefighterForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Please correct the invitation form: " + "; ".join(
-            error for errors in form.errors.values() for error in errors
-        ))
+        messages.error(request, "Please correct the firefighter form: " + _form_error_text(form))
         return redirect("dashboards:dispatch")
 
+    # The station always comes from the officer's own membership, never from the form.
     station_data = dashboard_data.station(request.user)
     station = get_object_or_404(FireStation, pk=station_data["id"])
     if not request.user.is_superuser and not request.user.station_memberships.filter(
         station=station, role=StationMembership.Role.OFFICER,
     ).exists():
-        raise PermissionDenied("Only an officer assigned to this station can invite its firefighters.")
+        raise PermissionDenied("Only an officer assigned to this station can add its firefighters.")
 
-    email = form.cleaned_data["email"]
-    try:
-        with transaction.atomic():
-            user, setup, raw_token = prepare_account_invitation(
-                email,
-                "Firefighter",
-                requested_by=request.user,
-                station=station,
-                first_name=form.cleaned_data["first_name"],
-                last_name=form.cleaned_data["last_name"],
-            )
-            AuditEvent.objects.create(
-                actor=request.user,
-                action="firefighter_invited",
-                details={"target_email": email, "station_id": station.pk, "setup_id": setup.pk},
-            )
-    except ExistingAccountError:
-        messages.error(request, "An account already uses that email. Ask a platform administrator to update its role.")
-        return redirect("dashboards:dispatch")
-
-    try:
-        send_account_setup_email(request, user, "Firefighter", raw_token)
-    except Exception:
-        logger.exception("Could not send firefighter setup email to %s", email)
-        messages.error(request, "The firefighter account is pending, but its email could not be sent. Contact a platform administrator.")
-    else:
-        messages.success(request, f"Firefighter setup email sent to {email} for {station.name}.")
+    values = form.cleaned_data
+    with transaction.atomic():
+        user = create_account(
+            username=values["username"],
+            password=values["password1"],
+            role="Firefighter",
+            email=values["email"],
+            first_name=values["first_name"],
+            last_name=values["last_name"],
+            station=station,
+        )
+        AuditEvent.objects.create(
+            actor=request.user,
+            action="firefighter_added",
+            details={"target_user_id": user.pk, "target_username": user.username, "station_id": station.pk},
+        )
+    messages.success(request, f"Firefighter account \"{user.username}\" created for {station.name}.")
     return redirect("dashboards:dispatch")
 
 
@@ -352,12 +229,7 @@ def invite_firefighter(request):
 def owner_document_download(request, user_id):
     """Stream an owner document only to platform administrators."""
     profile = OwnerProfile.objects.filter(user_id=user_id).first()
-    document = profile.verification_document if profile and profile.verification_document else None
-    if document is None:
-        pending_setup = AccountSetup.objects.filter(
-            user_id=user_id, accepted_at__isnull=True, expires_at__gt=timezone.now(),
-        ).exclude(verification_document="").order_by("-created_at").first()
-        document = pending_setup.verification_document if pending_setup else None
+    document = profile.verification_document if profile else None
     if not document:
         raise Http404("No supporting document was uploaded.")
     try:
@@ -492,16 +364,16 @@ def dispatch(request):
     can_communicate = request.user.is_superuser or request.user.station_memberships.filter(
         station_id=station_data["id"], role__in=(StationMembership.Role.OFFICER, StationMembership.Role.FIREFIGHTER),
     ).exists()
-    can_invite_firefighters = request.user.is_superuser or request.user.station_memberships.filter(
-        station_id=station_data["id"], role=StationMembership.Role.OFFICER,
-    ).exists()
+    # Only the station's officer may create firefighter accounts for it.
+    can_add_firefighters = can_assign
     return render(request, "dashboards/dispatch.html", {
         "active": "dispatch", "station": station_data,
         "incidents": dashboard_data.incidents(station_data["id"], user=request.user),
         "teams": dashboard_data.teams(station_data["id"]),
         "activity": dashboard_data.recent_dispatch_activity(station_data["id"]),
         "can_assign": can_assign,
-        "can_invite_firefighters": can_invite_firefighters,
+        "can_add_firefighters": can_add_firefighters,
+        "firefighter_form": AddFirefighterForm() if can_add_firefighters else None,
         "can_communicate": can_communicate,
         "incident_outcomes": Incident.Outcome.choices,
     })
@@ -542,7 +414,7 @@ def owner_site_detail(request, site_id):
         "devices": dashboard_data.site_devices(site_id),
         "maintenance_history": dashboard_data.device_maintenance_history(site_id),
         "guard_access": dashboard_data.site_guard_access(site_id),
-        "guard_form": InviteSecurityGuardForm(),
+        "guard_form": AddSecurityGuardForm(),
         "camera_form": CameraStreamForm(site_model, require_https=request.is_secure()),
         "maintenance_form": DeviceMaintenanceForm(site_model),
     })
@@ -580,46 +452,34 @@ def log_device_maintenance(request, site_id):
 
 @role_required("Owner / manager")
 @require_POST
-def invite_site_guard(request, site_id):
-    """Invite a security guard to one site the owner is allowed to manage."""
+def add_site_guard(request, site_id):
+    """Let an owner create a security guard account for one site they manage."""
     site = get_object_or_404(Site, pk=site_id)
     if not can_manage_site(request.user, site):
         raise Http404("Site not found")
-    form = InviteSecurityGuardForm(request.POST)
+    form = AddSecurityGuardForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Please correct the guard invitation form: " + "; ".join(
-            error for errors in form.errors.values() for error in errors
-        ))
+        messages.error(request, "Please correct the guard form: " + _form_error_text(form))
         return redirect("dashboards:owner_site_detail", site_id=site.pk)
 
-    email = form.cleaned_data["email"]
-    try:
-        with transaction.atomic():
-            user, setup, raw_token = prepare_account_invitation(
-                email,
-                "Security guard",
-                requested_by=request.user,
-                site=site,
-                first_name=form.cleaned_data["first_name"],
-                last_name=form.cleaned_data["last_name"],
-            )
-            AuditEvent.objects.create(
-                actor=request.user,
-                site=site,
-                action="guard_invited",
-                details={"target_email": email, "setup_id": setup.pk},
-            )
-    except ExistingAccountError:
-        messages.error(request, "An account already uses that email. Ask a platform administrator to update its role.")
-        return redirect("dashboards:owner_site_detail", site_id=site.pk)
-
-    try:
-        send_account_setup_email(request, user, "Security guard", raw_token)
-    except Exception:
-        logger.exception("Could not send guard setup email to %s", email)
-        messages.error(request, "The guard invitation is pending, but its email could not be sent. Contact a platform administrator.")
-    else:
-        messages.success(request, f"Guard setup email sent to {email} for {site.name}.")
+    values = form.cleaned_data
+    with transaction.atomic():
+        user = create_account(
+            username=values["username"],
+            password=values["password1"],
+            role="Security guard",
+            email=values["email"],
+            first_name=values["first_name"],
+            last_name=values["last_name"],
+            site=site,
+        )
+        AuditEvent.objects.create(
+            actor=request.user,
+            site=site,
+            action="guard_added",
+            details={"target_user_id": user.pk, "target_username": user.username},
+        )
+    messages.success(request, f"Guard account \"{user.username}\" created for {site.name}.")
     return redirect("dashboards:owner_site_detail", site_id=site.pk)
 
 
@@ -718,7 +578,7 @@ def admin_panel(request):
         "users": dashboard_data.users(), "roles": ROLE_NAMES,
         "stations": FireStation.objects.order_by("name"),
         "sites": Site.objects.order_by("name"),
-        "invite_form": InviteUserForm(allow_platform_admin=request.user.is_superuser),
+        "create_form": CreateUserForm(allow_platform_admin=request.user.is_superuser),
         "hazard_classes": dashboard_data.hazard_classes(), "models": dashboard_data.model_versions(),
         "targets": dashboard_data.model_targets(), "stats": dashboard_data.platform_analytics(),
     })
@@ -1000,28 +860,7 @@ def api_change_user_role(request, user_id):
     )
     role_changed = current_role != role
     with transaction.atomic():
-        for existing in user.groups.filter(name__in=ROLE_NAMES):
-            user.groups.remove(existing)
-        group, _ = Group.objects.get_or_create(name=role)
-        user.groups.add(group)
-        if role in ("Station officer", "Firefighter"):
-            user.station_memberships.all().delete()
-            user.site_memberships.all().delete()
-            StationMembership.objects.create(
-                user=user,
-                station=station,
-                role=(StationMembership.Role.OFFICER if role == "Station officer" else StationMembership.Role.FIREFIGHTER),
-            )
-        elif role == "Security guard":
-            user.station_memberships.all().delete()
-            user.site_memberships.all().delete()
-            SiteMembership.objects.create(site=site, user=user, role=SiteMembership.Role.GUARD)
-        else:
-            user.station_memberships.all().delete()
-            if role == "Owner / manager":
-                user.site_memberships.filter(role=SiteMembership.Role.GUARD).delete()
-            else:
-                user.site_memberships.all().delete()
+        assign_role(user, role, station=station, site=site)
         AuditEvent.objects.create(
             actor=request.user,
             action="user_role_changed" if role_changed else "user_role_assignment_updated",
@@ -1034,20 +873,9 @@ def api_change_user_role(request, user_id):
                 "site_id": site.pk if site else None,
             },
         )
-    email_sent = False
-    if role_changed and user.email:
-        try:
-            email_sent = bool(send_role_change_email(user, role))
-        except Exception:
-            logger.exception("Role for user %s was saved but its notification email failed", user.pk)
     return JsonResponse({
         "id": user.pk,
         "role": role,
-        "email_sent": email_sent,
         "role_changed": role_changed,
-        "message": (
-            "Role saved and the user was emailed." if email_sent
-            else "Role saved, but no notification email was sent." if role_changed
-            else "Account assignment saved."
-        ),
+        "message": "Role saved." if role_changed else "Account assignment saved.",
     })

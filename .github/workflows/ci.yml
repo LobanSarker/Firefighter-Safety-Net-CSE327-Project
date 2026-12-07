@@ -1,0 +1,142 @@
+# Continuous integration for the Django website in Web/.
+#
+# Runs on every push and every pull request. Two jobs run side by side:
+#   1. "tests"        - system check, missing-migration check and the Django test suite,
+#                       once on SQLite (local development) and once on PostgreSQL (production).
+#   2. "deploy-check" - loads the site with production settings (DEBUG off) and confirms
+#                       Django's deployment checklist and collectstatic both succeed.
+# A red X on a commit or pull request means one of these steps failed; open the run on the
+# GitHub "Actions" tab to see which one.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  # Adds a "Run workflow" button on the Actions tab so it can be started by hand.
+  workflow_dispatch:
+
+# If a newer commit is pushed to the same branch, cancel the older run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The workflow only needs to read the code, nothing more.
+permissions:
+  contents: read
+
+env:
+  # Same Python version as the project's local .venv.
+  PYTHON_VERSION: "3.15"
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      # Let the other database finish even if one fails, so both results are visible.
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+
+    # A throwaway PostgreSQL server for the "postgres" run (the SQLite run ignores it).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: firefighter
+          POSTGRES_PASSWORD: firefighter
+          POSTGRES_DB: firefighter
+        ports:
+          - 5432:5432
+        # Wait until the server accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U firefighter"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # All "run" steps happen inside Web/, where manage.py lives.
+    defaults:
+      run:
+        working-directory: Web
+
+    env:
+      # Development settings, matching .env.example. The test runner creates its own
+      # empty test database, so no real data is ever touched.
+      DEBUG: "True"
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
+      # Pick the database for this matrix run. SSL is off because the CI server is local.
+      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql://firefighter:firefighter@localhost:5432/firefighter' || 'sqlite:///db.sqlite3' }}
+      DB_SSLMODE: ${{ matrix.database == 'postgres' && 'disable' || '' }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          # Reuse downloaded packages between runs to speed things up.
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ../requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Check for model changes without a migration
+        # Fails if someone edited models.py but forgot to run "makemigrations".
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run the test suite
+        run: python manage.py test dashboards --verbosity 2
+
+  deploy-check:
+    name: Production settings check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: Web
+
+    env:
+      # Production-style settings. These are dummy values for the check only; the real
+      # secret key and hosts live in the server's own .env and are never stored here.
+      DEBUG: "False"
+      SECRET_KEY: ci-only-dummy-production-key-0123456789abcdefghijklmnopqrstuvwxyz
+      ALLOWED_HOSTS: example.com
+      DATABASE_URL: sqlite:///db.sqlite3
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ../requirements.txt
+
+      - name: Django deployment checklist
+        # Fails only on errors. The two HSTS warnings (subdomains / preload) are expected:
+        # the README says to turn those on only after the real domain is confirmed.
+        run: python manage.py check --deploy
+
+      - name: Collect static files
+        # Makes sure every static file referenced by the site can be gathered for serving.
+        run: python manage.py collectstatic --noinput
