@@ -39,6 +39,42 @@ role checks. JSON routes return a consistent JSON error with HTTP 400, 401, 403,
 - POST /api/verifications/<id>/decision/ — approve or reject a verification request.
 - POST /api/users/<id>/role/ — change an account's dashboard role.
 
+## Frontend design
+
+The pages use the original frontend design (Rayeed): dark sidebar with coloured role dots,
+a header bar with the page title, cream page background, simple cards, chips and tables.
+The backend views, data, forms and API above are unchanged; the templates read the same
+context they always did.
+
+- **Shared look:** `templates/dashboards/base.html`, `partials/sidebar.html`,
+  `partials/nav_links.html` and `static/dashboards/css/app.css`. Component classes such as
+  `card`, `btn`, `chip`, `stat`, `kpi` and `data-table` are styled there, so a new page
+  that uses them matches automatically.
+- **Colours** are CSS variables (`:root` for light, `html.dark` for dark). Use the theme
+  classes (`bg-card`, `bg-cream`, `text-ink`, `text-muted`, `border-line`, `bg-side`)
+  instead of fixed ones like `bg-white`. `bg-page` and `bg-night` still work as aliases.
+- **English / Bangla:** wrap new text in `{% t "..." %}` and add its Bangla to
+  `dashboards/translations.py` (texts used in JavaScript also go in `JS_STRINGS`).
+
+## Works offline
+
+Pages need no internet, which helps for demos in class:
+
+- **Tailwind** is pre-built into `dashboards/static/dashboards/css/tailwind.css` (only the
+  classes the templates and scripts use).
+- **Leaflet** (map code) is stored in `dashboards/static/dashboards/vendor/leaflet/`.
+- Only the **street map** behind the dispatch markers and the GPS-pin map needs internet;
+  without it the dispatch board says so and the markers still show the locations.
+
+**After adding new Tailwind classes**, rebuild the CSS (needs Node.js), from `Web/`:
+
+```bat
+npx tailwindcss@3.4.16 -c tailwind/tailwind.config.js -i tailwind/input.css -o dashboards/static/dashboards/css/tailwind.css --minify
+```
+
+No Node.js? Put `TAILWIND_CDN=True` in `.env` to load Tailwind from the internet instead.
+Rebuild the CSS before committing so offline still works.
+
 ## Local setup (PowerShell on Windows)
 
 Run these from the repository root:
@@ -112,26 +148,30 @@ Set `DEBUG=False`, a newly generated `SECRET_KEY`, the real `ALLOWED_HOSTS`, and
 cookies, HSTS, and SSL redirect enabled. Set `TRUST_PROXY_SSL_HEADER=True` only when a
 trusted reverse proxy overwrites `X-Forwarded-Proto`. Collect static assets with
 `python manage.py collectstatic` and run `python manage.py check --deploy` against the actual
-deployment environment. Configure SMTP through the EMAIL_* variables before using a
-production email backend. HSTS subdomain and preload flags should be enabled only after
+deployment environment. HSTS subdomain and preload flags should be enabled only after
 confirming the entire domain is HTTPS-only. Do not use Django's development server for
 production traffic.
 
-## Owner signup and account invitations
+## Creating accounts (no email)
 
-Owners and managers can register at `/signup/owner/`. Their account stays inactive until
-they open the emailed setup link and choose a username and password. During setup they can
-add business contact information and optionally upload a PDF, JPG, or PNG supporting
-document (up to 5 MB). The document is stored under `private_uploads/` and can be downloaded
-only by a platform administrator from the operational overview.
+The site never sends email. Every account is created with a username and password that is
+typed in by the person creating it, and the account can sign in immediately:
 
-Platform administrators can invite a user from **Operations overview → Users and roles**.
-The recipient receives a single-use setup link that expires after 48 hours by default
-(`ACCOUNT_SETUP_TTL_HOURS` can change the expiry). Station officers and firefighters must
-be assigned a station, and security guards must be assigned a site, so their dashboards are
-scoped as soon as setup is complete. Station officers can invite firefighters to their
-current station from the dispatch board. Owners and managers can invite guards from a site
-detail page. Changing an existing user's role also emails the user.
+- **Platform admin** creates an account of any role from **Platform admin → Users and roles →
+  Create an account**, choosing the role, username, password, and (when the role needs it)
+  the fire station or guarded site. Only a superuser can create another platform admin.
+  The admin then shares the login details with the person.
+- **Station officers** add firefighters to their own station from the dispatch board.
+- **Owners and managers** add security guards to one of their sites from the site detail page.
+- **Owners and managers** can also register themselves at `/signup/owner/`, choosing their own
+  username and password. They can add business contact details and optionally upload a PDF,
+  JPG, or PNG supporting document (up to 5 MB). The document is stored under
+  `private_uploads/` and can be downloaded only by a platform administrator.
+
+Passwords must pass Django's password validators (minimum length, not too common, not all
+digits, not too similar to the username). Station officers and firefighters must be assigned
+a station, and security guards a site, so their dashboards are scoped from the first sign-in.
+The admin can change an existing user's role from the same list; the user is not notified.
 
 Owners can configure a camera URL and view MJPEG image streams or browser-compatible
 MP4/WebM video on their site detail page. The page also shows the latest heat reading and
@@ -159,11 +199,6 @@ a closeout summary, and optional after-action notes. Closing releases assigned t
 linked alert closed, and makes the report searchable from **Incident log and analytics**.
 Response and team-assignment times are calculated from the saved incident and audit timestamps.
 
-With `DEBUG=True`, Django prints setup and role-notification emails to the `runserver`
-terminal. For real delivery, configure `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`,
-`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, and
-`DEFAULT_FROM_EMAIL` in the environment. Do not commit real SMTP credentials.
-
 ## Verification
 
 ```powershell
@@ -175,6 +210,14 @@ python manage.py test dashboards
 The tests cover the alert and deadline state transitions, incident/hazard creation, station
 assignment boundaries, site verification, login/role enforcement, API methods, and site
 submission persistence.
+
+### Continuous integration
+
+GitHub Actions runs the same three commands on every push and pull request
+(`.github/workflows/ci.yml`), once on SQLite and once on PostgreSQL. A separate job loads the
+site with production settings (`DEBUG=False`) and runs `check --deploy` and `collectstatic`.
+Results appear as a check mark or red X next to each commit, with details on the repository's
+**Actions** tab.
 
 ## Integration boundary
 

@@ -54,12 +54,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.char
 // ---------------------------------------------------------------------------
 const map = L.map("map").setView([station.lat, station.lng], 14);
 // OpenStreetMap tiles. They need the page's origin as Referer; see SECURE_REFERRER_POLICY in settings.py.
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
 }).addTo(map);
+// The street map itself comes from the internet. Without it the markers still show where
+// everything is, so tell the viewer why the background is blank.
+tiles.once("tileerror", () => document.getElementById("map-offline")?.classList.remove("hidden"));
 
 // Station: blue dot.
-L.circleMarker([station.lat, station.lng], { radius: 9, color: "#2563EB", fillColor: "#2563EB", fillOpacity: 0.9 })
+L.circleMarker([station.lat, station.lng], { radius: 9, color: "#2E5A88", fillColor: "#2E5A88", fillOpacity: 0.9 })
   .addTo(map).bindPopup(`<b>${escapeHtml(station.name)}</b>`);
 
 // Incidents: orange (High) or amber (Medium) dots, numbered like the list on the right.

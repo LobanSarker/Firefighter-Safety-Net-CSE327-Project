@@ -6,13 +6,13 @@
   <div class="md:col-span-2 relative aspect-video md:aspect-auto bg-night min-h-[180px]">
     <div class="snapshot-placeholder"></div>
     <span class="absolute top-3 left-3 inline-flex items-center gap-2 text-xs font-semibold bg-black/60 backdrop-blur text-white px-2.5 py-1 rounded-lg">
-      {% icon "camera" "h-3.5 w-3.5" %}{{ a.camera }} · {% num a.detected %}
+      {{ a.camera }} · {% num a.detected %}
     </span>
   </div>
   <div class="md:col-span-3 p-5 space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-fire">{% icon "alert" "h-4 w-4" %}{% t "Verified fire alert" %}</p>
+        <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-fire">{% t "Verified fire alert" %}</p>
         <p class="text-lg font-semibold mt-1">{{ a.site }} · {{ a.zone }}</p>
         <p class="text-sm text-muted">{% t "Confirmed by the Safety Control Room at {time}" time=a.verdict_at %}</p>
       </div>
@@ -34,11 +34,11 @@
     {% if a.status == 'guard' %}
       <div class="flex flex-wrap items-center gap-3">
         {# One-tap escalation (slide 6: the owner "can escalate in one tap"). #}
-        <button class="btn btn-fire btn-lg" data-action="owner_escalate" data-api-url="{% url 'dashboards:api_alert_action' a.id %}">{% icon "zap" %}{% t "Emergency escalate" %}</button>
+        <button class="btn btn-fire btn-lg" data-action="owner_escalate" data-api-url="{% url 'dashboards:api_alert_action' a.id %}">{% t "Emergency escalate" %}</button>
         <span class="text-xs text-muted">{% t "Creates the station incident now, without waiting for the guard." %}</span>
       </div>
     {% else %}
-      <p class="text-sm flex items-center gap-2">{% icon "check" "h-4 w-4 text-teal" %}{% t "The nearest station's dispatch board has the incident and its recorded hazard profile." %}</p>
+      <p class="text-sm flex items-center gap-2">{% t "The nearest station's dispatch board has the incident and its recorded hazard profile." %}</p>
     {% endif %}
   </div>
 </div>

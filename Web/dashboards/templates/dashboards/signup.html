@@ -12,7 +12,7 @@
     <section class="card p-6 sm:p-9 mt-5">
       <p class="section-kicker">{% t "Owner / manager" %}</p>
       <h1 class="text-3xl font-bold mt-2">{% t "Create an owner account" %}</h1>
-      <p class="text-muted mt-2">{% t "We will email you a secure link to choose your username and password. A business document is optional." %}</p>
+      <p class="text-muted mt-2">{% t "Choose a username and password to create your account. You can sign in straight away. A business document is optional." %}</p>
       <form method="post" enctype="multipart/form-data" class="mt-7 space-y-4">
         {% csrf_token %}
         {% for field in form %}
@@ -23,7 +23,7 @@
             {% for error in field.errors %}<p class="mt-1 text-sm text-fire" role="alert">{{ error }}</p>{% endfor %}
           </div>
         {% endfor %}
-        <button type="submit" class="btn btn-fire btn-lg w-full">{% icon "users" %}{% t "Continue with email" %}</button>
+        <button type="submit" class="btn btn-fire btn-lg w-full">{% t "Create account" %}</button>
       </form>
       <p class="text-sm text-muted mt-5">{% t "Already registered?" %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:login' %}">{% t "Sign in" %}</a></p>
     </section>

@@ -1,5 +1,5 @@
-{# Shared read-only camera and heat sensor panel for owners, guards, and idle firefighters. #}
-<div class="p-5 grid grid-cols-1 xl:grid-cols-2 gap-6" data-sensor-poll-url="{{ sensor_poll_url }}"{% if idle_gate %} data-idle-monitoring-gated{% endif %}>
+{# Shared read-only camera and heat sensor panel for owners, guards, and firefighters. #}
+<div class="p-5 grid grid-cols-1 xl:grid-cols-2 gap-6" data-sensor-poll-url="{{ sensor_poll_url }}">
   <div class="space-y-3">
     <h3 class="font-semibold">{% t "Camera feeds" %}</h3>
     {% for camera in monitor_cameras %}
@@ -20,7 +20,7 @@
             {% endif %}
           {% else %}
             <div class="text-center text-white/70 px-6">
-              {% icon "camera" "h-10 w-10 mx-auto text-muted" %}
+              
               <p class="font-semibold text-white mt-2">{% t "No live stream configured" %}</p>
               <p class="text-xs mt-1">{% t "Set a browser-compatible MJPEG or video URL below. Camera hardware is not connected by this demo database." %}</p>
             </div>

@@ -11,7 +11,7 @@
 {% block heading %}{{ site.name }}{% endblock %}
 {% block subheading %}{{ site.address }}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-outline">{% icon "arrow-left" %}{% t "All sites" %}</a>
+  <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-ghost btn-sm">← {% t "All sites" %}</a>
 {% endblock %}
 
 {% block content %}
@@ -28,15 +28,12 @@
     <div class="card-header">
       <div>
         <h2 class="card-title">{% t "Zones and sensor placement" %}</h2>
-        <p class="card-subtitle">{% t "Each factor is rated 1 (low) to 3 (high). A total of 9+ or fuel and hazard = 3 means a camera + heat sensor." %}</p>
+        <p class="card-subtitle">{% t "Each factor is rated 1 (low) to 3 (high). A total of {n}+ or fuel and hazard = 3 means a camera + heat sensor." n=critical_total %}</p>
       </div>
-      <div class="flex gap-2">
-        <span class="chip chip-fire">{% icon "camera" "h-3.5 w-3.5" %}{% t "{n} cameras" n=site.camera_count %}</span>
-        <span class="chip chip-teal">{% icon "thermometer" "h-3.5 w-3.5" %}{% t "{n} heat sensors" n=site.sensor_count %}</span>
-      </div>
+      <span class="text-sm"><b>{% num site.camera_count %}</b> {% t "cameras" %} · <b>{% num site.sensor_count %}</b> {% t "heat sensors" %}</span>
     </div>
     <div class="overflow-x-auto">
-      <table class="data-table">
+      <table class="data-table is-dark">
         <thead>
           <tr>
             <th>{% t "Zone" %}</th><th class="!text-center">{% t "Ignition" %}</th><th class="!text-center">{% t "Fuel & hazard" %}</th>
@@ -46,8 +43,8 @@
         </thead>
         <tbody>
           {% for z in site.zones %}
-          <tr>
-            <td class="font-medium">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">{% t "simulated" %}</span>{% endif %}</td>
+          <tr class="{% if z.critical %}is-critical{% endif %}">
+            <td class="font-semibold">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">{% t "simulated" %}</span>{% endif %}</td>
             <td class="text-center tabular-nums">{% num z.ignition %}</td>
             <td class="text-center tabular-nums">{% num z.fuel %}</td>
             <td class="text-center tabular-nums">{% num z.people %}</td>
@@ -56,7 +53,7 @@
             <td><span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{% t z.recommendation %}</span></td>
             {# Temperature right now; an offline device is flagged instead (risk table, slide 8). #}
             {% if z.offline %}
-              <td class="text-right"><span class="chip chip-amber">{% icon "wifi-off" "h-3.5 w-3.5" %}{% t "Offline" %}</span></td>
+              <td class="text-right"><span class="chip chip-amber">{% t "Offline" %}</span></td>
             {% else %}
               <td class="text-right tabular-nums whitespace-nowrap {% if z.temp >= 40 %}text-fire font-bold{% endif %}">{% num z.temp %} °C</td>
             {% endif %}
@@ -136,18 +133,18 @@
     <div class="card-header">
       <div>
         <h2 class="card-title">{% t "Hazard profile" %}</h2>
-        <p class="card-subtitle">{% t "Sent to firefighters with every escalation." %} {% t "Last reviewed" %}:
+        <p class="card-subtitle">{% t "Sent to firefighters with every escalation. Review it at least every 90 days." %} {% t "Last reviewed" %}:
           <b class="text-ink" data-reviewed-text>{% num site.hazards_reviewed|date:"d/m/Y" %} ({% t "{n} days ago" n=site.hazards_age_days %})</b></p>
       </div>
       <div class="flex gap-2">
-        <button class="btn btn-outline btn-sm" data-mark-reviewed data-api-url="{% url 'dashboards:api_mark_reviewed' site.id %}">{% icon "tick" %}{% t "Mark as reviewed" %}</button>
-        <button class="btn btn-fire btn-sm" data-open-dialog="material-dialog">{% icon "plus" %}{% t "Add material" %}</button>
+        <button class="btn btn-outline btn-sm" data-mark-reviewed data-api-url="{% url 'dashboards:api_mark_reviewed' site.id %}">{% t "Mark as reviewed" %}</button>
+        <button class="btn btn-fire btn-sm" data-open-dialog="material-dialog">{% t "+ Add material" %}</button>
       </div>
     </div>
     {% if site.hazards_overdue %}
     {# 90-day review reminder (risk table, slide 8; user story 2) #}
-    <div class="flex items-start gap-3 px-5 py-3 bg-amber/10 text-sm border-b border-line" data-review-reminder>
-      {% icon "alert" "h-5 w-5 text-amber shrink-0" %}
+    <div class="px-5 py-3 bg-amber/15 text-sm border-b border-line" data-review-reminder>
+      
       <p><b>{% t "Please review this profile." %}</b> {% t "It is older than 90 days, so firefighters may get out-of-date information." %}</p>
     </div>
     {% endif %}
@@ -159,7 +156,7 @@
         <tbody id="hazard-rows">
           {% for h in site.hazards %}
           <tr>
-            <td class="font-medium">{{ h.material }}</td>
+            <td class="font-semibold">{{ h.material }}</td>
             <td><span class="chip chip-fire">{% t h.hazard_class %}</span></td>
             <td>{{ h.quantity }}</td>
             <td class="text-muted">{{ h.zone }}</td>
@@ -181,7 +178,7 @@
         <div class="stat"><span>{% t "Devices offline" %}</span><b>{% num site.offline_count %}</b></div>
       </div>
       <div class="floorplan-placeholder rounded-xl h-44 relative">
-        <span class="absolute bottom-2 left-2 inline-flex items-center gap-1.5 text-xs bg-black/60 text-white px-2 py-1 rounded-md">{% icon "layers" "h-3.5 w-3.5" %}{% t "Floor plan (uploaded by owner)" %}</span>
+        <span class="absolute bottom-2 left-2 text-xs bg-black/60 text-white px-2 py-1 rounded-md">{% t "Floor plan (uploaded by owner)" %}</span>
       </div>
     </section>
 
@@ -217,27 +214,32 @@
   {# ---------- 6. Guard access ---------- #}
   <section class="card overflow-hidden">
     <div class="card-header">
-      <div><h2 class="card-title">{% t "Security guard access" %}</h2><p class="card-subtitle">{% t "Invite a guard to this site. They set their password from the email link." %}</p></div>
+      <div><h2 class="card-title">{% t "Security guard access" %}</h2><p class="card-subtitle">{% t "Create a guard account for this site and share the username and password with them." %}</p></div>
     </div>
     <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div>
         <h3 class="font-semibold mb-2">{% t "Assigned guards" %}</h3>
         <ul class="space-y-2 text-sm">
           {% for guard in guard_access.active %}
-            <li class="flex items-center justify-between gap-3"><span>{{ guard.name }} <span class="text-muted">{{ guard.email }}</span></span>{% if guard.active %}<span class="chip chip-teal">{% t "Active" %}</span>{% else %}<span class="chip chip-gray">{% t "Disabled" %}</span>{% endif %}</li>
+            <li class="flex items-center justify-between gap-3"><span>{{ guard.name }} <span class="text-muted">@{{ guard.username }}{% if guard.email %} · {{ guard.email }}{% endif %}</span></span>{% if guard.active %}<span class="chip chip-teal">{% t "Active" %}</span>{% else %}<span class="chip chip-gray">{% t "Disabled" %}</span>{% endif %}</li>
           {% empty %}<li class="text-muted">{% t "No guards assigned yet." %}</li>{% endfor %}
         </ul>
-        {% if guard_access.pending %}<h3 class="font-semibold mt-4 mb-2">{% t "Invitations awaiting setup" %}</h3><ul class="text-sm text-muted space-y-1">{% for email in guard_access.pending %}<li>{{ email }}</li>{% endfor %}</ul>{% endif %}
       </div>
-      <form method="post" action="{% url 'dashboards:invite_site_guard' site.id %}" class="space-y-3">
+      {# Create the guard account directly (no email); it is scoped to this site only. #}
+      <form method="post" action="{% url 'dashboards:add_site_guard' site.id %}" class="space-y-3" autocomplete="off">
         {% csrf_token %}
         <h3 class="font-semibold">{% t "Add a security guard" %}</h3>
-        <div><label class="field-label" for="guard-email">{% t "Email" %}</label>{{ guard_form.email }}</div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="field-label" for="guard-first-name">{% t "First name" %}</label>{{ guard_form.first_name }}</div>
-          <div><label class="field-label" for="guard-last-name">{% t "Last name" %}</label>{{ guard_form.last_name }}</div>
+          <div><label class="field-label" for="{{ guard_form.first_name.id_for_label }}">{% t "First name" %}</label>{{ guard_form.first_name }}</div>
+          <div><label class="field-label" for="{{ guard_form.last_name.id_for_label }}">{% t "Last name" %}</label>{{ guard_form.last_name }}</div>
         </div>
-        <button type="submit" class="btn btn-fire btn-sm">{% icon "users" %}{% t "Send guard setup email" %}</button>
+        <div><label class="field-label" for="{{ guard_form.username.id_for_label }}">{% t "Username" %}</label>{{ guard_form.username }}</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="field-label" for="{{ guard_form.password1.id_for_label }}">{% t "Password" %}</label>{{ guard_form.password1 }}</div>
+          <div><label class="field-label" for="{{ guard_form.password2.id_for_label }}">{% t "Confirm password" %}</label>{{ guard_form.password2 }}</div>
+        </div>
+        <div><label class="field-label" for="{{ guard_form.email.id_for_label }}">{% t "Email (optional)" %}</label>{{ guard_form.email }}</div>
+        <button type="submit" class="btn btn-fire btn-sm">{% t "Create guard account" %}</button>
       </form>
     </div>
   </section>
@@ -246,12 +248,9 @@
 {# ---------- Add-material dialog (app.js adds the row to the table) ---------- #}
 <dialog id="material-dialog" class="modal max-w-md">
   <form method="dialog" class="p-6 space-y-4" data-material-form data-api-url="{% url 'dashboards:api_add_hazard' site.id %}">
-    <div class="flex items-start gap-3">
-      <span class="icon-badge is-fire">{% icon "flask" %}</span>
-      <div>
-        <h3 class="text-lg font-semibold">{% t "Add a material" %}</h3>
-        <p class="text-sm text-muted">{% t "Firefighters see it with the next escalation." %}</p>
-      </div>
+    <div>
+      <h3 class="text-lg font-bold">{% t "Add a material" %}</h3>
+      <p class="text-sm text-muted">{% t "Firefighters see it with the next escalation." %}</p>
     </div>
     <div>
       <label class="field-label" for="m-name">{% t "Material" %}</label>
@@ -276,7 +275,7 @@
       </select>
     </div>
     <div class="flex justify-end gap-2 pt-2">
-      <button value="cancel" formnovalidate class="btn btn-outline">{% t "Cancel" %}</button>
+      <button value="cancel" formnovalidate class="btn btn-ghost">{% t "Cancel" %}</button>
       <button value="ok" class="btn btn-fire">{% t "Add" %}</button>
     </div>
   </form>

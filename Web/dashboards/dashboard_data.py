@@ -16,7 +16,6 @@ from django.utils import timezone
 
 from .models import (
     Alert,
-    AccountSetup,
     AuditEvent,
     Device,
     DeviceMaintenance,
@@ -33,6 +32,7 @@ from .models import (
     StationMembership,
 )
 from .permissions import ROLE_NAMES
+from . import verification_documents
 
 
 SITE_STATUS_LABELS = {
@@ -250,23 +250,17 @@ def device_maintenance_history(site_id, limit=20):
 
 
 def site_guard_access(site_id):
-    """Separate active guard memberships from invitations that still need setup."""
-    active = SiteMembership.objects.filter(
+    """List the guard accounts assigned to one site."""
+    guards = SiteMembership.objects.filter(
         site_id=site_id, role=SiteMembership.Role.GUARD,
     ).select_related("user").order_by("user__last_name", "user__first_name", "user__username")
-    pending = AccountSetup.objects.filter(
-        site_id=site_id,
-        role="Security guard",
-        accepted_at__isnull=True,
-        expires_at__gt=timezone.now(),
-    ).select_related("user").order_by("-created_at")
     return {
         "active": [
             {"name": membership.user.get_full_name() or membership.user.get_username(),
+             "username": membership.user.get_username(),
              "email": membership.user.email, "active": membership.user.is_active}
-            for membership in active
+            for membership in guards
         ],
-        "pending": [setup.user.email for setup in pending],
     }
 
 
@@ -285,6 +279,32 @@ def guard_monitoring_sites(user):
         _annotate_device_health(devices)
         result.append({
             "site": site,
+            "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
+            "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
+        })
+    return result
+
+
+def operator_monitoring_sites():
+    """Every approved owner site with its cameras and heat sensors.
+
+    Used by duty operators and station officers, who watch all owners' locations, so this
+    is not limited to one station's
+    area. Pending or rejected sites are left out because they are not live yet.
+    """
+    sites = Site.objects.filter(
+        verification_status=Site.VerificationStatus.APPROVED,
+    ).select_related("owner").prefetch_related(
+        Prefetch("devices", queryset=Device.objects.select_related("zone").order_by("identifier"))
+    ).order_by("name")
+    result = []
+    for site in sites:
+        devices = list(site.devices.all())
+        _annotate_device_health(devices)
+        owner = site.owner
+        result.append({
+            "site": site,
+            "owner_name": (owner.get_full_name() or owner.get_username()) if owner else "",
             "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
             "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
         })
@@ -315,23 +335,15 @@ def firefighter_service_station(user, site):
     return nearest if nearest.pk in station_ids else None
 
 
-def firefighter_monitoring_is_idle(station_ids):
-    """Require no active incident at any station assigned to this firefighter."""
-    return bool(station_ids) and not Incident.objects.filter(
-        station_id__in=station_ids,
-        status=Incident.Status.ACTIVE,
-    ).exists()
-
-
 def firefighter_monitoring_sites(user):
-    """List approved sites served by the firefighter, only while their stations are idle."""
-    station_ids = firefighter_monitoring_station_ids(user)
-    if not firefighter_monitoring_is_idle(station_ids):
-        return {"idle": False, "sites": []}
+    """List approved sites served by the firefighter's stations.
 
+    Cameras stay available at all times, even while the station has an active incident.
+    """
+    station_ids = firefighter_monitoring_station_ids(user)
     stations = list(FireStation.objects.all())
     if not station_ids or not stations:
-        return {"idle": False, "sites": []}
+        return []
     station_ids = set(station_ids)
     result = []
     site_query = Site.objects.filter(
@@ -353,7 +365,7 @@ def firefighter_monitoring_sites(user):
             "cameras": [device for device in devices if device.kind == Device.Kind.CAMERA],
             "heat_sensors": [device for device in devices if device.kind == Device.Kind.HEAT_SENSOR],
         })
-    return {"idle": True, "sites": result}
+    return result
 
 
 def zone_templates():
@@ -686,7 +698,11 @@ def station_analytics(station_id=None):
 
 
 def pending_verifications():
-    now = timezone.localtime()
+    """Pending requests for the admin panel, each with its submitted info and documents.
+
+    "info" and "documents" fill the dropdown the admin opens to check a request
+    before approving it (see verification_documents.py).
+    """
     return [
         {
             "id": request.pk,
@@ -694,8 +710,10 @@ def pending_verifications():
             "name": request.name,
             "detail": request.detail,
             "submitted": timezone.localtime(request.submitted_at).strftime("%d %b, %H:%M"),
+            "info": verification_documents.submitted_information(request),
+            "documents": verification_documents.documents_for(request),
         }
-        for request in SiteVerification.objects.filter(status=SiteVerification.Status.PENDING)
+        for request in verification_documents.pending_requests()
     ]
 
 
@@ -705,20 +723,10 @@ def users():
     result = []
     user_rows = list(get_user_model().objects.prefetch_related("groups", "fire_safety_sites").order_by("username"))
     user_ids = [user.pk for user in user_rows]
-    pending_setups = {}
-    for setup in AccountSetup.objects.filter(
-        user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
-    ).order_by("-created_at"):
-        pending_setups.setdefault(setup.user_id, setup)
     document_user_ids = set(
         OwnerProfile.objects.filter(user_id__in=user_ids)
         .exclude(verification_document="")
         .values_list("user_id", flat=True)
-    )
-    document_user_ids.update(
-        AccountSetup.objects.filter(
-            user_id__in=user_ids, accepted_at__isnull=True, expires_at__gt=timezone.now(),
-        ).exclude(verification_document="").values_list("user_id", flat=True)
     )
     station_by_user = {}
     for user_id, station_id in StationMembership.objects.filter(user_id__in=user_ids).order_by("id").values_list("user_id", "station_id"):
@@ -730,20 +738,19 @@ def users():
         guard_site_by_user.setdefault(user_id, site_id)
     for user in user_rows:
         group_names = [group.name for group in user.groups.all()]
-        setup = pending_setups.get(user.pk)
-        role = "Platform admin" if user.is_superuser else (
-            setup.role if setup else next((name for name in ROLE_NAMES if name in group_names), "—")
+        role = "Platform admin" if user.is_superuser else next(
+            (name for name in ROLE_NAMES if name in group_names), "—",
         )
         owned_sites = [site.name for site in user.fire_safety_sites.all()]
         site_label = f"{len(owned_sites)} sites" if len(owned_sites) > 1 else (owned_sites[0] if owned_sites else "—")
         result.append({
             "id": user.pk,
-            "name": user.get_full_name() or user.email or user.get_username(),
+            "name": user.get_full_name() or user.get_username(),
+            "username": user.get_username(),
             "email": user.email,
             "role": role,
             "site": site_label,
             "active": user.is_active,
-            "pending_setup": bool(setup),
             "has_document": user.pk in document_user_ids,
             "station_id": station_by_user.get(user.pk),
             "guard_site_id": guard_site_by_user.get(user.pk),

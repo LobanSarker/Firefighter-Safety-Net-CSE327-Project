@@ -7,7 +7,12 @@ language    reads the visitor's language choice (English or Bangla) from the "la
             translated strings from `js_strings` (printed by partials/i18n_script.html).
 
 navigation  numbers shown in the menu, e.g. how many alerts wait for a verdict.
+
+assets      whether pages load Tailwind from the internet (settings.TAILWIND_CDN) or from
+            the pre-built static/dashboards/css/tailwind.css (default; works offline).
 """
+from django.conf import settings
+
 from .models import Alert
 from .translations import DEFAULT_LANGUAGE, LANGUAGES, js_strings
 
@@ -34,3 +39,7 @@ def navigation(request):
         "open_alert_count": open_alert_count,
         "user_roles": user_roles,
     }
+
+
+def assets(request):
+    return {"tailwind_cdn": settings.TAILWIND_CDN}

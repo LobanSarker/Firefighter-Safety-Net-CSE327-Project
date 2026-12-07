@@ -93,6 +93,7 @@ TEMPLATES = [
                 # English / Bangla switch: adds `lang` and the JavaScript strings to every page.
                 "dashboards.context_processors.language",
                 "dashboards.context_processors.navigation",   # e.g. open-alert count in the menu
+                "dashboards.context_processors.assets",       # offline CSS or Tailwind CDN
             ],
             # Load our {% t %}, {% num %} and {% icon %} tags in every template without {% load %}.
             "builtins": ["dashboards.templatetags.lang_tags", "dashboards.templatetags.ui_tags"],
@@ -183,23 +184,16 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+
+# Pages use the pre-built dashboards/static/dashboards/css/tailwind.css, so they work with
+# no internet. Set TAILWIND_CDN=True in .env to load Tailwind from the internet instead
+# (handy while adding new Tailwind classes without rebuilding the CSS).
+TAILWIND_CDN = os.getenv("TAILWIND_CDN", "False").strip().lower() in {"1", "true", "yes", "on"}
 STATIC_ROOT = BASE_DIR / "staticfiles"
 # Supporting owner documents are served only through an authenticated admin view.
 MEDIA_ROOT = BASE_DIR / "private_uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# Email: development prints messages to the console; deployments use SMTP settings from env.
-EMAIL_BACKEND = os.getenv(
-    "EMAIL_BACKEND",
-    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
-)
-EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "25"))
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "False").strip().lower() in {"1", "true", "yes", "on"}
-EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").strip().lower() in {"1", "true", "yes", "on"}
-EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "webmaster@localhost")
-ACCOUNT_SETUP_TTL_HOURS = int(os.getenv("ACCOUNT_SETUP_TTL_HOURS", "48"))
+# Accounts: no emails are sent. The platform admin (or a station officer / site owner)
+# creates each account with a username and password, so no EMAIL_* settings are needed.

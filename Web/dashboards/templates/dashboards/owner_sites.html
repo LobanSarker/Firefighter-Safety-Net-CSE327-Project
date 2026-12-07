@@ -1,51 +1,41 @@
 {% extends "dashboards/base.html" %}
-{% comment %} Owner / manager: overview of all their sites (multi-site overview, slide 12).
-   Verified alerts are shown first, then one card per site.
-{% endcomment %}
+{% comment %} Owner / manager: one card per site they manage (multi-site overview). {% endcomment %}
 {% block title %}{% t "My sites" %} · Firefighter Safety Net{% endblock %}
-{% block kicker %}{% t "Owner / manager" %} · Abdul Karim{% endblock %}
+{% block kicker %}{% t "Owner / manager" %}{% endblock %}
 {% block heading %}{% t "My sites" %}{% endblock %}
-{% block subheading %}{% t "All your shops and warehouses in one place." %}{% endblock %}
 {% block header_actions %}
-  <a href="{% url 'dashboards:owner_add_site' %}" class="btn btn-fire">{% icon "plus" %}{% t "Add site" %}</a>
+  <a href="{% url 'dashboards:owner_add_site' %}" class="btn btn-fire btn-sm">{% t "+ Add site" %}</a>
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-
-  {% for a in site_alerts %}
-    {% include "dashboards/partials/owner_alert.html" %}
-  {% endfor %}
-  <p id="action-feedback" class="text-sm text-teal font-semibold hidden"></p>
-
-  <div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
-    {% for s in sites %}
-    <a href="{% url 'dashboards:owner_site_detail' s.id %}" class="card group block p-5 transition hover:border-fire/50 hover:shadow-md">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3 min-w-0">
-          <span class="icon-badge is-navy">{% icon "building" %}</span>
-          <div class="min-w-0">
-            <p class="text-xs font-medium text-muted">{% t s.type %}</p>
-            <h2 class="text-lg font-semibold truncate">{{ s.name }}</h2>
-            <p class="text-sm text-muted truncate">{{ s.address }}</p>
-          </div>
-        </div>
-        <span class="chip chip-dot {% if s.status == 'normal' %}chip-teal{% elif s.status == 'review' %}chip-amber{% else %}chip-fire{% endif %}">{% t s.status_label %}</span>
+<div class="grid md:grid-cols-2 2xl:grid-cols-3 gap-6">
+  {% for s in sites %}
+  <a href="{% url 'dashboards:owner_site_detail' s.id %}" class="block rounded-2xl border border-line bg-card p-5 hover:shadow-md transition">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-xs font-bold tracking-widest uppercase text-muted">{% t s.type %}</p>
+        <h2 class="text-xl font-bold">{{ s.name }}</h2>
+        <p class="text-sm text-muted">{{ s.address }}</p>
       </div>
-      <div class="grid grid-cols-3 gap-3 mt-5 text-sm">
-        <div class="stat"><span>{% t "Zones" %}</span><b>{% num s.zones|length %}</b></div>
-        <div class="stat"><span>{% t "Cameras" %}</span><b>{% num s.camera_count %}</b></div>
-        <div class="stat"><span>{% t "Heat sensors" %}</span><b>{% num s.sensor_count %}</b></div>
-      </div>
-      <p class="text-sm text-muted mt-4">{% t "{n} hazardous materials recorded" n=s.hazards|length %} · {% t "guard post" %}: {{ s.guard_post }}</p>
-      {# Warnings the owner should act on, then a link arrow #}
-      <div class="flex flex-wrap items-center gap-2 mt-4">
-        {% if s.offline_count %}<span class="chip chip-amber">{% icon "wifi-off" "h-3.5 w-3.5" %}{% t "{n} device offline" n=s.offline_count %}</span>{% endif %}
-        {% if s.hazards_overdue %}<span class="chip chip-amber">{% icon "alert" "h-3.5 w-3.5" %}{% t "Hazard profile not reviewed for {n} days" n=s.hazards_age_days %}</span>{% endif %}
-        <span class="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open" %}{% icon "arrow-right" "h-4 w-4 transition group-hover:translate-x-0.5" %}</span>
-      </div>
-    </a>
-    {% endfor %}
+      <span class="chip {% if s.status == 'normal' %}chip-teal{% elif s.status == 'review' %}chip-amber{% else %}chip-fire{% endif %}">{% t s.status_label %}</span>
+    </div>
+    <div class="grid grid-cols-3 gap-3 mt-5 text-sm">
+      <div class="stat"><span>{% t "Zones" %}</span><b>{% num s.zones|length %}</b></div>
+      <div class="stat"><span>{% t "Cameras" %}</span><b>{% num s.camera_count %}</b></div>
+      <div class="stat"><span>{% t "Heat sensors" %}</span><b>{% num s.sensor_count %}</b></div>
+    </div>
+    <p class="text-sm mt-4"><b>{% num s.hazards|length %}</b> {% t "hazardous materials recorded" %} · {% t "guard post:" %} {{ s.guard_post }}</p>
+    {% if s.offline_count or s.hazards_overdue %}
+    <div class="flex flex-wrap gap-2 mt-3">
+      {% if s.offline_count %}<span class="chip chip-amber">{% t "{n} device offline" n=s.offline_count %}</span>{% endif %}
+      {% if s.hazards_overdue %}<span class="chip chip-amber">{% t "Hazard profile not reviewed for {n} days" n=s.hazards_age_days %}</span>{% endif %}
+    </div>
+    {% endif %}
+  </a>
+  {% empty %}
+  <div class="rounded-2xl border border-line bg-card p-6 text-muted md:col-span-2">
+    {% t "No sites yet." %} <a class="text-fire font-semibold underline" href="{% url 'dashboards:owner_add_site' %}">{% t "Add your first site" %}</a>
   </div>
+  {% endfor %}
 </div>
 {% endblock %}
