@@ -107,11 +107,38 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 Set-Location .\Web
 python manage.py migrate
 python manage.py seed_demo_data
-python manage.py createsuperuser
+python manage.py setup_demo_accounts
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ and sign in with the superuser account. A superuser can inspect
+## Demo accounts
+
+`setup_demo_accounts` creates one login per role so the whole service can be shown from
+start to finish. The password for all of them is `demo1234`. The demo has three sides:
+**Firefighter Safety Net** (our company, which provides the service), **Karim Traders Ltd.**
+(a customer company that buys it for its sites) and **Lalbagh Fire Station** (which responds).
+
+| Username | Role | Organisation | Opens |
+| --- | --- | --- | --- |
+| `admin` | Platform admin | Firefighter Safety Net | Verifications and users |
+| `operator` | Duty operator | Firefighter Safety Net · Safety Control Room | Live alert queue |
+| `owner` | Owner / manager | Karim Traders Ltd. (customer) | My sites |
+| `guard` | Security guard | Karim Traders Ltd. (customer) | Guard alerts |
+| `officer` | Station officer | Lalbagh Fire Station | Dispatch board |
+| `firefighter` | Firefighter | Lalbagh Fire Station | Dispatch board |
+
+A suggested demo path: `owner` shows a site and its hazard profile → `operator` confirms
+an alert in the live queue → `guard` sees the 60-second countdown → `officer` assigns a
+team on the dispatch board → `firefighter` reads the briefing and posts an update →
+`admin` approves a new site.
+
+Running the command again repairs the accounts' roles and site/station links without
+changing existing passwords; add `--reset-passwords` to set all six back to `demo1234`.
+With `DEBUG=False` (a hosted demo) it also needs `--force`. Never use these accounts on a
+real deployment.
+
+Open http://127.0.0.1:8000/ and sign in with one of the demo accounts above. For your own
+administrator account, run `python manage.py createsuperuser`. A superuser can inspect
 every dashboard and administer memberships. For role-specific accounts, create regular
 users at `/django-admin/`, assign one of the groups created by `seed_demo_data`, and set
 site/station memberships:
