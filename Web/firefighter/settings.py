@@ -108,33 +108,34 @@ WSGI_APPLICATION = "firefighter.wsgi.application"
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 def database_config():
-    url = os.getenv("DATABASE_URL", "sqlite:///db.sqlite3")
+    """Build the PostgreSQL connection from DATABASE_URL in the repository-root .env.
+
+    Format: postgresql://USER:PASSWORD@HOST:PORT/DATABASE_NAME
+    PostgreSQL is the only supported database (locally, in CI and in production).
+    """
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        raise ImproperlyConfigured(
+            "DATABASE_URL is not set. Add a PostgreSQL URL to the repository-root .env, for example "
+            "DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter (see .env.example)."
+        )
     parsed = urlparse(url)
-    if parsed.scheme in {"sqlite", "sqlite3"}:
-        path = unquote(parsed.path or "")
-        if path in {"", "/", "/:memory:"}:
-            name = ":memory:" if path == "/:memory:" else BASE_DIR / "db.sqlite3"
-        else:
-            # Three-slash SQLite URLs such as sqlite:///db.sqlite3 are relative to Web/.
-            name = path.lstrip("/")
-            if not Path(name).is_absolute():
-                name = BASE_DIR / name
-        return {"ENGINE": "django.db.backends.sqlite3", "NAME": name}
-    if parsed.scheme in {"postgres", "postgresql"}:
-        config = {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": unquote(parsed.path.lstrip("/")),
-            "USER": unquote(parsed.username or ""),
-            "PASSWORD": unquote(parsed.password or ""),
-            "HOST": parsed.hostname or "localhost",
-            "PORT": str(parsed.port or "5432"),
-            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
-        }
-        sslmode = os.getenv("DB_SSLMODE", "")
-        if sslmode:
-            config["OPTIONS"] = {"sslmode": sslmode}
-        return config
-    raise ImproperlyConfigured("DATABASE_URL must use sqlite:/// or postgresql://.")
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ImproperlyConfigured("DATABASE_URL must be a PostgreSQL URL starting with postgresql://.")
+    config = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "localhost",
+        "PORT": str(parsed.port or "5432"),
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+    }
+    # "disable" for a server on this computer, "require" for a hosted database.
+    sslmode = os.getenv("DB_SSLMODE", "")
+    if sslmode:
+        config["OPTIONS"] = {"sslmode": sslmode}
+    return config
 
 
 DATABASES = {"default": database_config()}

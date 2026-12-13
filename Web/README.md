@@ -85,7 +85,19 @@ Rebuild the CSS before committing so offline still works.
 
 ## Local setup (PowerShell on Windows)
 
-Run these from the repository root:
+The project uses **PostgreSQL** everywhere (your computer, CI and production). Install
+PostgreSQL 17 first (`winget install PostgreSQL.PostgreSQL.17`, or the installer from
+postgresql.org), then create the project's database user and database once:
+
+```powershell
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE ROLE firefighter LOGIN PASSWORD 'choose-a-password' CREATEDB;"
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE DATABASE firefighter OWNER firefighter;"
+```
+
+`CREATEDB` lets `manage.py test` create its own temporary test database. Put the same
+password in `DATABASE_URL` in `.env` (see [Database configuration](#database-configuration)).
+
+Then run these from the repository root:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -124,15 +136,16 @@ records unless you explicitly pass `--force`.
 
 ## Database configuration
 
-SQLite at `Web/db.sqlite3` is the default for local demonstration. The connection comes from
-`DATABASE_URL` in the repository-root `.env`. PostgreSQL is supported; set for example:
+PostgreSQL is the only supported database. The connection comes from `DATABASE_URL` in the
+repository-root `.env`; the site refuses to start without it.
 
 ```dotenv
-DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter_safety
-DB_SSLMODE=require
+DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter
+# disable for PostgreSQL on your own computer, require for a hosted database
+DB_SSLMODE=disable
 ```
 
-The PostgreSQL driver is included in `requirements.txt`. Back up the database before
+The PostgreSQL driver (`psycopg`) is included in `requirements.txt`. Back up the database before
 applying production migrations or reseeding demonstration data.
 
 ## Deadline processing
@@ -224,7 +237,7 @@ role, sensor readings (`devices/readings.py`), and the folder structure itself
 ### Continuous integration
 
 GitHub Actions runs the same three commands on every push and pull request
-(`.github/workflows/ci.yml`), once on SQLite and once on PostgreSQL. A separate job loads the
+(`.github/workflows/ci.yml`) against a temporary PostgreSQL 17 server. A separate job loads the
 site with production settings (`DEBUG=False`) and runs `check --deploy` and `collectstatic`.
 Results appear as a check mark or red X next to each commit, with details on the repository's
 **Actions** tab.
