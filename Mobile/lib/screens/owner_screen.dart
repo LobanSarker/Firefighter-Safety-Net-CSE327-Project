@@ -1,0 +1,405 @@
+// Owner / manager: alerts at their sites, and each site's zones and hazards.
+import 'package:material_ui/material_ui.dart';
+
+import '../app_state.dart';
+import '../data.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'guard_screen.dart' show AlertSummaryTile;
+
+class OwnerHome extends StatelessWidget {
+  const OwnerHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final open = app.alerts.where((a) => a.status != AlertStatus.cancelled).length;
+    return RoleShell(
+      title: context.t('Owner / manager'),
+      subtitle: context.t('{n} sites', {'n': app.sites.length}),
+      accent: Palette.of(context).teal,
+      tabs: [
+        ShellTab('Alerts', Icons.notifications_outlined, const _OwnerAlertsTab(), badge: open),
+        const ShellTab('My sites', Icons.apartment_outlined, _SitesTab()),
+      ],
+    );
+  }
+}
+
+class _OwnerAlertsTab extends StatelessWidget {
+  const _OwnerAlertsTab();
+
+  Future<void> _escalate(BuildContext context, FireAlert alert) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(Icons.campaign_outlined, color: Palette.of(dialogContext).fire, size: 40),
+        title: Text(dialogContext.t('Emergency escalate?')),
+        content: Text(dialogContext.t('Skip the guard and send this to the fire station now.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.t('Go back')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(dialogContext.t('Send to fire station')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    context.appRead.ownerEscalate(alert);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = Palette.of(context);
+    final withGuard = app.guardAlerts;
+    final others = app.alerts.where((a) => a.status != AlertStatus.withGuard).toList();
+    final sent = app.alerts.where((a) => a.status == AlertStatus.sentToStation).length;
+    final falseAlarms = app.alerts.where((a) => a.status == AlertStatus.cancelled).length;
+    final calm = withGuard.isEmpty && sent == 0;
+
+    return ListView(
+      padding: pagePadding(context),
+      children: [
+        FadeIn(
+          index: 0,
+          child: HeroBanner(
+            colors: calm
+                ? [p.teal, const Color(0xFF0B3D39)]
+                : withGuard.isNotEmpty
+                    ? const [Color(0xFFD99A0B), Color(0xFF7A3E02)]
+                    : const [Color(0xFFE2541B), Color(0xFF7A1A05)],
+            icon: calm ? Icons.verified_user_outlined : Icons.notifications_active,
+            pulse: !calm,
+            title: calm
+                ? context.t('All your sites are safe')
+                : withGuard.isNotEmpty
+                    ? context.t('Your guard is checking an alert')
+                    : context.t('The fire station is responding'),
+            subtitle: context.t('Live status of your {n} sites', {'n': app.sites.length}),
+            stats: [
+              HeroStat(context.n(withGuard.length), context.t('Being checked')),
+              HeroStat(context.n(sent), context.t('Sent to station')),
+              HeroStat(context.n(falseAlarms), context.t('False alarms')),
+            ],
+          ),
+        ),
+        if (withGuard.isNotEmpty) SectionTitle(context.t('Being checked by your guard')),
+        AdaptiveGrid(
+          minItemWidth: 420,
+          children: [
+          for (var i = 0; i < withGuard.length; i++)
+          FadeIn(
+            index: i + 1,
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(context.t(withGuard[i].site),
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                              Text(context.t(withGuard[i].zone), style: TextStyle(color: p.muted)),
+                            ],
+                          ),
+                        ),
+                        CountdownRing(seconds: withGuard[i].secondsLeft, size: 56),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FireCam(
+                      camera: withGuard[i].camera,
+                      nearestCamera: withGuard[i].nearestCamera,
+                      temp: withGuard[i].temp,
+                      confidence: withGuard[i].confidence,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      context.t('If the guard does not answer in time, the fire station is told automatically.'),
+                      style: TextStyle(color: p.muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: () => _escalate(context, withGuard[i]),
+                        icon: const Icon(Icons.campaign_outlined),
+                        label: Text(context.t('Emergency escalate')),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          ],
+        ),
+        SectionTitle(context.t('Earlier')),
+        AdaptiveGrid(
+          minItemWidth: 380,
+          spacing: 8,
+          children: [
+            for (var i = 0; i < others.length; i++) FadeIn(index: i + 2, child: AlertSummaryTile(alert: others[i])),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SitesTab extends StatelessWidget {
+  const _SitesTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = Palette.of(context);
+    return ListView(
+      padding: pagePadding(context),
+      children: [
+        AdaptiveGrid(
+          minItemWidth: 380,
+          children: [
+            for (var i = 0; i < app.sites.length; i++) FadeIn(index: i, child: _SiteCard(site: app.sites[i])),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          context.t('The ring shows how many zones are critical points (camera + heat sensor).'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: p.muted, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+class _SiteCard extends StatelessWidget {
+  const _SiteCard({required this.site});
+  final Site site;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = Palette.of(context);
+    final critical = site.zones.where((z) => z.critical).length;
+    final hottest = _hottest(site);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => SiteScreen(siteId: site.id)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  RiskRing(
+                    value: critical / site.zones.length,
+                    color: p.fire,
+                    center: '${context.n(critical)}/${context.n(site.zones.length)}',
+                    label: context.t('critical'),
+                    size: 74,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        siteStatus(context, app, site),
+                        const SizedBox(height: 6),
+                        Text(context.t(site.name), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        Text('${context.t(site.type)} · ${context.t(site.address)}',
+                            style: TextStyle(color: p.muted, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: p.muted),
+                ],
+              ),
+              if (hottest != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(Icons.thermostat, size: 16, color: tempColor(p, hottest.temp)),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        context.t('Hottest: {zone}', {'zone': context.t(hottest.name)}),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: p.muted),
+                      ),
+                    ),
+                    Text('${context.n(hottest.temp!)} °C',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: tempColor(p, hottest.temp))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                HeatBar(temp: hottest.temp),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Zone? _hottest(Site s) => s.zones.where((z) => z.temp != null).fold<Zone?>(
+      null,
+      (best, z) => best == null || z.temp! > best.temp! ? z : best,
+    );
+
+/// "Fire reported", "Alert with guard" or "All normal", from the site's alerts.
+Widget siteStatus(BuildContext context, AppState app, Site s) {
+  final p = Palette.of(context);
+  final siteAlerts = app.alerts.where((a) => a.siteId == s.id);
+  if (siteAlerts.any((a) => a.status == AlertStatus.sentToStation)) {
+    return Pill(context.t('Fire reported'), p.fire, icon: Icons.local_fire_department);
+  }
+  if (siteAlerts.any((a) => a.status == AlertStatus.withGuard)) {
+    return Pill(context.t('Alert with guard'), p.amber, icon: Icons.timer_outlined);
+  }
+  return Pill(context.t('All normal'), p.teal, icon: Icons.check_circle_outline);
+}
+
+class SiteScreen extends StatelessWidget {
+  const SiteScreen({super.key, required this.siteId});
+  final int siteId;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final p = Palette.of(context);
+    final s = app.siteById(siteId);
+    if (s == null) return const Scaffold();
+    final zones = [...s.zones]..sort((a, b) => b.total.compareTo(a.total));
+    final critical = s.zones.where((z) => z.critical).length;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t(s.name))),
+      body: ListView(
+          padding: pagePadding(context),
+          children: [
+            FadeIn(
+              index: 0,
+              child: HeroBanner(
+                colors: const [Color(0xFF26282F), Color(0xFF0E0F12)],
+                icon: Icons.apartment,
+                top: Padding(padding: const EdgeInsets.only(bottom: 6), child: siteStatus(context, app, s)),
+                title: context.t(s.name),
+                subtitle: '${context.t(s.type)} · ${context.t(s.address)}',
+                stats: [
+                  HeroStat(context.n(s.zones.length), context.t('Zones')),
+                  HeroStat(context.n(critical), context.t('Critical points')),
+                  HeroStat(context.n(s.hazards.length), context.t('Hazards')),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TwoColumn(
+              left: [
+            FadeIn(
+              index: 1,
+              child: Panel(
+                title: context.t('Zones and risk scores'),
+                icon: Icons.analytics_outlined,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      context.t('Each zone is scored 1 to 3 for ignition (I), fuel (F), people (P) and value (V). '
+                          'High scores become critical points with a camera.'),
+                      style: TextStyle(color: p.muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final z in zones)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(z.critical ? Icons.videocam : Icons.thermostat,
+                                    size: 18, color: z.critical ? p.fire : p.muted),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(context.t(z.name), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                ),
+                                if (z.temp != null)
+                                  Text('${context.n(z.temp!)} °C  ',
+                                      style: TextStyle(
+                                          fontSize: 12, fontWeight: FontWeight.w700, color: tempColor(p, z.temp))),
+                                Text('${context.n(z.total)}/${context.n(12)}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w900, color: z.critical ? p.fire : p.ink)),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ScoreBar(score: z.total, color: z.critical ? p.fire : p.teal),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                for (final (k, v) in [
+                                  ('I', z.ignition),
+                                  ('F', z.fuel),
+                                  ('P', z.people),
+                                  ('V', z.value),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Pill('$k ${context.n(v)}', v == 3 ? p.fire : p.muted),
+                                  ),
+                                const Spacer(),
+                                Text(
+                                  context.t(z.critical ? 'Camera + heat' : 'Heat sensor'),
+                                  style: TextStyle(fontSize: 11, color: z.critical ? p.fire : p.muted),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+              ],
+              right: [
+            FadeIn(
+              index: 2,
+              child: Panel(
+                title: context.t('Hazardous materials'),
+                icon: Icons.warning_amber_rounded,
+                child: Column(
+                  children: [
+                    for (final h in s.hazards)
+                      HazardTile(material: h.material, quantity: h.quantity, zone: h.zone, hazardClass: h.hazardClass),
+                  ],
+                ),
+              ),
+            ),
+              ],
+            ),
+            const SizedBox(height: 24),
+          ],
+      ),
+    );
+  }
+}
