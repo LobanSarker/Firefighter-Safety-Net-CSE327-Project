@@ -24,7 +24,8 @@ from dashboards.models import (
     SiteVerification,
     Zone,
 )
-from dashboards.permissions import ROLE_NAMES
+from dashboards.core.roles import ROLE_NAMES
+from dashboards.sites.rules import is_critical_zone
 
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "demo_data.json"
@@ -152,7 +153,10 @@ class Command(BaseCommand):
                         "last_seen": now if not zone.offline else None,
                     },
                 )
-                if zone.ignition + zone.fuel + zone.people + zone.value >= data["critical_total"] or zone.fuel == 3:
+                if is_critical_zone(
+                    ignition=zone.ignition, fuel=zone.fuel, people=zone.people, value=zone.value,
+                    threshold=data["critical_total"],
+                ):
                     Device.objects.update_or_create(
                         demo_key=f"camera:{source['id']}:{index}",
                         defaults={

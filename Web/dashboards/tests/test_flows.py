@@ -15,7 +15,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import (
+from ..models import (
     Alert,
     AuditEvent,
     Device,

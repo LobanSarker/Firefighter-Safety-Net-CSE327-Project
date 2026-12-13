@@ -23,7 +23,15 @@ copy, are stored in `DemoDataset` rows.
 
 Unauthenticated dashboard requests go to sign-in. Dashboard views and write endpoints check
 role membership; site and station records are scoped to the user's memberships. Database
-writes use transactional services and create audit events.
+writes go through each feature's `actions.py`, run in a transaction, and create audit events.
+
+## Code layout
+
+The `dashboards` app is split into feature folders (`accounts/`, `sites/`, `devices/`,
+`alerts/`, `incidents/`, `monitoring/`, `admin_panel/`, `public/`) plus shared helpers in
+`core/`. Every feature uses the same file names (`views.py`, `api.py`, `actions.py`,
+`queries.py`, `rules.py`, `forms.py`). See [`dashboards/README.md`](dashboards/README.md)
+for the "where to find things" map, the request flow, and where sensor hardware plugs in.
 
 ## Write API
 
@@ -207,9 +215,11 @@ python manage.py makemigrations --check --dry-run
 python manage.py test dashboards
 ```
 
-The tests cover the alert and deadline state transitions, incident/hazard creation, station
-assignment boundaries, site verification, login/role enforcement, API methods, and site
-submission persistence.
+The tests live in `dashboards/tests/`, one file per area. They cover the alert and deadline
+state transitions, incident/hazard creation, station assignment boundaries, site verification,
+login/role enforcement, API methods, site submission persistence, end-to-end flows for each
+role, sensor readings (`devices/readings.py`), and the folder structure itself
+(`test_architecture.py`).
 
 ### Continuous integration
 
@@ -222,7 +232,8 @@ Results appear as a check mark or red X next to each commit, with details on the
 ## Integration boundary
 
 This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
-verifications, and audit history. It does not yet connect to physical sensors or cameras,
+verifications, and audit history. It does not yet connect to physical sensors or cameras
+(they will report through `dashboards/devices/readings.py`),
 run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
 external fire-service system. Camera URLs can be configured for browser playback, but a
 separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,

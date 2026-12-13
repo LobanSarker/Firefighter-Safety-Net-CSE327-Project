@@ -18,7 +18,7 @@ const rowsBody = document.getElementById("zone-rows");
 const rowTemplate = document.getElementById("zone-row-template");
 const FACTORS = ["ignition", "fuel", "people", "value"];
 
-// Same risk rule as dashboard_data.recommend(): total >= 9, or fuel and hazard at 3 -> camera + heat.
+// Same risk rule as sites/rules.py is_critical_zone(): total >= 9, or fuel and hazard at 3 -> camera + heat.
 function isCritical(scores) {
   const total = FACTORS.reduce((sum, f) => sum + scores[f], 0);
   return { total, critical: total >= CRITICAL_TOTAL || scores.fuel === 3 };
@@ -112,7 +112,7 @@ function update() {
   const ownCameras = document.getElementById("s-cameras").value === "own";
   const boards = Math.ceil((ownCameras ? zones : heatOnly) / SENSORS_PER_BOARD);
 
-  // Same line items as dashboard_data.hardware_estimate() / slide 18.
+  // Same line items as sites/rules.py hardware_estimate() / slide 18.
   const lines = zones === 0 ? [] : [
     ownCameras
       ? { label: t("Heat sensor for camera zones × {n}", { n: cameras }), cost: cameras * PRICES.heat_sensor }

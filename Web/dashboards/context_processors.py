@@ -13,7 +13,8 @@ assets      whether pages load Tailwind from the internet (settings.TAILWIND_CDN
 """
 from django.conf import settings
 
-from .models import Alert
+from .alerts.queries import open_alert_count
+from .core.roles import Role
 from .translations import DEFAULT_LANGUAGE, LANGUAGES, js_strings
 
 
@@ -30,13 +31,13 @@ def language(request):
 def navigation(request):
     """Expose only the menu data each request needs; do not load the full alert queue."""
     user_roles = []
-    open_alert_count = 0
+    pending = 0
     if request.user.is_authenticated:
         user_roles = list(request.user.groups.values_list("name", flat=True))
-        if request.user.is_superuser or {"Platform admin", "Duty operator"}.intersection(user_roles):
-            open_alert_count = Alert.objects.filter(status=Alert.Status.PENDING).count()
+        if request.user.is_superuser or {Role.PLATFORM_ADMIN, Role.DUTY_OPERATOR}.intersection(user_roles):
+            pending = open_alert_count()
     return {
-        "open_alert_count": open_alert_count,
+        "open_alert_count": pending,
         "user_roles": user_roles,
     }
 
