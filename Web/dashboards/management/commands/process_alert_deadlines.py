@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from dashboards.services import process_alert_deadlines
+from dashboards.alerts.deadlines import process_alert_deadlines
 
 
 class Command(BaseCommand):

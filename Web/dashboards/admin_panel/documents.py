@@ -24,7 +24,8 @@ from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Device, FireStation, OwnerProfile, SiteVerification
+from ..core.display import display_name
+from ..models import Device, FireStation, OwnerProfile, SiteVerification
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +92,7 @@ STATION_DOCUMENTS = [
 
 
 # ---------------------------------------------------------------------------
-# Public helpers used by dashboard_data.py and views.py
+# Public helpers used by admin_panel/queries.py and admin_panel/views.py
 # ---------------------------------------------------------------------------
 
 def submitted_information(request):
@@ -209,7 +210,7 @@ def _detail_value(detail, key):
 def _owner_name(request):
     owner = request.site.owner if request.site_id and request.site else None
     if owner:
-        return owner.get_full_name() or owner.get_username()
+        return display_name(owner)
     return _detail_value(request.detail, "owner") or "Not provided"
 
 

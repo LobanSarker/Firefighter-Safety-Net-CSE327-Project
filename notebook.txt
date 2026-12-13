@@ -1,0 +1,145 @@
+FIREFIGHTER SAFETY NET - DEMO ACCOUNTS NOTEBOOK
+================================================
+
+What this is
+------------
+A quick guide for setting up and using the six demo logins that show how
+Firefighter Safety Net works from start to finish.
+
+The demo has three sides:
+
+  1. Firefighter Safety Net  - OUR company, the service provider.
+                               We approve customers and run the Safety Control Room.
+  2. Karim Traders Ltd.      - A CUSTOMER company that pays for our service.
+                               It owns the monitored sites and employs the guard.
+  3. Lalbagh Fire Station    - The FIRE SERVICE that responds when a fire is real.
+
+
+DEMO LOGINS (ID / PASSWORD)
+---------------------------
+Password for ALL demo accounts:  demo1234
+
+  Username      Password   Role              Organisation                       Lands on
+  ----------    --------   ---------------   --------------------------------   ------------------------
+  admin         demo1234   Platform admin    Firefighter Safety Net             Verifications and users
+  operator      demo1234   Duty operator     Firefighter Safety Net             Live alert queue
+                                             (Safety Control Room)
+  owner         demo1234   Owner / manager   Karim Traders Ltd. (customer)      My sites
+  guard         demo1234   Security guard    Karim Traders Ltd. (customer)      Guard alerts
+  officer       demo1234   Station officer   Lalbagh Fire Station               Dispatch board
+  firefighter   demo1234   Firefighter       Lalbagh Fire Station               Dispatch board
+
+Sign in at:  http://127.0.0.1:8000/login/
+Every role uses the same sign-in page; the site opens the right dashboard by itself.
+
+Demo sites owned by Karim Traders Ltd.:
+  - Karim General Store      (Moulvibazar, Old Dhaka)
+  - Karim Traders Godown     (Chawkbazar, Old Dhaka)
+  - Sunrise School (sample)  (Road 7, Dhanmondi, Dhaka)
+
+
+SETTING UP ON A NEW COMPUTER (Windows, PowerShell)
+--------------------------------------------------
+The project uses PostgreSQL only (no SQLite).
+
+1. Install PostgreSQL 17
+     winget install PostgreSQL.PostgreSQL.17
+   (or the installer from postgresql.org; remember the "postgres" password you choose)
+
+2. Create the project's database user and database (once):
+     & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE ROLE firefighter LOGIN PASSWORD 'choose-a-password' CREATEDB;"
+     & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE DATABASE firefighter OWNER firefighter;"
+
+3. From the repository root, set up Python and the .env file:
+     py -3 -m venv .venv
+     .\.venv\Scripts\Activate.ps1
+     python -m pip install -r .\requirements.txt
+     Copy-Item .env.example .env
+   Then open .env and set:
+     DATABASE_URL=postgresql://firefighter:choose-a-password@localhost:5432/firefighter
+     DB_SSLMODE=disable
+     SECRET_KEY=<any long random text>
+
+4. Build the database, load the demo, create the demo logins, start the site:
+     Set-Location .\Web
+     python manage.py migrate
+     python manage.py seed_demo_data
+     python manage.py setup_demo_accounts
+     python manage.py runserver
+
+5. Open http://127.0.0.1:8000/ and sign in with any login from the table above.
+
+6. (Optional) For the 30-second and 60-second timers to fire by themselves, keep this
+   running in a second PowerShell window (inside Web/):
+     while ($true) { python manage.py process_alert_deadlines; Start-Sleep -Seconds 2 }
+
+
+SUGGESTED DEMO WALKTHROUGH
+--------------------------
+Use a private/incognito window per account, or sign out between steps.
+
+  Step 1  owner        Customer view. "My sites" shows the three sites. Open one to see
+                       zones, the camera + heat sensor plan, live temperatures and the
+                       hazard profile (chemicals stored in each zone).
+  Step 2  operator     Our Safety Control Room. The live alert queue shows each alert with
+                       zone, temperature and severity. Choose Confirm fire, Monitor,
+                       False alarm or Escalate within 30 seconds.
+  Step 3  guard        After "Confirm fire", the guard at the customer's site sees a
+                       60-second countdown. "Cancel false alarm" only if sure there is no fire.
+  Step 4  officer      If nobody cancels (or someone escalates), the incident opens on the
+                       fire station's dispatch board: map, hazard chips, assign a team,
+                       and later close the incident with its outcome.
+  Step 5  firefighter  Reads the hazard briefing for the assigned site and posts
+                       timestamped updates that teammates can acknowledge.
+  Step 6  admin        Our platform admin approves or rejects new sites and fire stations
+                       (a rejection needs a reason) and manages users and roles.
+
+Each role also has a monitoring page with the site's cameras and heat sensors.
+
+
+USEFUL COMMANDS
+---------------
+Run these inside the Web/ folder.
+
+  python manage.py setup_demo_accounts
+      Creates any missing demo account and repairs roles, sites and station links.
+      Existing passwords are NOT changed.
+
+  python manage.py setup_demo_accounts --reset-passwords
+      Same as above, and sets all six passwords back to demo1234
+      (use this if someone changed a demo password).
+
+  python manage.py seed_demo_data
+      Restores the demo sites, zones, alerts and incidents to their starting state.
+
+  python manage.py setup_demo_accounts --force
+      Needed only on a hosted demo server running with DEBUG=False.
+
+  python manage.py createsuperuser
+      Creates your OWN administrator account (use a real, strong password).
+
+
+IMPORTANT NOTES
+---------------
+- demo1234 is public. NEVER create these demo accounts on a real deployment that holds
+  real customer data. The command refuses to run with DEBUG=False unless you add --force.
+- The real database passwords are only in the .env file at the repository root
+  (DATABASE_URL and POSTGRES_SUPERUSER_PASSWORD). Never commit .env or share it.
+- To change the customer company or people's names, edit the top of:
+    Web/dashboards/management/commands/setup_demo_accounts.py
+  and run "python manage.py setup_demo_accounts" again.
+- The same information is in Web/README.md, section "Demo accounts".
+
+
+TROUBLESHOOTING
+---------------
+  "DATABASE_URL is not set"            -> .env is missing or has no DATABASE_URL line (see step 3).
+  "password authentication failed"     -> the password in DATABASE_URL does not match the one used
+                                          in CREATE ROLE (step 2).
+  "connection refused" on port 5432    -> PostgreSQL is not running. Start the Windows service
+                                          "postgresql-x64-17" (Services app, or:
+                                          Start-Service postgresql-x64-17 as administrator).
+  "The demo station and sites are      -> run "python manage.py seed_demo_data" first,
+   missing"                               then setup_demo_accounts again.
+  A demo login says wrong password     -> python manage.py setup_demo_accounts --reset-passwords
+  Pages say "Demo dataset ... missing" -> run "python manage.py seed_demo_data".

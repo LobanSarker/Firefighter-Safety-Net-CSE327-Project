@@ -23,7 +23,15 @@ copy, are stored in `DemoDataset` rows.
 
 Unauthenticated dashboard requests go to sign-in. Dashboard views and write endpoints check
 role membership; site and station records are scoped to the user's memberships. Database
-writes use transactional services and create audit events.
+writes go through each feature's `actions.py`, run in a transaction, and create audit events.
+
+## Code layout
+
+The `dashboards` app is split into feature folders (`accounts/`, `sites/`, `devices/`,
+`alerts/`, `incidents/`, `monitoring/`, `admin_panel/`, `public/`) plus shared helpers in
+`core/`. Every feature uses the same file names (`views.py`, `api.py`, `actions.py`,
+`queries.py`, `rules.py`, `forms.py`). See [`dashboards/README.md`](dashboards/README.md)
+for the "where to find things" map, the request flow, and where sensor hardware plugs in.
 
 ## Write API
 
@@ -77,7 +85,19 @@ Rebuild the CSS before committing so offline still works.
 
 ## Local setup (PowerShell on Windows)
 
-Run these from the repository root:
+The project uses **PostgreSQL** everywhere (your computer, CI and production). Install
+PostgreSQL 17 first (`winget install PostgreSQL.PostgreSQL.17`, or the installer from
+postgresql.org), then create the project's database user and database once:
+
+```powershell
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE ROLE firefighter LOGIN PASSWORD 'choose-a-password' CREATEDB;"
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -c "CREATE DATABASE firefighter OWNER firefighter;"
+```
+
+`CREATEDB` lets `manage.py test` create its own temporary test database. Put the same
+password in `DATABASE_URL` in `.env` (see [Database configuration](#database-configuration)).
+
+Then run these from the repository root:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -87,11 +107,38 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 Set-Location .\Web
 python manage.py migrate
 python manage.py seed_demo_data
-python manage.py createsuperuser
+python manage.py setup_demo_accounts
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/ and sign in with the superuser account. A superuser can inspect
+## Demo accounts
+
+`setup_demo_accounts` creates one login per role so the whole service can be shown from
+start to finish. The password for all of them is `demo1234`. The demo has three sides:
+**Firefighter Safety Net** (our company, which provides the service), **Karim Traders Ltd.**
+(a customer company that buys it for its sites) and **Lalbagh Fire Station** (which responds).
+
+| Username | Role | Organisation | Opens |
+| --- | --- | --- | --- |
+| `admin` | Platform admin | Firefighter Safety Net | Verifications and users |
+| `operator` | Duty operator | Firefighter Safety Net · Safety Control Room | Live alert queue |
+| `owner` | Owner / manager | Karim Traders Ltd. (customer) | My sites |
+| `guard` | Security guard | Karim Traders Ltd. (customer) | Guard alerts |
+| `officer` | Station officer | Lalbagh Fire Station | Dispatch board |
+| `firefighter` | Firefighter | Lalbagh Fire Station | Dispatch board |
+
+A suggested demo path: `owner` shows a site and its hazard profile → `operator` confirms
+an alert in the live queue → `guard` sees the 60-second countdown → `officer` assigns a
+team on the dispatch board → `firefighter` reads the briefing and posts an update →
+`admin` approves a new site.
+
+Running the command again repairs the accounts' roles and site/station links without
+changing existing passwords; add `--reset-passwords` to set all six back to `demo1234`.
+With `DEBUG=False` (a hosted demo) it also needs `--force`. Never use these accounts on a
+real deployment.
+
+Open http://127.0.0.1:8000/ and sign in with one of the demo accounts above. For your own
+administrator account, run `python manage.py createsuperuser`. A superuser can inspect
 every dashboard and administer memberships. For role-specific accounts, create regular
 users at `/django-admin/`, assign one of the groups created by `seed_demo_data`, and set
 site/station memberships:
@@ -116,15 +163,16 @@ records unless you explicitly pass `--force`.
 
 ## Database configuration
 
-SQLite at `Web/db.sqlite3` is the default for local demonstration. The connection comes from
-`DATABASE_URL` in the repository-root `.env`. PostgreSQL is supported; set for example:
+PostgreSQL is the only supported database. The connection comes from `DATABASE_URL` in the
+repository-root `.env`; the site refuses to start without it.
 
 ```dotenv
-DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter_safety
-DB_SSLMODE=require
+DATABASE_URL=postgresql://firefighter:password@localhost:5432/firefighter
+# disable for PostgreSQL on your own computer, require for a hosted database
+DB_SSLMODE=disable
 ```
 
-The PostgreSQL driver is included in `requirements.txt`. Back up the database before
+The PostgreSQL driver (`psycopg`) is included in `requirements.txt`. Back up the database before
 applying production migrations or reseeding demonstration data.
 
 ## Deadline processing
@@ -207,14 +255,16 @@ python manage.py makemigrations --check --dry-run
 python manage.py test dashboards
 ```
 
-The tests cover the alert and deadline state transitions, incident/hazard creation, station
-assignment boundaries, site verification, login/role enforcement, API methods, and site
-submission persistence.
+The tests live in `dashboards/tests/`, one file per area. They cover the alert and deadline
+state transitions, incident/hazard creation, station assignment boundaries, site verification,
+login/role enforcement, API methods, site submission persistence, end-to-end flows for each
+role, sensor readings (`devices/readings.py`), and the folder structure itself
+(`test_architecture.py`).
 
 ### Continuous integration
 
 GitHub Actions runs the same three commands on every push and pull request
-(`.github/workflows/ci.yml`), once on SQLite and once on PostgreSQL. A separate job loads the
+(`.github/workflows/ci.yml`) against a temporary PostgreSQL 17 server. A separate job loads the
 site with production settings (`DEBUG=False`) and runs `check --deploy` and `collectstatic`.
 Results appear as a check mark or red X next to each commit, with details on the repository's
 **Actions** tab.
@@ -222,7 +272,8 @@ Results appear as a check mark or red X next to each commit, with details on the
 ## Integration boundary
 
 This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
-verifications, and audit history. It does not yet connect to physical sensors or cameras,
+verifications, and audit history. It does not yet connect to physical sensors or cameras
+(they will report through `dashboards/devices/readings.py`),
 run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
 external fire-service system. Camera URLs can be configured for browser playback, but a
 separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,

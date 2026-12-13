@@ -2,7 +2,7 @@
 #
 # Runs on every push and every pull request. Two jobs run side by side:
 #   1. "tests"        - system check, missing-migration check and the Django test suite,
-#                       once on SQLite (local development) and once on PostgreSQL (production).
+#                       on PostgreSQL (the only database the project uses).
 #   2. "deploy-check" - loads the site with production settings (DEBUG off) and confirms
 #                       Django's deployment checklist and collectstatic both succeed.
 # A red X on a commit or pull request means one of these steps failed; open the run on the
@@ -31,17 +31,11 @@ env:
 
 jobs:
   tests:
-    name: Tests (${{ matrix.database }})
+    name: Tests (PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    strategy:
-      # Let the other database finish even if one fails, so both results are visible.
-      fail-fast: false
-      matrix:
-        database: [sqlite, postgres]
-
-    # A throwaway PostgreSQL server for the "postgres" run (the SQLite run ignores it).
+    # A throwaway PostgreSQL server that exists only for this run.
     services:
       postgres:
         image: postgres:17
@@ -68,9 +62,9 @@ jobs:
       # empty test database, so no real data is ever touched.
       DEBUG: "True"
       SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
-      # Pick the database for this matrix run. SSL is off because the CI server is local.
-      DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql://firefighter:firefighter@localhost:5432/firefighter' || 'sqlite:///db.sqlite3' }}
-      DB_SSLMODE: ${{ matrix.database == 'postgres' && 'disable' || '' }}
+      # The throwaway server above. SSL is off because it runs on the same machine.
+      DATABASE_URL: postgresql://firefighter:firefighter@localhost:5432/firefighter
+      DB_SSLMODE: disable
 
     steps:
       - name: Check out the code
@@ -114,7 +108,8 @@ jobs:
       DEBUG: "False"
       SECRET_KEY: ci-only-dummy-production-key-0123456789abcdefghijklmnopqrstuvwxyz
       ALLOWED_HOSTS: example.com
-      DATABASE_URL: sqlite:///db.sqlite3
+      # Settings need a PostgreSQL URL to load. These two checks never connect to it.
+      DATABASE_URL: postgresql://firefighter:unused@localhost:5432/firefighter
 
     steps:
       - name: Check out the code
