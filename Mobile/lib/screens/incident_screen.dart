@@ -1,6 +1,7 @@
 // One incident: header with time/distance, route, briefing (hazards), teams,
 // and the update timeline.
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data.dart';
@@ -29,6 +30,19 @@ class _IncidentScreenState extends State<IncidentScreen> {
   void dispose() {
     _update.dispose();
     super.dispose();
+  }
+
+  /// Opens Google Maps with driving directions to the incident.
+  Future<void> _navigate(Incident incident) async {
+    final url = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${incident.lat},${incident.lng}&travelmode=driving',
+    );
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tRead('Could not open the map.'))),
+      );
+    }
   }
 
   void _send(Incident incident) {
@@ -137,6 +151,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
     final teams = app.teamsFor(incident);
     final km = distanceKm(station.lat, station.lng, incident.lat, incident.lng);
     final kmText = double.parse(km.toStringAsFixed(1));
+    final myTeamOnIt = app.myTeam != null && teams.any((t) => t.name == app.myTeam);
+    final acknowledged = app.myTeam != null && incident.acknowledgedBy.contains(app.myTeam);
 
     return Scaffold(
       appBar: AppBar(title: Text(context.t('Incident #{id}', {'id': incident.id}))),
@@ -178,8 +194,84 @@ class _IncidentScreenState extends State<IncidentScreen> {
             ),
             const SizedBox(height: 12),
 
+            // ---- Firefighter: confirm the briefing was read ----
+            if (myTeamOnIt && !incident.closed) ...[
+              FadeIn(
+                index: 1,
+                child: acknowledged
+                    ? Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: p.teal.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_circle, color: p.teal, size: 28),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                context.t('{team} has read the briefing.', {'team': context.t(app.myTeam!)}),
+                                style: TextStyle(color: p.teal, fontWeight: FontWeight.w800, fontSize: 16),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Card(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: p.fire, width: 2),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.campaign, color: p.fire, size: 30),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      context.t('{team} is sent here', {'team': context.t(app.myTeam!)}),
+                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(context.t('Read the hazards below, then tap the button so the station knows.'),
+                                  style: TextStyle(color: p.muted)),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 58,
+                                child: FilledButton.icon(
+                                  onPressed: () => context.appRead.acknowledge(incident),
+                                  icon: const Icon(Icons.check_circle, size: 26),
+                                  label: Text(context.t('I have read it'),
+                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
             TwoColumn(
               left: [
+            // ---- Live snapshot ----
+            FadeIn(
+              index: 1,
+              child: Panel(
+                title: context.t('Live snapshot'),
+                icon: Icons.videocam_outlined,
+                child: FireCam(camera: incident.camera, temp: incident.temp, confidence: incident.confidence),
+              ),
+            ),
             FadeIn(
               index: 1,
               child: Panel(
@@ -251,6 +343,18 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     const SizedBox(height: 8),
                     Text(context.t('Reported by: {source}', {'source': context.t(incident.source)}),
                         style: TextStyle(color: p.muted, fontSize: 12)),
+                    if (!incident.closed) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: p.navy),
+                          onPressed: () => _navigate(incident),
+                          icon: const Icon(Icons.navigation),
+                          label: Text(context.t('Navigate in Google Maps')),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -303,6 +407,20 @@ class _IncidentScreenState extends State<IncidentScreen> {
             ),
               ],
               right: [
+            // ---- Floor plan ----
+            FadeIn(
+              index: 2,
+              child: Panel(
+                title: context.t('Floor plan'),
+                icon: Icons.map_outlined,
+                child: FloorPlan(
+                  fireZone: incident.zone,
+                  zones: [incident.zone, ...incident.hazards.map((h) => h.zone)],
+                  hazardZones: {for (final h in incident.hazards) h.zone},
+                  exits: incident.exits,
+                ),
+              ),
+            ),
             FadeIn(
               index: 2,
               child: Panel(

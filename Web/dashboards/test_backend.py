@@ -316,6 +316,63 @@ class AuthorizationAndApiTests(TestCase):
         self.assertEqual(site.devices.filter(kind=Device.Kind.HEAT_SENSOR).count(), 1)
         self.assertEqual(site.verification_requests.get().status, SiteVerification.Status.PENDING)
 
+    def test_operator_can_sound_local_alarm_without_changing_the_verdict(self):
+        self.site.relay_address = "192.168.1.50"
+        self.site.save()
+        self.client.force_login(self.operator)
+        response = self.client.post(
+            reverse("dashboards:api_alert_action", args=[self.alert.pk]),
+            data=json.dumps({"action": "trigger_alarm"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.alert.refresh_from_db()
+        self.assertEqual(self.alert.status, Alert.Status.PENDING)
+        event = AuditEvent.objects.get(alert=self.alert, action="alarm_triggered")
+        self.assertEqual(event.details["relay"], "192.168.1.50")
+
+    def test_owner_cannot_sound_local_alarm(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("dashboards:api_alert_action", args=[self.alert.pk]),
+            data=json.dumps({"action": "trigger_alarm"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AuditEvent.objects.filter(action="alarm_triggered").exists())
+
+    def test_site_submission_saves_floor_plan_and_relay(self):
+        self.client.force_login(self.owner)
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            plan = SimpleUploadedFile("plan.png", b"\x89PNG fake image bytes", content_type="image/png")
+            response = self.client.post(reverse("dashboards:api_create_site"), {
+                "name": "Planned Site", "site_type": "Warehouse", "camera_setup": "kit",
+                "address": "Dhaka", "guard_post": "Gate", "lat": "23.72", "lng": "90.39",
+                "relay_address": "10.0.0.7", "alarm_location": "Near the stairs",
+                "zones": json.dumps([{"name": "Store", "ignition": 1, "fuel": 1, "people": 1, "value": 1}]),
+                "floor_plan": plan,
+            })
+            self.assertEqual(response.status_code, 201, response.content)
+            site = Site.objects.get(name="Planned Site")
+            self.assertEqual(site.relay_address, "10.0.0.7")
+            self.assertTrue(site.floor_plan.name.endswith(".png"))
+            # The owner can open it; another owner cannot.
+            url = reverse("dashboards:site_floor_plan", args=[site.pk])
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.client.force_login(self.other_owner)
+            self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_site_submission_rejects_unsupported_floor_plan(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("dashboards:api_create_site"), {
+            "name": "Bad Plan", "site_type": "Warehouse", "camera_setup": "kit",
+            "address": "Dhaka", "lat": "23.72", "lng": "90.39",
+            "zones": json.dumps([{"name": "Store", "ignition": 1, "fuel": 1, "people": 1, "value": 1}]),
+            "floor_plan": SimpleUploadedFile("plan.exe", b"MZ", content_type="application/octet-stream"),
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Site.objects.filter(name="Bad Plan").exists())
+
     def test_superuser_role_change_is_saved_and_audited(self):
         target = get_user_model().objects.create_user(
             "new-officer", email="new-officer@example.test", password="safe-pass",

@@ -5,10 +5,11 @@ import 'dart:math' as math;
 enum Role { guard, officer, firefighter, owner }
 
 class DemoUser {
-  const DemoUser(this.username, this.label, this.role);
+  const DemoUser(this.username, this.label, this.role, {this.team});
   final String username;
   final String label; // shown under the screen title, translated
   final Role role;
+  final String? team; // firefighters belong to one team
 }
 
 const demoPassword = 'demo1234';
@@ -16,7 +17,7 @@ const demoPassword = 'demo1234';
 const demoUsers = <DemoUser>[
   DemoUser('guard', 'Security guard', Role.guard),
   DemoUser('officer', 'Station officer', Role.officer),
-  DemoUser('firefighter', 'Firefighter', Role.firefighter),
+  DemoUser('firefighter', 'Firefighter', Role.firefighter, team: 'Team A'),
   DemoUser('owner', 'Owner / manager', Role.owner),
 ];
 
@@ -39,7 +40,7 @@ class Hazard {
 }
 
 class Site {
-  const Site({
+  Site({
     required this.id,
     required this.name,
     required this.type,
@@ -49,13 +50,30 @@ class Site {
     required this.lng,
     required this.zones,
     required this.hazards,
+    required this.reviewedAt,
   });
   final int id;
   final String name, type, address, guardPost;
   final double lat, lng;
   final List<Zone> zones;
-  final List<Hazard> hazards;
+  final List<Hazard> hazards; // the owner can add to this
+  DateTime reviewedAt; // when the owner last checked the hazard list
+
+  int get reviewedDaysAgo => DateTime.now().difference(reviewedAt).inDays;
+  bool get reviewOverdue => reviewedDaysAgo > 90;
 }
+
+/// The hazard classes an owner can pick from (same as the admin's catalogue).
+const hazardClasses = [
+  'Flammable liquid',
+  'Flammable gas',
+  'Flammable solid',
+  'Oxidizer',
+  'Corrosive',
+  'Toxic',
+  'Water-reactive',
+  'Ordinary goods',
+];
 
 enum AlertStatus { withGuard, sentToStation, cancelled }
 
@@ -115,10 +133,17 @@ class Incident {
     required this.exits,
     required this.lat,
     required this.lng,
+    required this.temp,
+    this.camera,
+    this.confidence,
     List<IncidentUpdate>? updates,
   }) : updates = updates ?? [];
 
   final double lat, lng;
+  final double temp; // latest temperature at the fire
+  final String? camera; // camera that saw it, if any
+  final double? confidence; // AI confidence, if a camera saw it
+  final Set<String> acknowledgedBy = {}; // teams that confirmed the briefing
 
   final int id;
   final String site, type, zone, severity, source, exits;
@@ -161,13 +186,16 @@ List<double> trendSeries(double temp, String trend) {
   return [for (var i = 0; i <= 10; i++) temp - rate * (10 - i) / 2 + math.sin(i * 1.7) * 0.6];
 }
 
-const sampleSites = <Site>[
+List<Site> sampleSites() {
+  final now = DateTime.now();
+  return [
   Site(
     id: 1,
     name: 'Sunrise School (sample)',
     type: 'School',
     address: 'Road 7, Dhanmondi, Dhaka',
     guardPost: 'Main gate',
+    reviewedAt: now.subtract(const Duration(days: 103)),
     lat: 23.7465,
     lng: 90.376,
     zones: [
@@ -197,6 +225,7 @@ const sampleSites = <Site>[
     type: 'Warehouse',
     address: 'Chawkbazar, Old Dhaka',
     guardPost: 'Loading bay gate',
+    reviewedAt: now.subtract(const Duration(days: 21)),
     lat: 23.7178,
     lng: 90.3967,
     zones: [
@@ -220,6 +249,7 @@ const sampleSites = <Site>[
     type: 'Grocery store',
     address: 'Moulvibazar, Old Dhaka',
     guardPost: 'Front shutter',
+    reviewedAt: now.subtract(const Duration(days: 64)),
     lat: 23.716,
     lng: 90.402,
     zones: [
@@ -236,7 +266,8 @@ const sampleSites = <Site>[
       Hazard('Aerosol sprays', 'Flammable gas', '~150 cans', 'Back storeroom (oil, aerosols, matches)'),
     ],
   ),
-];
+  ];
+}
 
 List<FireAlert> sampleAlerts() => [
       FireAlert(
@@ -307,6 +338,9 @@ List<Incident> sampleIncidents() {
       startedAt: now.subtract(const Duration(minutes: 6)),
       source: 'Control room confirmed',
       exits: 'Loading bay gate (south), side door (east)',
+      temp: 118.0,
+      camera: 'CAM-CHEM-01',
+      confidence: 0.94,
       lat: 23.7178,
       lng: 90.3967,
       hazards: const [
@@ -329,6 +363,7 @@ List<Incident> sampleIncidents() {
       startedAt: now.subtract(const Duration(minutes: 14)),
       source: 'Guard did not respond in 60 s',
       exits: 'Front stairs (Bangabazar lane), roof door',
+      temp: 64.0,
       lat: 23.7226,
       lng: 90.4105,
       hazards: const [
@@ -345,6 +380,9 @@ List<Incident> sampleIncidents() {
       startedAt: now.subtract(const Duration(minutes: 21)),
       source: 'Control room confirmed',
       exits: 'Main gate (north), truck ramp (west)',
+      temp: 58.5,
+      camera: 'CAM-ZONEB-01',
+      confidence: 0.77,
       lat: 23.7105,
       lng: 90.3815,
       hazards: const [
@@ -361,6 +399,9 @@ List<Incident> sampleIncidents() {
       startedAt: now.subtract(const Duration(minutes: 1)),
       source: 'Owner pressed Emergency escalate',
       exits: 'Shutter on Islambagh Road only',
+      temp: 96.0,
+      camera: 'CAM-STORE-01',
+      confidence: 0.9,
       lat: 23.7152,
       lng: 90.3832,
       hazards: const [

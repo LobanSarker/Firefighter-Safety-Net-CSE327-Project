@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Files people upload (floor plans, owner documents): private, never commit
+Web/private_uploads/

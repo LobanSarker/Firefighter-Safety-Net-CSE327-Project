@@ -37,6 +37,7 @@ from .services import (
     mark_hazards_reviewed,
     review_site,
     submit_site,
+    trigger_local_alarm,
 )
 from .translations import LANGUAGES
 
@@ -346,6 +347,23 @@ def invite_firefighter(request):
     else:
         messages.success(request, f"Firefighter setup email sent to {email} for {station.name}.")
     return redirect("dashboards:dispatch")
+
+
+@role_required("Owner / manager", "Duty operator", "Station officer", "Firefighter", "Platform admin")
+def site_floor_plan(request, site_id):
+    """Show a site's floor plan to its owner, the control room, fire crews and admins."""
+    site = get_object_or_404(Site, pk=site_id)
+    is_owner_only = not has_role(request.user, "Duty operator", "Station officer", "Firefighter", "Platform admin")
+    if is_owner_only and not can_manage_site(request.user, site):
+        raise PermissionDenied("This floor plan belongs to another owner.")
+    if not site.floor_plan:
+        raise Http404("No floor plan was uploaded for this site.")
+    try:
+        plan = site.floor_plan.open("rb")
+    except (OSError, ValueError) as exc:
+        logger.warning("Floor plan for site %s is unavailable: %s", site_id, exc)
+        raise Http404("The floor plan is unavailable.") from exc
+    return FileResponse(plan, filename=Path(site.floor_plan.name).name)
 
 
 @role_required("Platform admin")
@@ -680,7 +698,7 @@ def admin_panel(request):
 
 @api_post("Owner / manager")
 def api_create_site(request):
-    form = SiteSubmissionForm(request.POST)
+    form = SiteSubmissionForm(request.POST, request.FILES)
     if not form.is_valid():
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     values = form.cleaned_data
@@ -689,6 +707,8 @@ def api_create_site(request):
             request.user,
             name=values["name"], site_type=values["site_type"], camera_setup=values["camera_setup"], address=values["address"],
             guard_post=values["guard_post"], lat=values["lat"], lng=values["lng"], zones=values["zones"],
+            floor_plan=values["floor_plan"], relay_address=values["relay_address"],
+            alarm_location=values["alarm_location"],
         )
     except ValidationError as exc:
         return _api_error(_validation_message(exc))
@@ -707,11 +727,14 @@ def api_alert_action(request, alert_id):
         elif action == "cancel":
             if not has_role(request.user, "Security guard") or not alert.site_id or not can_guard_site(request.user, alert.site):
                 raise PermissionDenied
-        elif action in ("confirm", "monitor", "false_alarm", "escalate", "override"):
+        elif action in ("confirm", "monitor", "false_alarm", "escalate", "override", "trigger_alarm"):
             if not has_role(request.user, "Duty operator"):
                 raise PermissionDenied
         else:
             return _api_error("Unknown alert action.")
+        if action == "trigger_alarm":
+            updated = trigger_local_alarm(alert.pk, request.user)
+            return JsonResponse({"id": updated.pk, "status": updated.status, "message": "Alarm command logged."})
         updated = apply_alert_action(alert.pk, action, request.user)
     except ValidationError as exc:
         return _api_error(_validation_message(exc))

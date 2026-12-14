@@ -862,12 +862,33 @@ BANGLA = {
     "{name} approved and now live.": "{name} অনুমোদিত হয়েছে এবং এখন চালু।",
     "{name} rejected.": "{name} বাতিল করা হয়েছে।",
     "{n} km": "{n} কিমি",
+    # Floor plan, alarm relay and local alarm (proposal FR1, FR5)
+    "Alarm relay IP address": "অ্যালার্ম রিলের আইপি ঠিকানা",
+    "optional": "ঐচ্ছিক",
+    "e.g. 192.168.1.50": "যেমন ১৯২.১৬৮.১.৫০",
+    "Where the alarm is mounted": "অ্যালার্ম কোথায় লাগানো",
+    "e.g. Ground floor, near the stairs": "যেমন নিচতলা, সিঁড়ির পাশে",
+    "PNG, JPG or PDF, up to 5 MB": "PNG, JPG বা PDF, সর্বোচ্চ ৫ MB",
+    "Firefighters see it in their briefing, so they know the layout before they go in.": "ফায়ারফাইটাররা ব্রিফিংয়ে এটি দেখেন, তাই ঢোকার আগেই ভেতরের নকশা জানেন।",
+    "Alarm relay": "অ্যালার্ম রিলে",
+    "Alarm location": "অ্যালার্মের অবস্থান",
+    "Not added": "যোগ করা হয়নি",
+    "Open floor plan (PDF)": "ফ্লোর প্ল্যান খুলুন (PDF)",
+    "No floor plan uploaded yet": "এখনো কোনো ফ্লোর প্ল্যান আপলোড হয়নি",
+    "No floor plan uploaded": "ফ্লোর প্ল্যান আপলোড হয়নি",
+    "Local alarm at the site": "সাইটের স্থানীয় অ্যালার্ম",
+    "Relay": "রিলে",
+    "No relay registered for this site yet": "এই সাইটের জন্য এখনো কোনো রিলে নিবন্ধিত হয়নি",
+    "Alarm sounded at {time}": "অ্যালার্ম বেজেছে {time}-এ",
+    "Sound local alarm": "স্থানীয় অ্যালার্ম বাজান",
+    "Alarm command logged for the site's IP relay.": "সাইটের আইপি রিলের জন্য অ্যালার্ম কমান্ড রেকর্ড হয়েছে।",
 }
 
 # Texts used by JavaScript (app.js, dispatch.js, add_site.js). Only these are sent to
 # the browser, translated, by context_processors.language.
 JS_STRINGS = [
     # app.js
+    "Alarm command logged for the site's IP relay.",
     "s", "time up", "(demo)", "done", "today", "incident opened",
     "Device online", "Device offline", "Device stale", "Update acknowledged.",
     "Offline briefing cache is ready for this browser tab.",

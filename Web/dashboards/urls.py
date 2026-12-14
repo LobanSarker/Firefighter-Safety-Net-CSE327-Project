@@ -39,6 +39,7 @@ urlpatterns = [
     path("owner/sites/<int:site_id>/camera-stream/", views.configure_camera_stream, name="configure_camera_stream"),
     path("owner/sites/<int:site_id>/maintenance/", views.log_device_maintenance, name="log_device_maintenance"),
     path("owner/sites/<int:site_id>/sensor-readings/", views.api_site_sensor_readings, name="api_site_sensor_readings"),
+    path("sites/<int:site_id>/floor-plan/", views.site_floor_plan, name="site_floor_plan"),
 
     # Platform admin
     path("admin-panel/", views.admin_panel, name="admin_panel"),

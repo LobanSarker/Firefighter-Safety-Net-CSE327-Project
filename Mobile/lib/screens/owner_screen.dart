@@ -220,7 +220,15 @@ class _SiteCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        siteStatus(context, app, site),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            siteStatus(context, app, site),
+                            if (site.reviewOverdue)
+                              Pill(context.t('Check hazard list'), p.amber, icon: Icons.history),
+                          ],
+                        ),
                         const SizedBox(height: 6),
                         Text(context.t(site.name), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                         Text('${context.t(site.type)} · ${context.t(site.address)}',
@@ -387,8 +395,44 @@ class SiteScreen extends StatelessWidget {
               child: Panel(
                 title: context.t('Hazardous materials'),
                 icon: Icons.warning_amber_rounded,
+                trailing: FilledButton.tonalIcon(
+                  onPressed: () => showAddHazard(context, s),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(context.t('Add')),
+                ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // 90-day review reminder (proposal user story 2).
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: (s.reviewOverdue ? p.amber : p.teal).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(s.reviewOverdue ? Icons.history : Icons.verified_outlined,
+                              color: s.reviewOverdue ? p.amber : p.teal),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              s.reviewOverdue
+                                  ? context.t('Not checked for {n} days. Please check this list.', {'n': s.reviewedDaysAgo})
+                                  : context.t('Checked {n} days ago. Firefighters get this list with every alert.',
+                                      {'n': s.reviewedDaysAgo}),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          if (s.reviewOverdue)
+                            TextButton(
+                              onPressed: () => context.appRead.markReviewed(s),
+                              child: Text(context.t('It is correct')),
+                            ),
+                        ],
+                      ),
+                    ),
                     for (final h in s.hazards)
                       HazardTile(material: h.material, quantity: h.quantity, zone: h.zone, hazardClass: h.hazardClass),
                   ],
@@ -402,4 +446,98 @@ class SiteScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bottom sheet where the owner adds one hazardous material to a site.
+Future<void> showAddHazard(BuildContext context, Site site) async {
+  final material = TextEditingController();
+  final quantity = TextEditingController();
+  var hazardClass = hazardClasses.first;
+  var zone = site.zones.first.name;
+  String? error;
+
+  final hazard = await showModalBottomSheet<Hazard>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (sheetContext, setSheet) => Padding(
+        // Lift the sheet above the keyboard.
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(sheetContext).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(sheetContext.t('Add hazardous material'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: material,
+              decoration: InputDecoration(labelText: sheetContext.t('What is it? (e.g. Diesel)')),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: hazardClass,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: sheetContext.t('Type of danger')),
+              items: [
+                for (final c in hazardClasses)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Row(children: [
+                      Icon(hazardIcon(c), size: 18, color: hazardColor(Palette.of(sheetContext), c)),
+                      const SizedBox(width: 8),
+                      Text(sheetContext.t(c)),
+                    ]),
+                  ),
+              ],
+              onChanged: (v) => setSheet(() => hazardClass = v ?? hazardClass),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: quantity,
+              decoration: InputDecoration(labelText: sheetContext.t('How much? (e.g. 20 L, 3 cylinders)')),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: zone,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: sheetContext.t('Where is it kept?')),
+              items: [
+                for (final z in site.zones) DropdownMenuItem(value: z.name, child: Text(sheetContext.t(z.name))),
+              ],
+              onChanged: (v) => setSheet(() => zone = v ?? zone),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: TextStyle(color: Palette.of(sheetContext).fire)),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 50,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.save_outlined),
+                label: Text(sheetContext.t('Save')),
+                onPressed: () {
+                  if (material.text.trim().isEmpty || quantity.text.trim().isEmpty) {
+                    setSheet(() => error = sheetContext.tRead('Fill in what it is and how much.'));
+                    return;
+                  }
+                  Navigator.pop(
+                    sheetContext,
+                    Hazard(material.text.trim(), hazardClass, quantity.text.trim(), zone),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (hazard == null || !context.mounted) return;
+  context.appRead.addHazard(site, hazard);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(context.tRead('Saved. Firefighters will see it with the next alert.'))),
+  );
 }

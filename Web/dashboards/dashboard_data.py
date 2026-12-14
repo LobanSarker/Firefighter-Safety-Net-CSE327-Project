@@ -96,6 +96,15 @@ def hardware_estimate(zones, price_book, sensors_per_board):
     return {"items": items, "total": sum(line["total"] for line in items)}
 
 
+def _floor_plan_url(site):
+    """Link to the permission-checked floor plan view, or "" when none was uploaded."""
+    if site is None or not site.floor_plan:
+        return ""
+    from django.urls import reverse
+
+    return reverse("dashboards:site_floor_plan", args=[site.pk])
+
+
 def _site_dict(site, threshold, price_book, sensors_per_board):
     zones = [
         {
@@ -141,6 +150,10 @@ def _site_dict(site, threshold, price_book, sensors_per_board):
         "hazards_overdue": age_days > 90,
         "zones": zones,
         "hazards": hazards,
+        "floor_plan_url": _floor_plan_url(site),
+        "floor_plan_is_pdf": site.floor_plan.name.lower().endswith(".pdf") if site.floor_plan else False,
+        "relay_address": site.relay_address,
+        "alarm_location": site.alarm_location,
         "camera_count": sum(1 for zone in zones if zone["critical"]),
         "sensor_count": len(zones),
         "offline_count": sum(1 for zone in zones if zone["offline"]),
@@ -397,6 +410,8 @@ def _alert_dict(alert, now):
         "verdict_by": alert.verdict_label or (alert.verdict_by.get_full_name() if alert.verdict_by_id else "Operator"),
         "verdict_at": timezone.localtime(alert.updated_at).strftime("%H:%M:%S"),
         "note": alert.note,
+        "relay_address": alert.site.relay_address if alert.site_id else "",
+        "alarm_location": alert.site.alarm_location if alert.site_id else "",
     }
 
 
@@ -410,7 +425,13 @@ def alerts():
 
 def alert(alert_id):
     row = Alert.objects.select_related("site", "verdict_by").filter(pk=alert_id).first()
-    return _alert_dict(row, timezone.now()) if row is not None else None
+    if row is None:
+        return None
+    result = _alert_dict(row, timezone.now())
+    # When the operator last sounded the site's local alarm for this alert, if ever.
+    sent = AuditEvent.objects.filter(alert=row, action="alarm_triggered").order_by("-created_at").first()
+    result["alarm_sent_at"] = timezone.localtime(sent.created_at).strftime("%H:%M:%S") if sent else ""
+    return result
 
 
 def alerts_for_site(site_id):
@@ -529,6 +550,9 @@ def incidents(station_id=None, user=None):
             "updates": updates,
             "created_at": timezone.localtime(incident.created_at),
             "exits": incident.exits,
+            "floor_plan_url": _floor_plan_url(incident.site) if incident.site_id else "",
+            "floor_plan_is_pdf": bool(incident.site_id and incident.site.floor_plan
+                                      and incident.site.floor_plan.name.lower().endswith(".pdf")),
             "distance_km": distance_km(incident.station.lat, incident.station.lng, incident.lat, incident.lng),
         })
     return sorted(result, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["distance_km"]))

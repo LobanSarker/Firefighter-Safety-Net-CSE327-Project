@@ -21,7 +21,7 @@ class StationHome extends StatelessWidget {
       accent: Palette.of(context).navy,
       tabs: [
         ShellTab('Incidents', Icons.local_fire_department_outlined, const _IncidentsTab(),
-            badge: app.activeIncidents.length),
+            badge: app.visibleIncidents.length),
         const ShellTab('Teams', Icons.groups_outlined, _TeamsTab()),
       ],
     );
@@ -34,15 +34,35 @@ class _IncidentsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final active = app.activeIncidents;
-    final closed = app.incidents.where((i) => i.closed).toList();
+    final team = app.myTeam; // null for the station officer
+    final active = app.visibleIncidents;
+    final closed = team == null ? app.incidents.where((i) => i.closed).toList() : <Incident>[];
     final free = app.teams.where((t) => t.incidentId == null).toList();
+    final waiting = active.where((i) => team != null && !i.acknowledgedBy.contains(team)).length;
     return ListView(
       padding: pagePadding(context),
       children: [
         FadeIn(
           index: 0,
-          child: HeroBanner(
+          child: team != null
+              ? HeroBanner(
+                  colors: active.isEmpty
+                      ? const [Color(0xFF2E5A88), Color(0xFF14233A)]
+                      : const [Color(0xFFE2541B), Color(0xFF7A1A05)],
+                  icon: Icons.fire_truck,
+                  pulse: waiting > 0,
+                  title: active.isEmpty
+                      ? context.t('{team}: no assignment', {'team': context.t(team)})
+                      : context.t('{team}: you are needed', {'team': context.t(team)}),
+                  subtitle: active.isEmpty
+                      ? context.t('Stay ready. Your assignment will appear here.')
+                      : context.t('Open the briefing and tap “I have read it”.'),
+                  stats: [
+                    HeroStat(context.n(active.length), context.t('Assignments')),
+                    HeroStat(context.n(waiting), context.t('Not read yet')),
+                  ],
+                )
+              : HeroBanner(
             colors: const [Color(0xFF2E5A88), Color(0xFF14233A)],
             icon: Icons.fire_truck,
             pulse: active.isNotEmpty,
@@ -53,10 +73,10 @@ class _IncidentsTab extends StatelessWidget {
               HeroStat(context.n(app.teams.length - free.length), context.t('Teams out')),
               HeroStat(context.n(free.fold<int>(0, (n, t) => n + t.members)), context.t('Ready')),
             ],
-          ),
+                ),
         ),
         const SizedBox(height: 16),
-        if (active.isEmpty)
+        if (active.isEmpty && team == null)
           EmptyState(
             icon: Icons.check_circle_outline,
             title: context.t('No active incidents'),
@@ -176,6 +196,12 @@ class _IncidentCard extends StatelessWidget {
                             ),
                         ],
                       ),
+                      if (!incident.closed && app.myTeam != null) ...[
+                        const SizedBox(height: 10),
+                        incident.acknowledgedBy.contains(app.myTeam)
+                            ? Pill(context.t('Briefing read'), p.teal, icon: Icons.check_circle)
+                            : Pill(context.t('New: open the briefing'), p.fire, icon: Icons.priority_high, solid: true),
+                      ],
                       if (!incident.closed) ...[
                         const SizedBox(height: 10),
                         Container(

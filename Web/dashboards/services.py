@@ -156,8 +156,36 @@ def apply_alert_action(alert_id, action, actor):
 
 
 @transaction.atomic
-def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, lat, lng, zones):
+def trigger_local_alarm(alert_id, actor):
+    """Record an operator's command to sound the site's local alarm (proposal FR5).
+
+    The command is logged with the relay address so the hardware module can act
+    on it. The alert's status does not change: the alarm warns people on site,
+    it is not a verdict.
+    """
+    alert = Alert.objects.select_for_update().select_related("site").get(pk=alert_id)
+    if not alert.site_id:
+        raise ValidationError("This alert is not linked to a registered site.")
+    if alert.status in (Alert.Status.FALSE_ALARM, Alert.Status.CANCELLED):
+        raise ValidationError("This alert was marked as a false alarm, so the alarm was not sounded.")
+    AuditEvent.objects.create(
+        actor=actor,
+        site=alert.site,
+        alert=alert,
+        action="alarm_triggered",
+        from_status=alert.status,
+        to_status=alert.status,
+        details={"label": "Local alarm triggered", "relay": alert.site.relay_address},
+    )
+    return alert
+
+
+@transaction.atomic
+def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, lat, lng, zones,
+                floor_plan=None, relay_address="", alarm_location=""):
     site = Site.objects.create(
+        relay_address=relay_address,
+        alarm_location=alarm_location,
         owner=owner,
         name=name,
         site_type=site_type,
@@ -170,6 +198,8 @@ def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, la
         verification_status=Site.VerificationStatus.PENDING,
         hazards_reviewed=timezone.localdate(),
     )
+    if floor_plan:
+        site.floor_plan.save(floor_plan.name, floor_plan, save=True)
     for zone_data in zones:
         zone = Zone.objects.create(site=site, **zone_data)
         Device.objects.create(site=site, zone=zone, identifier=f"HS-{site.pk}-{zone.pk}", kind=Device.Kind.HEAT_SENSOR)

@@ -20,13 +20,14 @@ class AppState extends ChangeNotifier {
   bool bangla = false;
   DemoUser? user;
 
-  final List<Site> sites = sampleSites;
+  late List<Site> sites;
   late List<FireAlert> alerts;
   late List<Incident> incidents;
   late List<Team> teams;
   int _nextIncidentId = 600;
 
   void _load() {
+    sites = sampleSites();
     alerts = sampleAlerts();
     incidents = sampleIncidents();
     teams = sampleTeams();
@@ -140,9 +141,25 @@ class AppState extends ChangeNotifier {
         exits: site?.guardPost ?? '',
         lat: site?.lat ?? station.lat,
         lng: site?.lng ?? station.lng,
+        temp: a.temp,
+        camera: a.camera,
+        confidence: a.confidence,
         hazards: site?.hazards.where((h) => h.zone == a.zone).toList() ?? const [],
       ),
     );
+  }
+
+  // ---------- Owner: hazard profile ----------
+
+  void addHazard(Site site, Hazard hazard) {
+    site.hazards.add(hazard);
+    site.reviewedAt = DateTime.now(); // adding to the list counts as checking it
+    notifyListeners();
+  }
+
+  void markReviewed(Site site) {
+    site.reviewedAt = DateTime.now();
+    notifyListeners();
   }
 
   // ---------- Incidents ----------
@@ -158,6 +175,24 @@ class AppState extends ChangeNotifier {
 
   List<Team> teamsFor(Incident i) => teams.where((t) => t.incidentId == i.id).toList();
 
+  /// The team of the signed-in firefighter, or null for everyone else.
+  String? get myTeam => user?.team;
+
+  /// Officers see every incident; a firefighter sees only the ones their team is sent to.
+  List<Incident> get visibleIncidents {
+    final team = myTeam;
+    if (team == null) return activeIncidents;
+    return activeIncidents.where((i) => teamsFor(i).any((t) => t.name == team)).toList();
+  }
+
+  void acknowledge(Incident incident) {
+    final team = myTeam;
+    if (team == null || incident.acknowledgedBy.contains(team)) return;
+    incident.acknowledgedBy.add(team);
+    incident.updates.insert(0, IncidentUpdate(_clock(), team, 'Briefing received. On our way.'));
+    notifyListeners();
+  }
+
   void assignTeams(Incident incident, Set<String> names) {
     for (final t in teams) {
       if (names.contains(t.name)) {
@@ -172,7 +207,7 @@ class AppState extends ChangeNotifier {
   }
 
   void postUpdate(Incident incident, String text) {
-    incident.updates.insert(0, IncidentUpdate(_clock(), user?.label ?? '', text));
+    incident.updates.insert(0, IncidentUpdate(_clock(), myTeam ?? user?.label ?? '', text));
     notifyListeners();
   }
 

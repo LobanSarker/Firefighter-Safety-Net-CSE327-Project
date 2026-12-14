@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -275,6 +276,29 @@ class SiteSubmissionForm(forms.Form):
     lat = forms.FloatField(min_value=-90, max_value=90)
     lng = forms.FloatField(min_value=-180, max_value=180)
     zones = forms.CharField(widget=forms.HiddenInput())
+    relay_address = forms.CharField(max_length=120, required=False)
+    alarm_location = forms.CharField(max_length=160, required=False)
+    floor_plan = forms.FileField(required=False)
+
+    FLOOR_PLAN_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+    FLOOR_PLAN_MAX_BYTES = 5 * 1024 * 1024
+
+    def clean_relay_address(self):
+        value = self.cleaned_data["relay_address"].strip()
+        # An IPv4/IPv6 address or a host name, optionally with a port.
+        if value and not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]+", value):
+            raise forms.ValidationError("Enter the relay's IP address, for example 192.168.1.50.")
+        return value
+
+    def clean_floor_plan(self):
+        upload = self.cleaned_data.get("floor_plan")
+        if not upload:
+            return None
+        if Path(upload.name).suffix.lower() not in self.FLOOR_PLAN_TYPES:
+            raise forms.ValidationError("The floor plan must be a PNG, JPG, WEBP or PDF file.")
+        if upload.size > self.FLOOR_PLAN_MAX_BYTES:
+            raise forms.ValidationError("The floor plan must be 5 MB or smaller.")
+        return upload
 
     def clean_zones(self):
         raw = self.cleaned_data["zones"]

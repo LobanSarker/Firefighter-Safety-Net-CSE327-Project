@@ -224,6 +224,7 @@ const ACTION_MESSAGES = {
   escalate: "Incident opened at the nearest station with the hazard profile attached.",
   override: "Override saved. Incident opened at the nearest station.",
   owner_escalate: "Emergency escalation saved as an incident at the nearest station.",
+  trigger_alarm: "Alarm command logged for the site's IP relay.",
 };
 
 document.querySelectorAll("[data-action]").forEach((btn) => {
