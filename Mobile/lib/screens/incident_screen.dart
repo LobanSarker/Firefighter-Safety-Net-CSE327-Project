@@ -31,12 +31,17 @@ class _IncidentScreenState extends State<IncidentScreen> {
     super.dispose();
   }
 
-  void _send(Incident incident) {
+  Future<void> _send(Incident incident) async {
     final text = _update.text.trim();
     if (text.isEmpty) return;
-    context.appRead.postUpdate(incident, text);
-    _update.clear();
     FocusScope.of(context).unfocus();
+    final error = await context.appRead.postUpdate(incident, text);
+    if (!mounted) return;
+    if (error == null) {
+      _update.clear(); // keep the text when sending failed, so it can be sent again
+    } else {
+      showMessage(context, error);
+    }
   }
 
   Future<void> _assign(Incident incident) async {
@@ -93,7 +98,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    app.assignTeams(incident, result);
+    final error = await app.assignTeams(incident, result);
+    if (error != null && mounted) showMessage(context, error);
   }
 
   Future<void> _close(Incident incident) async {
@@ -123,7 +129,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
       ),
     );
     if (outcome == null || !mounted) return;
-    context.appRead.closeIncident(incident, outcome);
+    final error = await context.appRead.closeIncident(incident, outcome);
+    if (!mounted) return;
+    if (error != null) {
+      showMessage(context, error);
+      return;
+    }
     Navigator.of(context).pop();
   }
 
@@ -135,7 +146,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
     if (incident == null) return const Scaffold();
     final officer = app.user?.role == Role.officer;
     final teams = app.teamsFor(incident);
-    final km = distanceKm(station.lat, station.lng, incident.lat, incident.lng);
+    final km = distanceKm(app.station.lat, app.station.lng, incident.lat, incident.lng);
     final kmText = double.parse(km.toStringAsFixed(1));
 
     return Scaffold(
@@ -223,7 +234,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(context.t(station.name), style: TextStyle(color: p.muted, fontSize: 12)),
+                          child: Text(context.t(app.station.name), style: TextStyle(color: p.muted, fontSize: 12)),
                         ),
                         Expanded(
                           child: Text(context.t(incident.site),

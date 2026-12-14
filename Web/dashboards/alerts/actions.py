@@ -13,12 +13,14 @@ from ..core.display import display_name
 from ..incidents.actions import open_incident_for_alert
 from ..models import Alert, Incident
 from ..sites.actions import refresh_site_status
-from .rules import ACTIONS, GUARD_COUNTDOWN, action_label
+from .rules import ACTIONS, GUARD_COUNTDOWN, MAX_NOTE_LENGTH, action_label
 
 
 @transaction.atomic
-def apply_alert_action(alert_id, action, actor):
+def apply_alert_action(alert_id, action, actor, note=""):
     """Move an alert to its next status and log it, all in one transaction.
+
+    note  optional reason a guard gives when cancelling (shown to the owner and operator)
 
     Locking the alert row means two operators pressing buttons at the same moment
     cannot both win; the second one gets a ValidationError.
@@ -42,6 +44,10 @@ def apply_alert_action(alert_id, action, actor):
         alert.guard_deadline = timezone.now() + GUARD_COUNTDOWN
     elif action == "monitor":
         alert.note = "Operator requested monitoring."
+    elif action == "cancel" and note:
+        alert.note = note[:MAX_NOTE_LENGTH]
+    elif action == "guard_confirm":
+        alert.note = "Guard confirmed fire."
     if rule.opens_incident:
         open_incident_for_alert(alert, action)
 

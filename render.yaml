@@ -1,0 +1,53 @@
+# Render "Blueprint": creates the website (Django + the mobile app's API) on Render's
+# free plan. Step-by-step guide: DEPLOYMENT.md.
+#
+# The database is NOT created here: Render's free PostgreSQL is deleted after 30 days.
+# Use a free Supabase (or Aiven) PostgreSQL and paste its connection string into
+# DATABASE_URL when Render asks for it.
+services:
+  - type: web
+    name: firefighter-safety-net
+    runtime: python
+    plan: free
+    region: singapore          # closest Render region to Bangladesh
+    branch: main
+    buildCommand: bash Web/render_build.sh
+    startCommand: cd Web && gunicorn firefighter.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    # Rebuild only when the website changes. Pushes that touch only Mobile/, AI/ or the docs
+    # do not use any of the free plan's 500 monthly build minutes.
+    buildFilter:
+      paths:
+        - Web/**
+        - requirements.txt
+        - render.yaml
+      ignoredPaths:
+        - Web/README.md
+        - Web/dashboards/README.md
+        - Web/dashboards/tests/**
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.15.2"        # same as the local .venv and CI
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true    # Render makes a long random value
+      - key: DATABASE_URL
+        sync: false            # asked for on the first deploy: the Supabase connection string
+      - key: DB_SSLMODE
+        value: require
+      # Render terminates HTTPS in front of the app and sets X-Forwarded-Proto.
+      - key: TRUST_PROXY_SSL_HEADER
+        value: "True"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      # Extra hostnames (a custom domain) go here; the onrender.com name is added automatically.
+      - key: ALLOWED_HOSTS
+        value: ""
+      # Secret for the every-minute deadline ping (cron-job.org sends it as X-Cron-Secret).
+      - key: CRON_SECRET
+        generateValue: true
+      - key: PROCESS_DEADLINES_ON_REQUEST
+        value: "True"
+      # True on the first deploy to load demo data and demo accounts, then set it to False.
+      - key: LOAD_DEMO_DATA
+        value: "True"

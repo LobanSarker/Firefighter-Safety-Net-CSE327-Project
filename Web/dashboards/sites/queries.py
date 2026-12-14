@@ -6,7 +6,7 @@ with their camera recommendation, hazards, hazard-review age and a cost estimate
 from django.utils import timezone
 
 from ..core import config
-from ..core.access import managed_sites
+from ..core.access import guarded_site_ids, managed_sites
 from ..core.display import display_name
 from ..models import HazardClass, Site, SiteMembership
 from .rules import HAZARD_REVIEW_OVERDUE_DAYS, SITE_STATUS_LABELS, hardware_estimate, recommend
@@ -73,6 +73,15 @@ def site_cards(user):
         _site_card(site, threshold, price_book, board_capacity)
         for site in _with_details(managed_sites(Site.objects.all(), user))
     ]
+
+
+def guard_site_cards(user):
+    """Cards for the sites a guard is assigned to (all sites for a superuser), for the mobile app."""
+    query = Site.objects.all()
+    if not user.is_superuser:
+        query = query.filter(pk__in=guarded_site_ids(user))
+    threshold, price_book, board_capacity = config.critical_total(), config.prices(), config.sensors_per_board()
+    return [_site_card(site, threshold, price_book, board_capacity) for site in _with_details(query)]
 
 
 def site_card(site_id, user):

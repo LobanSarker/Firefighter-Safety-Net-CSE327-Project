@@ -4,11 +4,15 @@ Two timers exist:
     operator  a camera + heat alert waits for the duty operator until verification_deadline
     guard     a confirmed fire waits for the guard to cancel until guard_deadline
 
-Run by: the `process_alert_deadlines` management command, repeated every few seconds
+Run by (any of these; running more than one is safe):
+    the `process_alert_deadlines` management command, repeated every few seconds
+    GET /api/v1/tasks/process-deadlines/, called every minute by a free scheduler
+    alerts/middleware.py, at most every few seconds while people use the site or app
 (see Web/README.md, "Deadline processing").
 """
 import logging
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -45,6 +49,21 @@ def process_alert_deadlines(now=None):
             except ValidationError as exc:
                 logger.warning("Could not process %s deadline for alert %s: %s", deadline_kind, alert_id, exc)
     return processed
+
+
+# process_alert_deadlines_if_due() runs at most once per this many seconds (per server process).
+CHECK_EVERY_SECONDS = 5
+
+
+def process_alert_deadlines_if_due():
+    """Run process_alert_deadlines() unless it already ran in the last CHECK_EVERY_SECONDS.
+
+    cache.add() only succeeds when the key is missing, so of many requests arriving
+    together only the first one does the work.
+    """
+    if not cache.add("alert-deadlines-checked", True, timeout=CHECK_EVERY_SECONDS):
+        return 0
+    return process_alert_deadlines()
 
 
 def process_expired_guard_alerts(now=None):

@@ -28,8 +28,21 @@ const Map<String, String> _bn = {
   'Enter your username and password.': 'ইউজারনেম এবং পাসওয়ার্ড লিখুন।',
   'Wrong username or password.': 'ইউজারনেম বা পাসওয়ার্ড ভুল।',
   'Signed in as {name}': '{name} হিসেবে সাইন ইন',
-  'Reset sample data': 'নমুনা ডেটা রিসেট',
-  'Sample data reset. Timers started again.': 'নমুনা ডেটা রিসেট হয়েছে। টাইমার আবার শুরু হয়েছে।',
+  'Refresh now': 'এখনই রিফ্রেশ করুন',
+  'Up to date.': 'সর্বশেষ তথ্য দেখানো হচ্ছে।',
+  'Signing in…': 'সাইন ইন হচ্ছে…',
+  // Messages about the connection to the website
+  'Offline: showing the last data. Retrying…': 'অফলাইন: শেষ পাওয়া তথ্য দেখানো হচ্ছে। আবার চেষ্টা চলছে…',
+  'Could not reach the server. Check your internet connection.': 'সার্ভারে পৌঁছানো যায়নি। ইন্টারনেট সংযোগ দেখুন।',
+  'The server took too long to answer. Please try again.': 'সার্ভার উত্তর দিতে দেরি করছে। আবার চেষ্টা করুন।',
+  'Your sign-in has expired. Please sign in again.': 'আপনার সাইন-ইনের মেয়াদ শেষ। আবার সাইন ইন করুন।',
+  'This account works on the website only.': 'এই অ্যাকাউন্ট শুধু ওয়েবসাইটে কাজ করে।',
+  "This account's role works on the website only. Please sign in there.":
+      'এই অ্যাকাউন্টের ভূমিকা শুধু ওয়েবসাইটে কাজ করে। সেখানে সাইন ইন করুন।',
+  'Too many wrong passwords. Please wait 15 minutes and try again.':
+      'অনেকবার ভুল পাসওয়ার্ড। ১৫ মিনিট পরে আবার চেষ্টা করুন।',
+  'Control room checking': 'কন্ট্রোল রুম যাচাই করছে',
+  'Sent to the fire station.': 'ফায়ার স্টেশনে পাঠানো হয়েছে।',
   'Light mode': 'লাইট মোড',
   'Dark mode': 'ডার্ক মোড',
 
@@ -216,7 +229,7 @@ const Map<String, String> _bn = {
   'Teams out': 'বাইরে থাকা দল',
   'The fire station is responding': 'ফায়ার স্টেশন সাড়া দিচ্ছে',
   'The ring shows how many zones are critical points (camera + heat sensor).': 'রিংটি দেখায় কতগুলো জোন ক্রিটিক্যাল পয়েন্ট (ক্যামেরা + হিট সেন্সর)।',
-  'Try a sample account (password: {pw})': 'নমুনা অ্যাকাউন্ট দিয়ে দেখুন (পাসওয়ার্ড: {pw})',
+  'Try a demo account (password: {pw})': 'ডেমো অ্যাকাউন্ট দিয়ে দেখুন (পাসওয়ার্ড: {pw})',
   'Your guard is checking an alert': 'আপনার গার্ড একটি সতর্কতা দেখছে',
   'critical': 'ক্রিটিক্যাল',
   'min': 'মিনিট',

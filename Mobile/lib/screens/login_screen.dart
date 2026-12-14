@@ -24,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   String? _error;
   bool _hide = true;
+  bool _busy = false; // waiting for the server
 
   @override
   void dispose() {
@@ -32,9 +33,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    final error = context.appRead.login(_username.text, _password.text);
-    setState(() => _error = error);
+  @override
+  void initState() {
+    super.initState();
+    // Explain why the user is back on this page (for example an expired sign-in).
+    _error = context.appRead.signedOutReason;
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await context.appRead.login(_username.text, _password.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
   }
 
   @override
@@ -161,9 +178,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   SizedBox(
                                     height: 50,
                                     child: FilledButton.icon(
-                                      onPressed: _submit,
-                                      icon: const Icon(Icons.login),
-                                      label: Text(context.t('Sign in')),
+                                      onPressed: _busy ? null : _submit,
+                                      icon: _busy
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.login),
+                                      label: Text(context.t(_busy ? 'Signing in…' : 'Sign in')),
                                     ),
                                   ),
                                 ],
@@ -171,11 +194,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
+                        if (showDemoAccounts) ...[
                         const SizedBox(height: 24),
                         FadeIn(
                           index: 2,
                           child: Text(
-                            context.t('Try a sample account (password: {pw})', {'pw': demoPassword}),
+                            context.t('Try a demo account (password: {pw})', {'pw': demoPassword}),
                             style: const TextStyle(color: Colors.white70, fontSize: 13),
                           ),
                         ),
@@ -190,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             crossAxisSpacing: 10,
                             childAspectRatio: 2.6,
                             children: [
-                              for (final u in demoUsers)
+                              for (final u in demoAccounts)
                                 Material(
                                   color: Colors.white.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(14),
@@ -221,6 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
+                        ],
                       ],
                     ),
                   ),

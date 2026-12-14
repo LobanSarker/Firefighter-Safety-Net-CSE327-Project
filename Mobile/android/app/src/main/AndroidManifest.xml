@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the website's API (sign-in, alerts, incidents). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Fire Safety Net"
         android:name="${applicationName}"

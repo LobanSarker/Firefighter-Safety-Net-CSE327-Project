@@ -1,27 +1,64 @@
-// Models and sample data. The same sites, alerts and incidents as the website's
-// demo data, so both show the same story. Later these come from Fuad's backend.
+// Models of the app. They are filled from the website's API (GET /api/v1/state/),
+// so the app and the website always show the same sites, alerts and incidents.
+// Each fromJson() reads the field names written in Web/dashboards/mobile/queries.py.
 import 'dart:math' as math;
 
 enum Role { guard, officer, firefighter, owner }
 
-class DemoUser {
-  const DemoUser(this.username, this.label, this.role);
+/// "guard" -> Role.guard. Null for roles the app does not have (they use the website).
+Role? roleFromKey(String? key) {
+  for (final r in Role.values) {
+    if (r.name == key) return r;
+  }
+  return null;
+}
+
+/// The signed-in account, as the server describes it.
+class AppUser {
+  const AppUser({required this.username, required this.name, required this.role, required this.label});
   final String username;
-  final String label; // shown under the screen title, translated
+  final String name; // full name, or the username when no name is set
+  final Role role;
+  final String label; // the role as the website writes it, e.g. "Security guard"
+
+  static AppUser? fromJson(Map<String, dynamic> j) {
+    final role = roleFromKey(j['role'] as String?);
+    if (role == null) return null;
+    return AppUser(
+      username: j['username'] as String? ?? '',
+      name: j['name'] as String? ?? '',
+      role: role,
+      label: j['role_label'] as String? ?? '',
+    );
+  }
+}
+
+/// Buttons on the sign-in page that fill in the website's demo accounts
+/// (created by `python manage.py setup_demo_accounts`, password demo1234).
+class DemoAccount {
+  const DemoAccount(this.username, this.label, this.role);
+  final String username;
+  final String label; // shown on the button, translated
   final Role role;
 }
 
 const demoPassword = 'demo1234';
 
-const demoUsers = <DemoUser>[
-  DemoUser('guard', 'Security guard', Role.guard),
-  DemoUser('officer', 'Station officer', Role.officer),
-  DemoUser('firefighter', 'Firefighter', Role.firefighter),
-  DemoUser('owner', 'Owner / manager', Role.owner),
+const demoAccounts = <DemoAccount>[
+  DemoAccount('guard', 'Security guard', Role.guard),
+  DemoAccount('officer', 'Station officer', Role.officer),
+  DemoAccount('firefighter', 'Firefighter', Role.firefighter),
+  DemoAccount('owner', 'Owner / manager', Role.owner),
 ];
 
-/// Seconds a guard gets to check an alert before it goes up the chain.
-const guardSeconds = 60;
+/// Hide the demo buttons in a real release: flutter build apk --dart-define=SHOW_DEMO_ACCOUNTS=false
+const showDemoAccounts = bool.fromEnvironment('SHOW_DEMO_ACCOUNTS', defaultValue: true);
+
+double? _toDouble(Object? v) => v is num ? v.toDouble() : null;
+int _toInt(Object? v, [int fallback = 0]) => v is num ? v.toInt() : fallback;
+String _text(Object? v) => v is String ? v : '';
+List<Map<String, dynamic>> _list(Object? v) =>
+    v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
 
 class Zone {
   const Zone(this.name, this.ignition, this.fuel, this.people, this.value, this.temp,
@@ -31,11 +68,24 @@ class Zone {
   final double? temp; // latest heat-sensor reading, null if none
   final bool critical; // critical point = camera + heat sensor
   int get total => ignition + fuel + people + value;
+
+  factory Zone.fromJson(Map<String, dynamic> j) => Zone(
+        _text(j['name']),
+        _toInt(j['ignition'], 1),
+        _toInt(j['fuel'], 1),
+        _toInt(j['people'], 1),
+        _toInt(j['value'], 1),
+        _toDouble(j['temp']),
+        critical: j['critical'] == true,
+      );
 }
 
 class Hazard {
   const Hazard(this.material, this.hazardClass, this.quantity, this.zone);
   final String material, hazardClass, quantity, zone;
+
+  factory Hazard.fromJson(Map<String, dynamic> j) =>
+      Hazard(_text(j['material']), _text(j['hazard_class']), _text(j['quantity']), _text(j['zone']));
 }
 
 class Site {
@@ -55,9 +105,34 @@ class Site {
   final double lat, lng;
   final List<Zone> zones;
   final List<Hazard> hazards;
+
+  factory Site.fromJson(Map<String, dynamic> j) => Site(
+        id: _toInt(j['id']),
+        name: _text(j['name']),
+        type: _text(j['type']),
+        address: _text(j['address']),
+        guardPost: _text(j['guard_post']),
+        lat: _toDouble(j['lat']) ?? 0,
+        lng: _toDouble(j['lng']) ?? 0,
+        zones: _list(j['zones']).map(Zone.fromJson).toList(),
+        hazards: _list(j['hazards']).map(Hazard.fromJson).toList(),
+      );
 }
 
-enum AlertStatus { withGuard, sentToStation, cancelled }
+/// Where an alert is, in the app's words.
+///   withControlRoom  the duty operator is still checking it (website)
+///   withGuard        the guard's countdown is running
+///   sentToStation    an incident is open (or was) at the fire station
+///   cancelled        cancelled by the guard, or a false alarm
+enum AlertStatus { withControlRoom, withGuard, sentToStation, cancelled }
+
+/// The website's alert status -> the app's AlertStatus.
+AlertStatus alertStatusFromServer(String? status) => switch (status) {
+      'guard' => AlertStatus.withGuard,
+      'escalated' || 'closed' => AlertStatus.sentToStation,
+      'cancelled' || 'false_alarm' => AlertStatus.cancelled,
+      _ => AlertStatus.withControlRoom, // 'pending', 'monitoring'
+    };
 
 class FireAlert {
   FireAlert({
@@ -74,6 +149,7 @@ class FireAlert {
     required this.detected,
     required this.status,
     this.note,
+    this.deadline,
   });
 
   final int id, siteId;
@@ -86,7 +162,7 @@ class FireAlert {
   final String detected; // time of detection
   AlertStatus status;
   String? note;
-  DateTime? deadline; // when the guard's time runs out
+  DateTime? deadline; // when the guard's time runs out (the server decides; this is for the clock)
 
   int get secondsLeft {
     final d = deadline;
@@ -94,11 +170,36 @@ class FireAlert {
     final ms = d.difference(DateTime.now()).inMilliseconds;
     return ms <= 0 ? 0 : (ms / 1000).ceil();
   }
+
+  factory FireAlert.fromJson(Map<String, dynamic> j) {
+    final status = alertStatusFromServer(j['status'] as String?);
+    final left = _toInt(j['guard_seconds_left']);
+    final note = _text(j['note']);
+    return FireAlert(
+      id: _toInt(j['id']),
+      siteId: _toInt(j['site_id']),
+      site: _text(j['site']),
+      zone: _text(j['zone']),
+      camera: j['camera'] as String?,
+      nearestCamera: j['nearest_camera'] as String?,
+      temp: _toDouble(j['temp']) ?? 0,
+      trend: _text(j['trend']),
+      confidence: _toDouble(j['confidence']),
+      severity: _text(j['severity']),
+      detected: _text(j['detected']),
+      status: status,
+      note: note.isEmpty ? null : note,
+      deadline: status == AlertStatus.withGuard ? DateTime.now().add(Duration(seconds: left)) : null,
+    );
+  }
 }
 
 class IncidentUpdate {
   IncidentUpdate(this.time, this.author, this.text);
   final String time, author, text;
+
+  factory IncidentUpdate.fromJson(Map<String, dynamic> j) =>
+      IncidentUpdate(_text(j['time']), _text(j['author']), _text(j['text']));
 }
 
 class Incident {
@@ -116,6 +217,8 @@ class Incident {
     required this.lat,
     required this.lng,
     List<IncidentUpdate>? updates,
+    this.closed = false,
+    this.outcome,
   }) : updates = updates ?? [];
 
   final double lat, lng;
@@ -126,20 +229,64 @@ class Incident {
   final DateTime startedAt;
   final List<Hazard> hazards;
   final List<IncidentUpdate> updates; // newest first
-  bool closed = false;
+  bool closed;
   String? outcome;
 
   int get minutesSince => DateTime.now().difference(startedAt).inMinutes;
+
+  factory Incident.fromJson(Map<String, dynamic> j) => Incident(
+        id: _toInt(j['id']),
+        site: _text(j['site']),
+        type: _text(j['type']),
+        zone: _text(j['zone']),
+        severity: _text(j['severity']),
+        spreading: j['spreading'] == true,
+        startedAt: DateTime.tryParse(_text(j['started_at']))?.toLocal() ?? DateTime.now(),
+        source: _text(j['source']),
+        exits: _text(j['exits']),
+        lat: _toDouble(j['lat']) ?? 0,
+        lng: _toDouble(j['lng']) ?? 0,
+        hazards: _list(j['hazards']).map(Hazard.fromJson).toList(),
+        updates: _list(j['updates']).map(IncidentUpdate.fromJson).toList(),
+        closed: j['closed'] == true,
+        outcome: j['outcome'] as String?,
+      );
 }
 
 class Team {
-  Team(this.name, this.members, this.incidentId);
+  Team(this.id, this.name, this.members, this.incidentId);
+  final int id;
   final String name;
   final int members;
   int? incidentId; // null = free
+
+  factory Team.fromJson(Map<String, dynamic> j) =>
+      Team(_toInt(j['id']), _text(j['name']), _toInt(j['members']), j['incident'] is num ? _toInt(j['incident']) : null);
 }
 
-const station = (name: 'Lalbagh Fire Station', code: 'Station 07', lat: 23.7189, lng: 90.388);
+/// The fire station a station officer or firefighter works at.
+class Station {
+  const Station({required this.name, required this.code, required this.lat, required this.lng});
+  final String name, code;
+  final double lat, lng;
+
+  static const unknown = Station(name: 'Fire station', code: '', lat: 23.7189, lng: 90.388);
+
+  factory Station.fromJson(Map<String, dynamic> j) => Station(
+        name: _text(j['name']),
+        code: _text(j['code']),
+        lat: _toDouble(j['lat']) ?? unknown.lat,
+        lng: _toDouble(j['lng']) ?? unknown.lng,
+      );
+}
+
+/// What the closing sheet shows -> the outcome code the website stores.
+const outcomeCodes = {
+  'Contained': 'contained',
+  'Resolved': 'resolved',
+  'No fire found': 'no_fire',
+  'Transferred': 'transferred',
+};
 
 /// Straight-line distance in km between two map points.
 double distanceKm(double lat1, double lng1, double lat2, double lng2) {
@@ -160,222 +307,3 @@ List<double> trendSeries(double temp, String trend) {
   final rate = m == null ? 0.0 : double.parse(m[0]!);
   return [for (var i = 0; i <= 10; i++) temp - rate * (10 - i) / 2 + math.sin(i * 1.7) * 0.6];
 }
-
-const sampleSites = <Site>[
-  Site(
-    id: 1,
-    name: 'Sunrise School (sample)',
-    type: 'School',
-    address: 'Road 7, Dhanmondi, Dhaka',
-    guardPost: 'Main gate',
-    lat: 23.7465,
-    lng: 90.376,
-    zones: [
-      Zone('Main entrance & staircase', 2, 1, 3, 3, 29.5, critical: true),
-      Zone('Electrical room', 3, 2, 1, 3, 33.0, critical: true),
-      Zone('Generator room', 3, 3, 1, 2, 35.2, critical: true),
-      Zone('Science lab & chemical store', 2, 3, 2, 2, 61.4, critical: true),
-      Zone('Canteen kitchen', 3, 3, 2, 2, 31.8, critical: true),
-      Zone('Computer lab', 2, 1, 2, 3, 28.9),
-      Zone('Library', 1, 2, 2, 2, 27.6),
-      Zone('Classroom 1', 1, 1, 3, 1, 28.1),
-      Zone('Classroom 2', 1, 1, 3, 1, 28.4),
-      Zone('Classroom 3', 1, 1, 3, 1, 44.7),
-      Zone('Staff room', 1, 1, 1, 2, 27.9),
-      Zone('Storeroom', 1, 2, 1, 1, 27.2),
-    ],
-    hazards: [
-      Hazard('Ethanol', 'Flammable liquid', '10 L', 'Science lab & chemical store'),
-      Hazard('Hydrochloric acid', 'Corrosive', '5 L', 'Science lab & chemical store'),
-      Hazard('LPG cylinder', 'Flammable gas', '2 × 12 kg', 'Canteen kitchen'),
-      Hazard('Diesel', 'Flammable liquid', '60 L', 'Generator room'),
-    ],
-  ),
-  Site(
-    id: 2,
-    name: 'Karim Traders Godown',
-    type: 'Warehouse',
-    address: 'Chawkbazar, Old Dhaka',
-    guardPost: 'Loading bay gate',
-    lat: 23.7178,
-    lng: 90.3967,
-    zones: [
-      Zone('Chemical storage zone', 2, 3, 1, 3, 118.0, critical: true),
-      Zone('Forklift charging area', 3, 2, 1, 3, 46.4, critical: true),
-      Zone('Electrical panel & generator', 3, 2, 1, 3, 34.0, critical: true),
-      Zone('Loading bay', 2, 2, 2, 3, 33.6, critical: true),
-      Zone('Racking aisles', 1, 2, 1, 2, 31.3),
-      Zone('Packing area', 1, 2, 2, 1, 29.8),
-      Zone('Office', 1, 1, 1, 1, 27.5),
-    ],
-    hazards: [
-      Hazard('Hydrogen peroxide', 'Oxidizer', '~20 drums', 'Chemical storage zone'),
-      Hazard('Paint thinner', 'Flammable liquid', '~40 L', 'Chemical storage zone'),
-      Hazard('Lead-acid batteries', 'Corrosive', '6 units', 'Forklift charging area'),
-    ],
-  ),
-  Site(
-    id: 3,
-    name: 'Karim General Store',
-    type: 'Grocery store',
-    address: 'Moulvibazar, Old Dhaka',
-    guardPost: 'Front shutter',
-    lat: 23.716,
-    lng: 90.402,
-    zones: [
-      Zone('Electrical panel & fridge compressors', 3, 2, 1, 3, 34.8, critical: true),
-      Zone('LPG cylinder / cooking area', 3, 3, 1, 2, 72.5, critical: true),
-      Zone('Back storeroom (oil, aerosols, matches)', 1, 3, 1, 2, 31.2, critical: true),
-      Zone('Sales aisles', 1, 2, 3, 2, 29.4),
-      Zone('Checkout counter', 2, 1, 2, 1, 29.0),
-      Zone('Small office', 1, 1, 1, 1, null),
-    ],
-    hazards: [
-      Hazard('LPG cylinders', 'Flammable gas', '3 × 12 kg', 'LPG cylinder / cooking area'),
-      Hazard('Soybean oil', 'Flammable liquid', '~200 L', 'Back storeroom (oil, aerosols, matches)'),
-      Hazard('Aerosol sprays', 'Flammable gas', '~150 cans', 'Back storeroom (oil, aerosols, matches)'),
-    ],
-  ),
-];
-
-List<FireAlert> sampleAlerts() => [
-      FireAlert(
-        id: 104,
-        siteId: 3,
-        site: 'Karim General Store',
-        zone: 'LPG cylinder / cooking area',
-        camera: 'CAM-LPG-01',
-        temp: 72.5,
-        trend: '+7.2 °C / min',
-        confidence: 0.86,
-        severity: 'High',
-        detected: '17:41:30',
-        status: AlertStatus.withGuard,
-      ),
-      FireAlert(
-        id: 102,
-        siteId: 1,
-        site: 'Sunrise School (sample)',
-        zone: 'Classroom 3',
-        nearestCamera: 'CAM-STAIR-01',
-        temp: 44.7,
-        trend: '+6.1 °C / min',
-        severity: 'Medium',
-        detected: '17:42:40',
-        status: AlertStatus.withGuard,
-      ),
-      FireAlert(
-        id: 97,
-        siteId: 2,
-        site: 'Karim Traders Godown',
-        zone: 'Chemical storage zone',
-        camera: 'CAM-CHEM-01',
-        temp: 118.0,
-        trend: '+14 °C / min',
-        confidence: 0.94,
-        severity: 'High',
-        detected: '17:36:12',
-        status: AlertStatus.sentToStation,
-        note: 'Control room confirmed',
-      ),
-      FireAlert(
-        id: 98,
-        siteId: 2,
-        site: 'Karim Traders Godown',
-        zone: 'Packing area',
-        camera: 'CAM-PACK-01',
-        temp: 29.8,
-        trend: 'stable',
-        confidence: 0.47,
-        severity: 'Low',
-        detected: '16:10:31',
-        status: AlertStatus.cancelled,
-        note: 'Sunlight or reflection',
-      ),
-    ];
-
-List<Incident> sampleIncidents() {
-  final now = DateTime.now();
-  return [
-    Incident(
-      id: 501,
-      site: 'Karim Traders Godown',
-      type: 'Chemical godown',
-      zone: 'Chemical storage zone',
-      severity: 'High',
-      spreading: true,
-      startedAt: now.subtract(const Duration(minutes: 6)),
-      source: 'Control room confirmed',
-      exits: 'Loading bay gate (south), side door (east)',
-      lat: 23.7178,
-      lng: 90.3967,
-      hazards: const [
-        Hazard('Hydrogen peroxide', 'Oxidizer', '~20 drums', 'Chemical storage zone'),
-        Hazard('Paint thinner', 'Flammable liquid', '~40 L', 'Chemical storage zone'),
-        Hazard('Lead-acid batteries', 'Corrosive', '6 units', 'Forklift charging area'),
-      ],
-      updates: [
-        IncidentUpdate('17:40', 'Team A', 'On scene. Heavy smoke from the chemical storage zone.'),
-        IncidentUpdate('17:37', 'Station officer', 'Team A and Team B sent.'),
-      ],
-    ),
-    Incident(
-      id: 502,
-      site: 'Rahim Textiles',
-      type: 'Textile shop',
-      zone: 'Fabric store, 2nd floor',
-      severity: 'Medium',
-      spreading: false,
-      startedAt: now.subtract(const Duration(minutes: 14)),
-      source: 'Guard did not respond in 60 s',
-      exits: 'Front stairs (Bangabazar lane), roof door',
-      lat: 23.7226,
-      lng: 90.4105,
-      hazards: const [
-        Hazard('Cotton and synthetic fabric', 'Ordinary goods', '~3 tonnes', 'Fabric store, 2nd floor'),
-      ],
-    ),
-    Incident(
-      id: 503,
-      site: 'Meghna Warehouse',
-      type: 'Warehouse',
-      zone: 'Zone B',
-      severity: 'Medium',
-      spreading: false,
-      startedAt: now.subtract(const Duration(minutes: 21)),
-      source: 'Control room confirmed',
-      exits: 'Main gate (north), truck ramp (west)',
-      lat: 23.7105,
-      lng: 90.3815,
-      hazards: const [
-        Hazard('LPG cylinders', 'Flammable gas', '~60 × 12 kg', 'Zone B'),
-      ],
-    ),
-    Incident(
-      id: 504,
-      site: 'Islambagh Plastic Godown',
-      type: 'Plastic godown',
-      zone: 'Ground floor store',
-      severity: 'High',
-      spreading: false,
-      startedAt: now.subtract(const Duration(minutes: 1)),
-      source: 'Owner pressed Emergency escalate',
-      exits: 'Shutter on Islambagh Road only',
-      lat: 23.7152,
-      lng: 90.3832,
-      hazards: const [
-        Hazard('Plastic granules', 'Flammable solid', '~8 tonnes', 'Ground floor store'),
-        Hazard('Diesel', 'Flammable liquid', '40 L', 'Generator corner'),
-      ],
-    ),
-  ];
-}
-
-List<Team> sampleTeams() => [
-      Team('Team A', 5, 501),
-      Team('Team B', 4, 501),
-      Team('Team C', 5, 502),
-      Team('Team D', 4, 503),
-      Team('Team E', 5, null),
-      Team('Team F', 4, null),
-    ];

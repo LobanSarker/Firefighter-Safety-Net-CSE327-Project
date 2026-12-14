@@ -39,12 +39,20 @@ if not DEBUG and SECRET_KEY.startswith("change-me"):
 
 raw_allowed_hosts = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").strip()
 ALLOWED_HOSTS = [host.strip() for host in raw_allowed_hosts.split(",") if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+# Render sets RENDER_EXTERNAL_HOSTNAME to the site's public name (xyz.onrender.com).
+# Trust it automatically, so a first deploy works before ALLOWED_HOSTS is filled in.
+RENDER_HOST = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if RENDER_HOST:
+    if RENDER_HOST not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(RENDER_HOST)
+    if f"https://{RENDER_HOST}" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
 if not DEBUG and (
-    not os.getenv("ALLOWED_HOSTS", "").strip()
+    not (os.getenv("ALLOWED_HOSTS", "").strip() or RENDER_HOST)
     or set(ALLOWED_HOSTS).issubset({"127.0.0.1", "localhost"})
 ):
     raise ImproperlyConfigured("Set ALLOWED_HOSTS to the real hostnames served by this deployment.")
-CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
 
 if os.getenv("TRUST_PROXY_SSL_HEADER", "False").strip().lower() in {"1", "true", "yes", "on"}:
     # Enable only when a trusted reverse proxy overwrites X-Forwarded-Proto.
@@ -70,13 +78,40 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves the CSS/JS/images itself when DEBUG is off (no separate web server needed).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Mobile app: "Authorization: Bearer <token>" signs a request in (must follow the line above).
+    "dashboards.mobile.middleware.TokenAuthMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Escalates alerts whose countdown ran out, at most every few seconds.
+    "dashboards.alerts.middleware.DeadlineMiddleware",
 ]
+
+
+def env_flag(name, default):
+    """True/False from an environment variable such as DEBUG=True."""
+    return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_list(name):
+    """A comma-separated environment variable as a list (empty entries dropped)."""
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
+# Mobile app settings ---------------------------------------------------------------
+# Web origins allowed to call /api/ from a browser (only for running the Flutter app in
+# Chrome), e.g. "http://localhost:5000". The phone app itself does not need this.
+API_CORS_ALLOWED_ORIGINS = env_list("API_CORS_ALLOWED_ORIGINS")
+# Shared secret for GET /api/v1/tasks/process-deadlines/ (the every-minute scheduler).
+# Leave empty to switch that URL off.
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
+# Also check alert deadlines while handling ordinary requests (see alerts/middleware.py).
+PROCESS_DEADLINES_ON_REQUEST = env_flag("PROCESS_DEADLINES_ON_REQUEST", True)
 
 ROOT_URLCONF = "firefighter.urls"
 
@@ -191,6 +226,12 @@ STATIC_URL = "static/"
 # (handy while adding new Tailwind classes without rebuilding the CSS).
 TAILWIND_CDN = os.getenv("TAILWIND_CDN", "False").strip().lower() in {"1", "true", "yes", "on"}
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# WhiteNoise compresses the collected files; plain storage (no manifest) keeps
+# collectstatic working even if a stylesheet mentions a file that is missing.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 # Supporting owner documents are served only through an authenticated admin view.
 MEDIA_ROOT = BASE_DIR / "private_uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

@@ -11,6 +11,7 @@ from .accounts import api as accounts_api, views as accounts
 from .admin_panel import api as admin_api, views as admin_panel
 from .alerts import api as alerts_api, views as alerts
 from .incidents import api as incidents_api, views as incidents
+from .mobile import api as mobile_api
 from .monitoring import api as monitoring_api, views as monitoring
 from .public import views as public
 from .sites import api as sites_api, views as sites
@@ -45,6 +46,8 @@ urlpatterns = [
     path("dispatch/updates/<int:update_id>/acknowledge/", incidents.acknowledge_incident_update, name="acknowledge_incident_update"),
     path("dispatch/stations/<int:station_id>/updates/", incidents_api.update_feed, name="api_dispatch_incident_updates"),
     path("api/incidents/<int:incident_id>/teams/", incidents_api.assign_teams, name="api_assign_teams"),
+    path("api/incidents/<int:incident_id>/updates/", incidents_api.post_update, name="api_post_incident_update"),
+    path("api/incidents/<int:incident_id>/close/", incidents_api.close, name="api_close_incident"),
     path("api/incident-updates/<int:update_id>/acknowledge/", incidents_api.acknowledge_update, name="api_acknowledge_incident_update"),
 
     # sites/ - owner / manager pages (device forms use devices/ behind the scenes)
@@ -76,4 +79,10 @@ urlpatterns = [
         name="verification_document",
     ),
     path("api/verifications/<int:verification_id>/decision/", admin_api.review_verification, name="api_review_verification"),
+
+    # mobile/ - the Flutter app (token sign-in); its buttons use the api/ URLs above
+    path("api/v1/auth/login/", mobile_api.login, name="api_mobile_login"),
+    path("api/v1/auth/logout/", mobile_api.logout, name="api_mobile_logout"),
+    path("api/v1/state/", mobile_api.state, name="api_mobile_state"),
+    path("api/v1/tasks/process-deadlines/", mobile_api.process_deadlines, name="api_process_deadlines"),
 ]

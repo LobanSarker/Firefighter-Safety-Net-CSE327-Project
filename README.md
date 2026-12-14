@@ -5,9 +5,10 @@ Firefighter Safety Net - CSE327 course project.
 ## Structure
 
 - `AI/` - AI / ML models and experiments
-- `Mobile/` - Mobile app
-- `Web/` - Web app
-- `requirements.txt` - Python dependencies (AI)
+- `Mobile/` - Flutter mobile app (guards, owners, fire stations); signs in to the website's API
+- `Web/` - Django website and the API the mobile app uses
+- `requirements.txt` - Python dependencies
+- `render.yaml`, `DEPLOYMENT.md` - free hosting on Render + Supabase, step by step
 
 ## Getting started
 

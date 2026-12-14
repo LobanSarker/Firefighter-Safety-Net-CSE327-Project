@@ -1190,15 +1190,14 @@ class AccountMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.account_circle_outlined, color: Colors.white),
-      onSelected: (value) {
+      onSelected: (value) async {
         final app = context.appRead;
-        if (value == 'reset') {
-          app.resetDemo();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.tRead('Sample data reset. Timers started again.'))),
-          );
+        if (value == 'refresh') {
+          await app.refresh();
+          if (!context.mounted) return;
+          showMessage(context, app.connectionError ?? 'Up to date.');
         } else if (value == 'logout') {
-          app.logout();
+          await app.logout();
         }
       },
       itemBuilder: (menuContext) => [
@@ -1207,11 +1206,11 @@ class AccountMenu extends StatelessWidget {
           child: Text(menuContext.t('Signed in as {name}', {'name': menuContext.app.user?.username ?? ''})),
         ),
         PopupMenuItem(
-          value: 'reset',
+          value: 'refresh',
           child: Row(children: [
-            const Icon(Icons.restart_alt, size: 20),
+            const Icon(Icons.refresh, size: 20),
             const SizedBox(width: 10),
-            Text(menuContext.t('Reset sample data')),
+            Text(menuContext.t('Refresh now')),
           ]),
         ),
         PopupMenuItem(

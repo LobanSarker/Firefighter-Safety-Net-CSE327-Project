@@ -49,7 +49,9 @@ class _OwnerAlertsTab extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    context.appRead.ownerEscalate(alert);
+    final error = await context.appRead.ownerEscalate(alert);
+    if (!context.mounted) return;
+    showMessage(context, error ?? 'Sent to the fire station.');
   }
 
   @override

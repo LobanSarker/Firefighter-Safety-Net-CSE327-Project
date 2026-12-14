@@ -1,6 +1,7 @@
 """The JSON endpoint behind every alert button.
 
     alert_action   POST /api/alerts/<id>/actions/   body: {"action": "confirm"}
+                   a guard's "cancel" may add a reason:  {"action": "cancel", "note": "Cooking"}
 
 Flow: read the action -> look it up in alerts/rules.ACTIONS -> check the user's role and,
 for guards/owners, their link to the alert's site -> alerts/actions.apply_alert_action().
@@ -13,7 +14,7 @@ from ..core.access import api_post, can_guard_site, can_manage_site, has_role
 from ..core.http import json_body, json_error
 from ..models import Alert
 from .actions import apply_alert_action
-from .rules import ACTIONS
+from .rules import ACTIONS, MAX_NOTE_LENGTH
 
 
 def _may_perform(user, alert, rule):
@@ -29,7 +30,11 @@ def _may_perform(user, alert, rule):
 
 @api_post()
 def alert_action(request, alert_id):
-    action = json_body(request).get("action")
+    body = json_body(request)
+    action = body.get("action")
+    note = body.get("note", "")
+    if not isinstance(note, str) or len(note) > MAX_NOTE_LENGTH:
+        return json_error(f"note must be text of at most {MAX_NOTE_LENGTH} characters.")
     alert = get_object_or_404(Alert.objects.select_related("site"), pk=alert_id)
     # isinstance: a list or object from a bad request must give 400, not a server error.
     rule = ACTIONS.get(action) if isinstance(action, str) else None
@@ -37,5 +42,5 @@ def alert_action(request, alert_id):
         return json_error("Unknown alert action.")
     if not _may_perform(request.user, alert, rule):
         raise PermissionDenied
-    updated = apply_alert_action(alert.pk, action, request.user)
+    updated = apply_alert_action(alert.pk, action, request.user, note=note.strip())
     return JsonResponse({"id": updated.pk, "status": updated.status, "message": "Alert updated."})

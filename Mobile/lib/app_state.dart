@@ -1,37 +1,55 @@
 // The app's state in one place: who is signed in, theme, language, and the
-// alerts/incidents/teams that the buttons change.
+// sites/alerts/incidents/teams loaded from the website.
+//
+// The website is the single source of truth. Every few seconds the app asks for the
+// latest state (GET /api/v1/state/); every button sends its change to the website and
+// then reloads. So a change made on the website shows here within a few seconds, and
+// a change made here shows on the website at once.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'api.dart';
 import 'data.dart';
 import 'strings.dart';
+import 'token_store.dart';
 
 class AppState extends ChangeNotifier {
-  AppState() {
-    _load();
-    // Once a second: run the guard countdowns and move expired alerts up.
+  AppState({ApiClient? api, TokenStore? tokens})
+      : api = api ?? ApiClient(),
+        _tokens = tokens ?? SecureTokenStore() {
+    // Once a second: redraw running guard countdowns.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
+  final ApiClient api;
+  final TokenStore _tokens;
   late final Timer _ticker;
+  Timer? _poller;
+
+  /// How often the app asks the website for changes while someone is signed in.
+  static const pollEvery = Duration(seconds: 5);
 
   ThemeMode themeMode = ThemeMode.light;
   bool bangla = false;
-  DemoUser? user;
 
-  final List<Site> sites = sampleSites;
-  late List<FireAlert> alerts;
-  late List<Incident> incidents;
-  late List<Team> teams;
-  int _nextIncidentId = 600;
+  AppUser? user;
 
-  void _load() {
-    alerts = sampleAlerts();
-    incidents = sampleIncidents();
-    teams = sampleTeams();
-    _nextIncidentId = 600;
-  }
+  /// True while a saved sign-in is being checked at start-up.
+  bool restoring = false;
+
+  /// Set when the last refresh failed (no internet, server down). The screens keep
+  /// showing the last data they had and a small banner explains why.
+  String? connectionError;
+
+  /// Shown on the sign-in page after the server ended the session.
+  String? signedOutReason;
+
+  List<Site> sites = [];
+  List<FireAlert> alerts = [];
+  List<Incident> incidents = [];
+  List<Team> teams = [];
+  Station station = Station.unknown;
 
   // ---------- Settings ----------
 
@@ -47,48 +65,133 @@ class AppState extends ChangeNotifier {
 
   // ---------- Sign in ----------
 
-  /// Returns an error message, or null when signed in.
-  String? login(String username, String password) {
-    final name = username.trim().toLowerCase();
-    if (name.isEmpty || password.isEmpty) return 'Enter your username and password.';
-    final match = demoUsers.where((u) => u.username == name);
-    if (match.isEmpty || password != demoPassword) return 'Wrong username or password.';
-    user = match.first;
-    _startGuardTimers(onlyNew: true);
+  /// At start-up: if a token was saved, check it with the server and carry on signed in.
+  Future<void> restoreSession() async {
+    final saved = await _tokens.read();
+    if (saved == null) return;
+    restoring = true;
     notifyListeners();
-    return null;
-  }
-
-  void logout() {
-    user = null;
-    notifyListeners();
-  }
-
-  /// Put every sample record back the way it started, with fresh countdowns.
-  void resetDemo() {
-    _load();
-    _startGuardTimers(onlyNew: false);
-    notifyListeners();
-  }
-
-  void _startGuardTimers({required bool onlyNew}) {
-    final end = DateTime.now().add(const Duration(seconds: guardSeconds));
-    for (final a in alerts) {
-      if (a.status == AlertStatus.withGuard && (!onlyNew || a.deadline == null)) {
-        a.deadline = end;
+    api.token = saved;
+    try {
+      await refresh(throwErrors: true);
+      if (user != null) _startPolling();
+    } on ApiException catch (e) {
+      // Offline at start-up: keep the token and try again with the next refresh.
+      if (!e.signedOut) {
+        connectionError = e.message;
+        _startPolling();
       }
+    } finally {
+      restoring = false;
+      notifyListeners();
     }
+  }
+
+  /// Returns an error message, or null when signed in.
+  Future<String?> login(String username, String password) async {
+    final name = username.trim();
+    if (name.isEmpty || password.isEmpty) return 'Enter your username and password.';
+    try {
+      final (token, userJson) = await api.login(name, password, device: 'Mobile app');
+      final signedIn = AppUser.fromJson(userJson);
+      if (signedIn == null) {
+        await _forgetSession();
+        return 'This account works on the website only.';
+      }
+      await _tokens.write(token);
+      user = signedIn;
+      signedOutReason = null;
+      await refresh(); // a failure here only shows the "offline" banner
+      if (user != null) _startPolling();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await api.logout(); // tell the server to forget this phone's token
+    } on ApiException {
+      // Offline: the token is still removed from this phone below.
+    }
+    await _forgetSession();
+  }
+
+  Future<void> _forgetSession() async {
+    _poller?.cancel();
+    _poller = null;
+    api.token = null;
+    await _tokens.clear();
+    user = null;
+    connectionError = null;
+    sites = [];
+    alerts = [];
+    incidents = [];
+    teams = [];
+    station = Station.unknown;
+    notifyListeners();
+  }
+
+  void _startPolling() {
+    _poller?.cancel();
+    _poller = Timer.periodic(pollEvery, (_) => refresh());
+  }
+
+  // ---------- Loading from the website ----------
+
+  bool _refreshing = false;
+
+  /// Load the latest state. Errors go to [connectionError] unless [throwErrors] is set.
+  /// A refused token (401) signs the user out.
+  Future<void> refresh({bool throwErrors = false}) async {
+    if (_refreshing || api.token == null) return;
+    _refreshing = true;
+    try {
+      _apply(await api.state());
+      connectionError = null;
+    } on ApiException catch (e) {
+      if (e.signedOut || e.status == 403) {
+        signedOutReason = e.status == 403 ? e.message : 'Your sign-in has expired. Please sign in again.';
+        await _forgetSession();
+      } else {
+        connectionError = e.message;
+      }
+      if (throwErrors) rethrow;
+    } finally {
+      _refreshing = false;
+      notifyListeners();
+    }
+  }
+
+  List<Map<String, dynamic>> _rows(Object? v) =>
+      v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
+
+  void _apply(Map<String, dynamic> state) {
+    final userJson = state['user'];
+    if (userJson is Map) user = AppUser.fromJson(userJson.cast<String, dynamic>()) ?? user;
+    sites = _rows(state['sites']).map(Site.fromJson).toList();
+    alerts = _rows(state['alerts']).map(FireAlert.fromJson).toList();
+    incidents = _rows(state['incidents']).map(Incident.fromJson).toList();
+    teams = _rows(state['teams']).map(Team.fromJson).toList();
+    final stationJson = state['station'];
+    station = stationJson is Map ? Station.fromJson(stationJson.cast<String, dynamic>()) : Station.unknown;
   }
 
   void _tick() {
-    var running = false;
-    for (final a in alerts) {
-      if (a.status == AlertStatus.withGuard && a.deadline != null) {
-        running = true;
-        if (a.secondsLeft == 0) _escalate(a, 'Guard did not respond in 60 s');
-      }
+    if (alerts.any((a) => a.status == AlertStatus.withGuard && a.deadline != null)) notifyListeners();
+  }
+
+  /// Send one change to the website, then reload. Returns an error message, or null.
+  Future<String?> _send(Future<void> Function() request) async {
+    try {
+      await request();
+    } on ApiException catch (e) {
+      if (e.signedOut) await refresh(); // signs out with a message
+      return e.message;
     }
-    if (running) notifyListeners();
+    await refresh();
+    return null;
   }
 
   // ---------- Alerts ----------
@@ -103,47 +206,15 @@ class AppState extends ChangeNotifier {
   List<FireAlert> get guardAlerts =>
       alerts.where((a) => a.status == AlertStatus.withGuard).toList();
 
-  void cancelAlert(FireAlert a, String reason) {
-    a.status = AlertStatus.cancelled;
-    a.deadline = null;
-    a.note = reason;
-    notifyListeners();
-  }
+  /// The guard says it is not a fire. [reason] is saved as the alert's note.
+  Future<String?> cancelAlert(FireAlert a, String reason) =>
+      _send(() => api.alertAction(a.id, 'cancel', note: reason));
 
-  void confirmFire(FireAlert a) {
-    _escalate(a, 'Guard confirmed fire');
-    notifyListeners();
-  }
+  /// The guard reports a real fire: an incident opens at the nearest fire station.
+  Future<String?> confirmFire(FireAlert a) => _send(() => api.alertAction(a.id, 'guard_confirm'));
 
-  void ownerEscalate(FireAlert a) {
-    _escalate(a, 'Owner pressed Emergency escalate');
-    notifyListeners();
-  }
-
-  /// Send an alert to the fire station: it becomes a new incident there.
-  void _escalate(FireAlert a, String source) {
-    a.status = AlertStatus.sentToStation;
-    a.deadline = null;
-    a.note = source;
-    final site = siteById(a.siteId);
-    incidents.insert(
-      0,
-      Incident(
-        id: _nextIncidentId++,
-        site: a.site,
-        type: site?.type ?? '',
-        zone: a.zone,
-        severity: a.severity,
-        spreading: false,
-        startedAt: DateTime.now(),
-        source: source,
-        exits: site?.guardPost ?? '',
-        lat: site?.lat ?? station.lat,
-        lng: site?.lng ?? station.lng,
-        hazards: site?.hazards.where((h) => h.zone == a.zone).toList() ?? const [],
-      ),
-    );
-  }
+  /// The owner's emergency button: an incident opens at the nearest fire station.
+  Future<String?> ownerEscalate(FireAlert a) => _send(() => api.alertAction(a.id, 'owner_escalate'));
 
   // ---------- Incidents ----------
 
@@ -158,41 +229,23 @@ class AppState extends ChangeNotifier {
 
   List<Team> teamsFor(Incident i) => teams.where((t) => t.incidentId == i.id).toList();
 
-  void assignTeams(Incident incident, Set<String> names) {
-    for (final t in teams) {
-      if (names.contains(t.name)) {
-        t.incidentId = incident.id;
-      } else if (t.incidentId == incident.id) {
-        t.incidentId = null;
-      }
-    }
-    final list = names.isEmpty ? '-' : (names.toList()..sort()).join(', ');
-    incident.updates.insert(0, IncidentUpdate(_clock(), 'Station officer', 'Teams assigned: $list'));
-    notifyListeners();
+  /// Make exactly these teams (by name) work on the incident.
+  Future<String?> assignTeams(Incident incident, Set<String> names) {
+    final ids = [for (final t in teams) if (names.contains(t.name)) t.id];
+    return _send(() => api.assignTeams(incident.id, ids));
   }
 
-  void postUpdate(Incident incident, String text) {
-    incident.updates.insert(0, IncidentUpdate(_clock(), user?.label ?? '', text));
-    notifyListeners();
-  }
+  Future<String?> postUpdate(Incident incident, String text) =>
+      _send(() => api.postUpdate(incident.id, text));
 
-  void closeIncident(Incident incident, String outcome) {
-    incident.closed = true;
-    incident.outcome = outcome;
-    for (final t in teams) {
-      if (t.incidentId == incident.id) t.incidentId = null;
-    }
-    notifyListeners();
-  }
-
-  String _clock() {
-    final t = DateTime.now();
-    return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-  }
+  /// [outcome] is the label from the closing sheet, e.g. "Contained".
+  Future<String?> closeIncident(Incident incident, String outcome) =>
+      _send(() => api.closeIncident(incident.id, outcomeCodes[outcome] ?? 'other'));
 
   @override
   void dispose() {
     _ticker.cancel();
+    _poller?.cancel();
     super.dispose();
   }
 }
@@ -218,4 +271,9 @@ extension AppContext on BuildContext {
 
   /// A number in the current language's digits.
   String n(Object value) => app.bangla ? bnDigits('$value') : '$value';
+}
+
+/// Show a short message at the bottom of the screen (used after a button fails).
+void showMessage(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tRead(text))));
 }
