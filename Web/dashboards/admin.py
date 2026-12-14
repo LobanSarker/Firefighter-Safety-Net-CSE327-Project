@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from .models import (
     Alert,
+    ApiToken,
     AuditEvent,
     DemoDataset,
     Device,
@@ -93,3 +94,15 @@ admin.site.register((
     IncidentHazard, IncidentUpdate, IncidentUpdateAcknowledgement, SiteMembership,
     StationMembership, Zone,
 ))
+
+
+@admin.register(ApiToken)
+class ApiTokenAdmin(admin.ModelAdmin):
+    """Mobile app sign-ins. Deleting a row signs that phone out; the token itself is never shown."""
+
+    list_display = ("user", "device", "created_at", "last_used_at", "expires_at")
+    search_fields = ("user__username", "device")
+    readonly_fields = ("user", "key_hash", "device", "created_at", "last_used_at", "expires_at")
+
+    def has_add_permission(self, request):
+        return False  # tokens are made only by signing in from the app

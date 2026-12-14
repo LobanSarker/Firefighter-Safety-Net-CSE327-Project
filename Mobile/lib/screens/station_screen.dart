@@ -17,7 +17,7 @@ class StationHome extends StatelessWidget {
     final officer = app.user?.role == Role.officer;
     return RoleShell(
       title: context.t(officer ? 'Station officer' : 'Firefighter'),
-      subtitle: '${context.t(station.name)} · ${context.t(station.code)}',
+      subtitle: '${context.t(app.station.name)} · ${context.t(app.station.code)}',
       accent: Palette.of(context).navy,
       tabs: [
         ShellTab('Incidents', Icons.local_fire_department_outlined, const _IncidentsTab(),
@@ -46,8 +46,8 @@ class _IncidentsTab extends StatelessWidget {
             colors: const [Color(0xFF2E5A88), Color(0xFF14233A)],
             icon: Icons.fire_truck,
             pulse: active.isNotEmpty,
-            title: context.t(station.name),
-            subtitle: context.t('{code} · on duty', {'code': context.t(station.code)}),
+            title: context.t(app.station.name),
+            subtitle: context.t('{code} · on duty', {'code': context.t(app.station.code)}),
             stats: [
               HeroStat(context.n(active.length), context.t('Active fires')),
               HeroStat(context.n(app.teams.length - free.length), context.t('Teams out')),
@@ -89,7 +89,7 @@ class _IncidentCard extends StatelessWidget {
     final app = context.app;
     final p = Palette.of(context);
     final teams = app.teamsFor(incident);
-    final km = distanceKm(station.lat, station.lng, incident.lat, incident.lng);
+    final km = distanceKm(app.station.lat, app.station.lng, incident.lat, incident.lng);
     final color = incident.closed ? p.teal : severityColor(p, incident.severity);
     return Card(
       clipBehavior: Clip.antiAlias,

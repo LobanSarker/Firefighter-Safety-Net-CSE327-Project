@@ -6,7 +6,8 @@
         false_alarm  -> FALSE_ALARM
         escalate     -> ESCALATED   an incident is opened at the nearest fire station
     GUARD
-        cancel       -> CANCELLED   (the site's guard)
+        cancel       -> CANCELLED   (the site's guard, with an optional reason)
+        guard_confirm -> ESCALATED  (the site's guard reports a real fire, mobile app)
         escalate     -> ESCALATED
         no cancel before the countdown ends -> ESCALATED (alerts/deadlines.py)
     CANCELLED
@@ -53,10 +54,15 @@ ACTIONS = {
     "escalate": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING, S.GUARD, S.MONITORING), S.ESCALATED, True),
     "override": AlertAction(Role.DUTY_OPERATOR, "", (S.CANCELLED,), S.ESCALATED, True),
     "cancel": AlertAction(Role.SECURITY_GUARD, "guard", (S.GUARD,), S.CANCELLED),
+    "guard_confirm": AlertAction(Role.SECURITY_GUARD, "guard", (S.GUARD,), S.ESCALATED, True),
     "owner_escalate": AlertAction(
         Role.OWNER, "owner", (S.PENDING, S.GUARD, S.MONITORING, S.CANCELLED), S.ESCALATED, True,
     ),
 }
+
+
+# Longest reason a guard may give when cancelling (Alert.note holds 255 characters).
+MAX_NOTE_LENGTH = 255
 
 
 def action_label(action):

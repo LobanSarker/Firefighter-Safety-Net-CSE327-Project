@@ -464,3 +464,24 @@ class AuditEvent(models.Model):
 
     class Meta:
         ordering = ("-created_at",)
+
+
+class ApiToken(models.Model):
+    """A sign-in token for the mobile app (one per signed-in phone).
+
+    The app sends it as "Authorization: Bearer <token>". Only a SHA-256 hash is stored,
+    so a copy of the database cannot be used to sign in. See mobile/actions.py.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="api_tokens")
+    key_hash = models.CharField(max_length=64, unique=True)
+    device = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"App token for {self.user} ({self.device or 'unknown device'})"

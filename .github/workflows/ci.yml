@@ -1,10 +1,11 @@
-# Continuous integration for the Django website in Web/.
+# Continuous integration for the Django website in Web/ and the Flutter app in Mobile/.
 #
-# Runs on every push and every pull request. Two jobs run side by side:
+# Runs on every push and every pull request. Three jobs run side by side:
 #   1. "tests"        - system check, missing-migration check and the Django test suite,
 #                       on PostgreSQL (the only database the project uses).
 #   2. "deploy-check" - loads the site with production settings (DEBUG off) and confirms
 #                       Django's deployment checklist and collectstatic both succeed.
+#   3. "mobile"       - flutter analyze and flutter test for the mobile app.
 # A red X on a commit or pull request means one of these steps failed; open the run on the
 # GitHub "Actions" tab to see which one.
 
@@ -135,3 +136,33 @@ jobs:
       - name: Collect static files
         # Makes sure every static file referenced by the site can be gathered for serving.
         run: python manage.py collectstatic --noinput
+
+  mobile:
+    name: Mobile app (Flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: Mobile
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        # Fails on any analyzer error or lint warning.
+        run: flutter analyze
+
+      - name: Run the app tests
+        # test/live_server_test.dart skips itself here (no LIVE_API_URL is given).
+        run: flutter test

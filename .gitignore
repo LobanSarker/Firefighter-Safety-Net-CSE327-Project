@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Output of "manage.py collectstatic" (made on the server during deploy)
+Web/staticfiles/

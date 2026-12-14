@@ -122,10 +122,9 @@ class _GuardAlertCard extends StatelessWidget {
       ),
     );
     if (reason == null || !context.mounted) return;
-    context.appRead.cancelAlert(alert, reason);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tRead('Alert cancelled. Thank you for checking.'))),
-    );
+    final error = await context.appRead.cancelAlert(alert, reason);
+    if (!context.mounted) return;
+    showMessage(context, error ?? 'Alert cancelled. Thank you for checking.');
   }
 
   Future<void> _confirm(BuildContext context) async {
@@ -148,10 +147,9 @@ class _GuardAlertCard extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    context.appRead.confirmFire(alert);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tRead('Fire station alerted. Get people out and stay safe.'))),
-    );
+    final error = await context.appRead.confirmFire(alert);
+    if (!context.mounted) return;
+    showMessage(context, error ?? 'Fire station alerted. Get people out and stay safe.');
   }
 
   @override
@@ -257,6 +255,7 @@ class AlertSummaryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final (label, color, icon) = switch (alert.status) {
+      AlertStatus.withControlRoom => (context.t('Control room checking'), p.navy, Icons.headset_mic_outlined),
       AlertStatus.withGuard => (
           context.t('With guard · {n}s left', {'n': alert.secondsLeft}),
           p.amber,

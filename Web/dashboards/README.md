@@ -16,6 +16,7 @@ uses the **same file names**, so you always know where to look.
 | Live camera + sensor screens for each role          | `monitoring/` |
 | Platform admin: verification requests, users        | `admin_panel/` |
 | Home page, language switch, offline worker          | `public/` |
+| The mobile app's sign-in, tokens and state reply    | `mobile/` |
 | Shared helpers used by every feature                | `core/` |
 | Database tables                                     | `models.py` (one file, all tables) |
 | HTML / CSS / JavaScript                             | `templates/dashboards/`, `static/dashboards/` |
@@ -33,8 +34,11 @@ uses the **same file names**, so you always know where to look.
 | `forms.py`    | Form fields and validation                                  | No |
 
 A few folders have one extra file with a clear name: `alerts/deadlines.py` (the 60-second
-guard countdown job), `devices/readings.py` (where hardware reports arrive) and
-`admin_panel/documents.py` (the verification documents).
+guard countdown job), `alerts/middleware.py` (runs that job during requests),
+`devices/readings.py` (where hardware reports arrive), `admin_panel/documents.py` (the
+verification documents), and in `mobile/`: `middleware.py` (signs in requests that carry the
+app's token) and `throttle.py` (limits password guessing). `mobile/actions.py` saves sign-in
+tokens only; these are not business records, so they get no audit-log entry.
 
 ## How a request flows
 

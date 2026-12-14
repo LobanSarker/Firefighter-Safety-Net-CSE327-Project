@@ -28,8 +28,8 @@ writes go through each feature's `actions.py`, run in a transaction, and create 
 ## Code layout
 
 The `dashboards` app is split into feature folders (`accounts/`, `sites/`, `devices/`,
-`alerts/`, `incidents/`, `monitoring/`, `admin_panel/`, `public/`) plus shared helpers in
-`core/`. Every feature uses the same file names (`views.py`, `api.py`, `actions.py`,
+`alerts/`, `incidents/`, `monitoring/`, `admin_panel/`, `public/`, `mobile/`) plus shared
+helpers in `core/`. Every feature uses the same file names (`views.py`, `api.py`, `actions.py`,
 `queries.py`, `rules.py`, `forms.py`). See [`dashboards/README.md`](dashboards/README.md)
 for the "where to find things" map, the request flow, and where sensor hardware plugs in.
 
@@ -44,8 +44,30 @@ role checks. JSON routes return a consistent JSON error with HTTP 400, 401, 403,
 - POST /api/sites/<id>/reviewed/ — record a hazard-profile review.
 - POST /api/alerts/<id>/actions/ — confirm, monitor, mark false alarm, cancel, or escalate an alert.
 - POST /api/incidents/<id>/teams/ — replace the teams assigned to an incident.
+- POST /api/incidents/<id>/updates/ — post a message on an active incident (`{"message": "..."}`).
+- POST /api/incidents/<id>/close/ — close an incident (`{"outcome": "contained", "summary": "..."}`).
 - POST /api/verifications/<id>/decision/ — approve or reject a verification request.
 - POST /api/users/<id>/role/ — change an account's dashboard role.
+
+## Mobile app API
+
+The Flutter app in `../Mobile` signs in to this website with the same accounts and works on
+the same database, so a change made in the app shows on the website and the other way
+round. Code: `dashboards/mobile/`.
+
+- POST /api/v1/auth/login/ — `{"username", "password", "device"}` returns `{"token", "user"}`.
+  Guards, owners, station officers and firefighters only; 10 wrong passwords lock that
+  username for 15 minutes.
+- POST /api/v1/auth/logout/ — deletes the token that sent the request.
+- GET /api/v1/state/ — everything the signed-in user's app screen shows (sites and alerts,
+  or station, incidents and teams). The app polls it every 5 seconds.
+- GET or POST /api/v1/tasks/process-deadlines/ — escalates expired alerts; needs the header
+  `X-Cron-Secret: <CRON_SECRET>` (see "Deadline processing").
+
+After sign-in the app sends `Authorization: Bearer <token>` with every request. Such requests
+count as that user, skip the CSRF check (no cookies are involved) and may call every write
+route listed above, with the same role checks. Tokens are stored as SHA-256 hashes and
+expire after 30 days without use. Browser-session requests still need CSRF as before.
 
 ## Frontend design
 
@@ -186,8 +208,15 @@ in a separate local PowerShell window for an interactive demonstration:
 while ($true) { python manage.py process_alert_deadlines; Start-Sleep -Seconds 2 }
 ```
 
-Stop it with Ctrl+C. In a deployed environment, run this command from a supervised worker or
-scheduler at a short interval so the 30-second and 60-second deadlines are respected.
+Stop it with Ctrl+C. Two more ways run the same check, so a deployment on a free plan with no
+background worker still escalates on time (running several at once is safe):
+
+- **During requests.** With `PROCESS_DEADLINES_ON_REQUEST=True` (the default), any page or API
+  request checks the deadlines first, at most once every 5 seconds. While the guard's app is
+  open it polls every 5 seconds, so an expired countdown escalates within about 5 seconds.
+- **Every-minute ping.** Set `CRON_SECRET` and have a free scheduler (cron-job.org) call
+  `/api/v1/tasks/process-deadlines/` every minute with the header `X-Cron-Secret`. This also
+  keeps a free Render service awake. See `../DEPLOYMENT.md`.
 
 ## Production settings
 
