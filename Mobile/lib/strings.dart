@@ -210,7 +210,7 @@ const Map<String, String> _bn = {
   'Reported by: {source}': 'জানিয়েছে: {source}',
   'Route': 'রুট',
   'Send teams': 'দল পাঠান',
-  'Sent to station': 'স্টেশনে পাঠানো',
+  'Sent to station': 'স্টেশনে গেছে',
   'Since alert': 'সতর্কতার পর',
   'Sites': 'সাইট',
   'Teams out': 'বাইরে থাকা দল',

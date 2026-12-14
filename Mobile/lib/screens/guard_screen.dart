@@ -269,6 +269,7 @@ class AlertSummaryTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             IconBadge(icon, color, size: 42),
             const SizedBox(width: 12),
@@ -279,25 +280,25 @@ class AlertSummaryTile extends StatelessWidget {
                   Text(context.t(alert.site), style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(context.t(alert.zone), style: TextStyle(color: p.muted, fontSize: 13)),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Text('${context.n(alert.temp)} °C',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: tempColor(p, alert.temp))),
-                      Text(' · ${context.n(alert.detected)}', style: TextStyle(color: p.muted, fontSize: 12)),
-                      if (alert.note != null)
-                        Expanded(
-                          child: Text(' · ${context.t(alert.note!)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: p.muted, fontSize: 12)),
+                  // Temperature · time · note, wrapping onto a new line on narrow phones.
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                      children: [
+                        TextSpan(
+                          text: '${context.n(alert.temp)} °C',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: tempColor(p, alert.temp)),
                         ),
-                    ],
+                        TextSpan(text: ' · ${context.n(alert.detected)}'),
+                        if (alert.note != null) TextSpan(text: ' · ${context.t(alert.note!)}'),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                  Pill(label, color),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Pill(label, color)),
           ],
         ),
       ),
