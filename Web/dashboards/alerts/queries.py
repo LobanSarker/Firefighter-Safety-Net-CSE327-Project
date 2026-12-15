@@ -114,5 +114,5 @@ def control_room_metrics():
     return {
         "closed_today": closed_today,
         "median_verdict_seconds": int(median(durations)) if durations else None,
-        "has_verdict_samples": bool(durations),
+        "has_verdict_times": bool(durations),
     }

@@ -9,7 +9,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 APP = Path(__file__).resolve().parent.parent
-FEATURES = ("accounts", "admin_panel", "alerts", "devices", "incidents", "mobile", "monitoring", "public", "sites")
+FEATURES = ("accounts", "admin_panel", "alerts", "chat", "devices", "incidents", "mobile", "monitoring", "public", "sites")
 # Calls that change the database.
 WRITE_CALLS = {"save", "create", "bulk_create", "update", "delete", "get_or_create", "update_or_create"}
 

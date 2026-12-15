@@ -59,7 +59,7 @@ class Command(BaseCommand):
         if not settings.DEBUG and not options["force"]:
             raise CommandError(
                 "Refusing to seed demonstration records with DEBUG=False. "
-                "Pass --force only when you intentionally want sample data in this database."
+                "Pass --force only when you intentionally want demo data in this database."
             )
         if not FIXTURE.is_file():
             raise CommandError(f"Demo data fixture not found: {FIXTURE}")

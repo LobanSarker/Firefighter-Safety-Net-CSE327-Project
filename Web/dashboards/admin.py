@@ -4,6 +4,7 @@ from .models import (
     Alert,
     ApiToken,
     AuditEvent,
+    ChatMessage,
     DemoDataset,
     Device,
     DeviceMaintenance,
@@ -106,3 +107,16 @@ class ApiTokenAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # tokens are made only by signing in from the app
+
+
+@admin.register(ChatMessage)
+class ChatMessageAdmin(admin.ModelAdmin):
+    """Chat between sites and fire stations (read-only: messages are written in the chat)."""
+
+    list_display = ("created_at", "site", "station", "side", "author")
+    list_filter = ("side", "station")
+    search_fields = ("body", "site__name", "author__username")
+    readonly_fields = ("site", "station", "author", "side", "body", "created_at")
+
+    def has_add_permission(self, request):
+        return False

@@ -82,6 +82,12 @@ class ApiClient {
   Future<void> closeIncident(int incidentId, String outcome) =>
       _send('POST', '/api/incidents/$incidentId/close/', body: {'outcome': outcome});
 
+  // ---------- Chat with the fire station ----------
+
+  /// Send a chat message about one site (the conversations come with state()).
+  Future<void> sendChatMessage(int siteId, String body) =>
+      _send('POST', '/api/chat/sites/$siteId/messages/', body: {'body': body});
+
   // ---------- One request ----------
 
   Future<Map<String, dynamic>> _send(String method, String path,

@@ -6,7 +6,7 @@ from ..core import config
 from ..core.geo import distance_km
 from ..core.roles import ROLE_NAMES
 from ..models import Alert, Site
-from ..public.queries import sample_hardware_cost
+from ..public.queries import school_hardware_cost
 from ..sites.rules import hardware_estimate, is_critical_zone, recommend, site_status_for
 
 PRICES = {"camera_node": 1000, "heat_sensor": 100, "sensor_board": 300, "guard_box": 500, "cables": 200}
@@ -55,9 +55,9 @@ class ConfigTests(TestCase):
     def test_critical_total_has_a_default_before_seeding(self):
         self.assertEqual(config.critical_total(), config.DEFAULT_CRITICAL_TOTAL)
 
-    def test_home_page_sample_uses_the_school_template(self):
+    def test_home_page_example_uses_the_school_template(self):
         from django.core.management import call_command
         call_command("seed_demo_data", verbosity=0, force=True)
         school = [recommend(dict(zone), config.critical_total()) for zone in config.zone_templates()["School"]]
         expected = hardware_estimate(school, config.prices(), config.sensors_per_board())["total"]
-        self.assertEqual(sample_hardware_cost(), expected)
+        self.assertEqual(school_hardware_cost(), expected)

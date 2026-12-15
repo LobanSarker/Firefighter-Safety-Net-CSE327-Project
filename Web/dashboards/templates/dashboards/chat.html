@@ -1,0 +1,69 @@
+{% extends "dashboards/base.html" %}
+{% load static %}
+{% comment %} Chat between a site (its guards and owners) and its nearest fire station's officers.
+   Left: one conversation per site. Right: the open conversation.
+   js/chat.js sends messages through the API and fetches new ones every 5 seconds; without
+   JavaScript the form still works (it posts to chat.views.send_message).
+{% endcomment %}
+{% block title %}{% t "Messages" %} · Firefighter Safety Net{% endblock %}
+{% block kicker %}{% t "Chat" %}{% endblock %}
+{% block heading %}{% t "Messages" %}{% endblock %}
+{% block subheading %}{% if my_side == 'station' %}{% t "Talk with the guards and owners of the sites your station serves." %}{% else %}{% t "Talk with the officers of the fire station that serves your site." %}{% endif %}{% endblock %}
+{% block content %}
+{% if not conversations %}
+  <div class="card p-8 text-center text-muted">{% t "There are no conversations yet. A site needs to be approved before it can chat with its fire station." %}</div>
+{% else %}
+<div class="grid gap-4 lg:grid-cols-[20rem_1fr]">
+
+  {# ---------- Conversation list ---------- #}
+  <nav class="card divide-y divide-line overflow-hidden self-start" aria-label="{% t 'Conversations' %}">
+    {% for c in conversations %}
+      <a href="?site={{ c.site_id }}" class="block p-4 hover:bg-soft {% if current and c.site_id == current.site_id %}bg-soft{% endif %}" {% if current and c.site_id == current.site_id %}aria-current="page"{% endif %}>
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold truncate">{% if my_side == 'station' %}{{ c.site }}{% else %}{{ c.station|default:c.site }}{% endif %}</span>
+          {% if c.waiting %}<span class="chip chip-fire">{% t "New" %}</span>{% endif %}
+        </div>
+        <p class="text-xs text-muted truncate">{% if my_side == 'station' %}{{ c.address }}{% else %}{% t "About" %}: {{ c.site }}{% endif %}</p>
+        {% if c.last %}<p class="text-sm text-muted truncate mt-1">{% if c.last.mine %}{% t "You" %}: {% endif %}{{ c.last.body }}</p>{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+
+  {# ---------- Open conversation ---------- #}
+  <section class="card flex flex-col min-h-[28rem]" aria-label="{% t 'Conversation' %}">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ current.site }}</h2>
+        <p class="card-subtitle">{% if current.station %}{{ current.station }}{% else %}{% t "No fire station is set up yet." %}{% endif %} · {{ current.address }}</p>
+      </div>
+    </div>
+
+    <ol class="chat-log flex-1 p-4 space-y-3 overflow-y-auto max-h-[60vh]" data-chat-log
+        data-api-url="{% url 'dashboards:api_chat_messages' current.site_id %}"
+        data-last-id="{% with last=chat|last %}{{ last.id|default:'' }}{% endwith %}"
+        aria-live="polite">
+      {% for m in chat %}
+        <li class="chat-msg {% if m.mine %}chat-mine{% elif m.side == 'station' %}chat-station{% else %}chat-site{% endif %}" data-message-id="{{ m.id }}">
+          <p class="chat-meta">{{ m.author }} · {% if m.side == 'station' %}{% t "Fire station" %}{% else %}{% t "Site" %}{% endif %} · {{ m.time }}</p>
+          <p class="chat-body">{{ m.body }}</p>
+        </li>
+      {% empty %}
+        <li class="text-center text-muted text-sm py-8" data-chat-empty>{% t "No messages yet. Say hello." %}</li>
+      {% endfor %}
+    </ol>
+
+    <form method="post" action="{% url 'dashboards:send_message' current.site_id %}" class="border-t border-line p-4 flex gap-3 items-end" data-chat-form>
+      {% csrf_token %}
+      <div class="flex-1">
+        <label class="sr-only" for="chat-body">{% t "Message" %}</label>
+        <textarea id="chat-body" name="body" class="field" rows="2" maxlength="{{ max_length }}" required placeholder="{% t 'Write a message…' %}"></textarea>
+      </div>
+      <button type="submit" class="btn btn-fire">{% t "Send" %}</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'dashboards/js/chat.js' %}"></script>
+{% endblock %}

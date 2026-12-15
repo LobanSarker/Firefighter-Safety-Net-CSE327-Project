@@ -1,13 +1,16 @@
-"""Read sites for the owner pages. Never changes data.
+"""Read sites for the owner pages and the operator's "Guard posts" page. Never changes data.
 
 A "site card" is a dict with everything the owner pages show about one site: zones
 with their camera recommendation, hazards, hazard-review age and a cost estimate.
 """
+from django.contrib.auth import get_user_model
+from django.db.models import Count
 from django.utils import timezone
 
 from ..core import config
 from ..core.access import guarded_site_ids, managed_sites
 from ..core.display import display_name
+from ..core.roles import Role
 from ..models import HazardClass, Site, SiteMembership
 from .rules import HAZARD_REVIEW_OVERDUE_DAYS, SITE_STATUS_LABELS, hardware_estimate, recommend
 
@@ -109,3 +112,68 @@ def guard_accounts(site_id):
 def hazard_class_names():
     """Names of the hazard classes an owner may choose from."""
     return list(HazardClass.objects.filter(active=True).values_list("name", flat=True))
+
+
+# ---------------------------------------------------------------------------
+# Guard posts (duty operator): which guard is posted at which location
+# ---------------------------------------------------------------------------
+
+def guard_accounts_all():
+    """Every security guard account, for the "assign a guard" lists. Sorted by name."""
+    User = get_user_model()
+    guards = (
+        User.objects.filter(groups__name=Role.SECURITY_GUARD).distinct()
+        .order_by("first_name", "last_name", "username")
+    )
+    post_counts = dict(
+        SiteMembership.objects.filter(role=SiteMembership.Role.GUARD)
+        .values("user_id").annotate(n=Count("pk")).values_list("user_id", "n")
+    )
+    return [
+        {"id": user.pk, "name": display_name(user), "username": user.get_username(),
+         "active": user.is_active, "posts": post_counts.get(user.pk, 0)}
+        for user in guards
+    ]
+
+
+def guard_post_board():
+    """Everything the "Guard posts" page shows.
+
+    sites       every approved location with its client company and posted guards
+    guards      every guard account (with how many posts each has)
+    unposted    guard accounts that are not posted anywhere yet
+    """
+    guards = guard_accounts_all()
+    guards_by_id = {guard["id"]: guard for guard in guards}
+    posts = {}
+    for site_id, user_id in SiteMembership.objects.filter(
+        role=SiteMembership.Role.GUARD,
+    ).values_list("site_id", "user_id"):
+        if user_id in guards_by_id:
+            posts.setdefault(site_id, []).append(guards_by_id[user_id])
+
+    sites = (
+        Site.objects.filter(verification_status=Site.VerificationStatus.APPROVED)
+        .select_related("owner", "owner__owner_profile").order_by("name")
+    )
+    rows = []
+    for site in sites:
+        profile = getattr(site.owner, "owner_profile", None) if site.owner else None
+        posted = sorted(posts.get(site.pk, []), key=lambda guard: guard["name"])
+        posted_ids = {guard["id"] for guard in posted}
+        rows.append({
+            "id": site.pk,
+            "name": site.name,
+            "address": site.address,
+            "guard_post": site.guard_post,
+            "client": (profile.organization_name if profile and profile.organization_name
+                       else display_name(site.owner, default="No owner")),
+            "guards": posted,
+            # Guards who could still be added here (active and not already posted here).
+            "available": [g for g in guards if g["active"] and g["id"] not in posted_ids],
+        })
+    return {
+        "sites": rows,
+        "guards": guards,
+        "unposted": [guard for guard in guards if guard["posts"] == 0],
+    }

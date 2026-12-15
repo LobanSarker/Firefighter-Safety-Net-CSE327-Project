@@ -62,7 +62,7 @@ class SeededDashboardRenderTests(TestCase):
 
 
 class VerificationDocumentTests(TestCase):
-    """The admin panel's verification dropdown and its sample document pages."""
+    """The admin panel's verification dropdown and its supporting document pages."""
 
     @classmethod
     def setUpTestData(cls):
@@ -81,7 +81,7 @@ class VerificationDocumentTests(TestCase):
         self.assertContains(response, "Trade licence")
         self.assertContains(response, "Fire station registration certificate")
 
-    def test_admin_can_open_every_sample_document(self):
+    def test_admin_can_open_every_supporting_document(self):
         self.client.force_login(self.admin)
         for request in SiteVerification.objects.filter(status=SiteVerification.Status.PENDING):
             for slug in ("trade-licence", "fire-safety-licence", "floor-plan", "owner-id") if request.kind == "Premises" \
@@ -89,7 +89,7 @@ class VerificationDocumentTests(TestCase):
                 with self.subTest(request=request.name, slug=slug):
                     response = self.client.get(reverse("dashboards:verification_document", args=[request.pk, slug]))
                     self.assertEqual(response.status_code, 200)
-                    self.assertContains(response, "SAMPLE")
+                    self.assertContains(response, "not a real licence")
                     self.assertContains(response, escape(request.name))
 
     def test_unknown_document_is_404_and_non_admin_is_refused(self):

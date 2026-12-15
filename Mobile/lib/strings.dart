@@ -24,7 +24,6 @@ const Map<String, String> _bn = {
   'For guards, firefighters and site owners.': 'গার্ড, ফায়ারফাইটার এবং সাইট মালিকদের জন্য।',
   'Username': 'ইউজারনেম',
   'Password': 'পাসওয়ার্ড',
-  'Sample accounts (password: {pw})': 'নমুনা অ্যাকাউন্ট (পাসওয়ার্ড: {pw})',
   'Enter your username and password.': 'ইউজারনেম এবং পাসওয়ার্ড লিখুন।',
   'Wrong username or password.': 'ইউজারনেম বা পাসওয়ার্ড ভুল।',
   'Signed in as {name}': '{name} হিসেবে সাইন ইন',
@@ -247,8 +246,8 @@ const Map<String, String> _bn = {
   'NO FIRE': 'আগুন নেই',
   'Normal': 'স্বাভাবিক',
 
-  // Sample data: sites, rooms, materials
-  'Sunrise School (sample)': 'সানরাইজ স্কুল (নমুনা)',
+  // Demo data: sites, rooms, materials
+  'Sunrise School': 'সানরাইজ স্কুল',
   'Karim Traders Godown': 'করিম ট্রেডার্স গোডাউন',
   'Karim General Store': 'করিম জেনারেল স্টোর',
   'Rahim Textiles': 'রহিম টেক্সটাইলস',
@@ -322,4 +321,20 @@ const Map<String, String> _bn = {
   'stable': 'স্থির',
   'On scene. Heavy smoke from the chemical storage zone.': 'ঘটনাস্থলে পৌঁছেছি। রাসায়নিক মজুদ এলাকা থেকে প্রচুর ধোঁয়া।',
   'Team A and Team B sent.': 'দল A এবং দল B পাঠানো হয়েছে।',
+
+  // Chat with the fire station
+  'Messages': 'বার্তা',
+  'No conversations yet': 'এখনো কোনো কথোপকথন নেই',
+  'A site needs to be approved before it can chat with its fire station.':
+      'ফায়ার স্টেশনের সাথে চ্যাট করতে স্থাপনাটি অনুমোদিত হতে হবে।',
+  'Sites your station serves': 'আপনার স্টেশনের আওতাধীন স্থাপনা',
+  'Your fire station': 'আপনার ফায়ার স্টেশন',
+  'New': 'নতুন',
+  'About': 'বিষয়',
+  'You': 'আপনি',
+  'No messages yet. Say hello.': 'এখনো কোনো বার্তা নেই। শুভেচ্ছা জানিয়ে শুরু করুন।',
+  'Write a message…': 'একটি বার্তা লিখুন…',
+  'Fire station': 'ফায়ার স্টেশন',
+  'Site': 'স্থাপনা',
+  'Write a message first.': 'আগে একটি বার্তা লিখুন।',
 };

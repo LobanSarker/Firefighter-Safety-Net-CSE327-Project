@@ -14,6 +14,7 @@
   {% if open_alert_count %}<span class="nav-count">{% num open_alert_count %}</span>{% endif %}
 </a>
 <a href="{% url 'dashboards:operator_monitoring' %}" class="nav-link {% if a == 'operator_monitoring' %}nav-active{% endif %}"><span class="dot bg-teal"></span>{% t "Owner site cameras" %}</a>
+<a href="{% url 'dashboards:guard_posts' %}" class="nav-link {% if a == 'guard_posts' %}nav-active{% endif %}"><span class="dot bg-teal"></span>{% t "Guard posts" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Security guard' in user_roles %}
@@ -34,6 +35,11 @@
 <p class="nav-heading">{% t "Owner / manager" %}</p>
 <a href="{% url 'dashboards:owner_sites' %}" class="nav-link {% if a == 'owner' %}nav-active{% endif %}"><span class="dot bg-fire"></span>{% t "Owner · my sites" %}</a>
 <a href="{% url 'dashboards:owner_add_site' %}" class="nav-link {% if a == 'owner_add' %}nav-active{% endif %}"><span class="dot bg-fire"></span>{% t "Add a site" %}</a>
+{% endif %}
+
+{% if request.user.is_superuser or 'Security guard' in user_roles or 'Owner / manager' in user_roles or 'Station officer' in user_roles %}
+<p class="nav-heading">{% t "Chat" %}</p>
+<a href="{% url 'dashboards:messages' %}" class="nav-link {% if a == 'chat' %}nav-active{% endif %}"><span class="dot bg-white/60"></span>{% t "Messages" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Platform admin' in user_roles %}

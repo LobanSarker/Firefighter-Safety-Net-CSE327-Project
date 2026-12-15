@@ -307,3 +307,56 @@ List<double> trendSeries(double temp, String trend) {
   final rate = m == null ? 0.0 : double.parse(m[0]!);
   return [for (var i = 0; i <= 10; i++) temp - rate * (10 - i) / 2 + math.sin(i * 1.7) * 0.6];
 }
+
+/// One chat message between a site and its fire station.
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.body,
+    required this.author,
+    required this.fromStation,
+    required this.mine,
+    required this.time,
+  });
+  final int id;
+  final String body, author;
+  final bool fromStation; // written by a station officer (else by a guard or owner)
+  final bool mine; // written by the signed-in user
+  final String time; // e.g. "15 Dec, 14:05", already in the server's time zone
+
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        id: _toInt(j['id']),
+        body: _text(j['body']),
+        author: _text(j['author']),
+        fromStation: j['side'] == 'station',
+        mine: j['mine'] == true,
+        time: _text(j['time']),
+      );
+}
+
+/// The conversation about one site: its guards and owners <-> its nearest fire station.
+class ChatThread {
+  const ChatThread({
+    required this.siteId,
+    required this.site,
+    required this.address,
+    required this.station,
+    required this.waiting,
+    required this.messages,
+  });
+  final int siteId;
+  final String site, address, station;
+  final bool waiting; // the other side wrote last
+  final List<ChatMessage> messages; // oldest first
+
+  ChatMessage? get last => messages.isEmpty ? null : messages.last;
+
+  factory ChatThread.fromJson(Map<String, dynamic> j) => ChatThread(
+        siteId: _toInt(j['site_id']),
+        site: _text(j['site']),
+        address: _text(j['address']),
+        station: _text(j['station']),
+        waiting: j['waiting'] == true,
+        messages: _list(j['messages']).map(ChatMessage.fromJson).toList(),
+      );
+}

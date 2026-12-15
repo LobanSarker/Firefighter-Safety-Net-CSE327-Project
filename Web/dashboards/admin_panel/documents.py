@@ -8,7 +8,7 @@ The platform admin opens a pending verification on the admin panel and sees two 
 
 Real document uploads per request are not built yet, so every request gets a set of
 **fake template documents** (trade licence, fire safety licence, ...). They are filled in
-with the request's own details and carry a large "SAMPLE" watermark. Each document has a
+with the request's own details, and the document page says they are demo templates. Each document has a
 stable number based on the request ID, so the same request always shows the same papers.
 
 If the site owner uploaded a real supporting file during account setup, it is listed too,
@@ -39,28 +39,28 @@ PREMISES_DOCUMENTS = [
     {
         "slug": "trade-licence",
         "title": "Trade licence",
-        "issuer": "City Corporation - Trade Licence Office (sample)",
+        "issuer": "City Corporation - Trade Licence Office",
         "prefix": "TL",
         "fields": ["Business name", "Business type", "Business address", "Licence holder", "Valid until"],
     },
     {
         "slug": "fire-safety-licence",
         "title": "Fire safety licence",
-        "issuer": "Fire Service Licensing Office (sample)",
+        "issuer": "Fire Service Licensing Office",
         "prefix": "FSL",
         "fields": ["Premises name", "Premises address", "Occupancy type", "Fire extinguishers", "Valid until"],
     },
     {
         "slug": "floor-plan",
         "title": "Building floor plan and exits",
-        "issuer": "Submitted by the owner (sample)",
+        "issuer": "Submitted by the owner",
         "prefix": "FP",
         "fields": ["Premises name", "Premises address", "Risk zones", "Cameras", "Heat sensors", "Marked exits"],
     },
     {
         "slug": "owner-id",
         "title": "Owner national ID card",
-        "issuer": "National ID Registration Office (sample)",
+        "issuer": "National ID Registration Office",
         "prefix": "NID",
         "fields": ["Full name", "ID number", "Date of birth", "Address"],
     },
@@ -70,21 +70,21 @@ STATION_DOCUMENTS = [
     {
         "slug": "station-registration",
         "title": "Fire station registration certificate",
-        "issuer": "Fire Service Headquarters - Registration Office (sample)",
+        "issuer": "Fire Service Headquarters - Registration Office",
         "prefix": "FSR",
         "fields": ["Station name", "Station code", "Location", "Registered on"],
     },
     {
         "slug": "officer-appointment",
         "title": "Officer-in-charge appointment letter",
-        "issuer": "Fire Service Headquarters - Personnel Office (sample)",
+        "issuer": "Fire Service Headquarters - Personnel Office",
         "prefix": "APT",
         "fields": ["Officer name", "Posting", "Rank", "Effective from"],
     },
     {
         "slug": "equipment-inventory",
         "title": "Equipment and vehicle inventory",
-        "issuer": "Submitted by the station (sample)",
+        "issuer": "Submitted by the station",
         "prefix": "INV",
         "fields": ["Station name", "Fire tenders", "Water tankers", "Breathing apparatus sets", "Last inspected"],
     },
@@ -137,7 +137,7 @@ def submitted_information(request):
 def documents_for(request):
     """Return the documents attached to a verification request.
 
-    Every dict has: slug, title, issuer, number, url, sample (True for fake templates).
+    Every dict has: slug, title, issuer, number, url, template (True for generated templates).
     """
     documents = []
     for template in _template_documents(request):
@@ -147,7 +147,7 @@ def documents_for(request):
             "issuer": template["issuer"],
             "number": _document_number(request, template),
             "url": reverse("dashboards:verification_document", args=[request.pk, template["slug"]]),
-            "sample": True,
+            "template": True,
         })
 
     # A real file uploaded by the owner during account setup, if there is one.
@@ -159,7 +159,7 @@ def documents_for(request):
             "issuer": "Uploaded by the owner",
             "number": "",
             "url": reverse("dashboards:owner_document_download", args=[owner.pk]),
-            "sample": False,
+            "template": False,
         })
     return documents
 

@@ -4,7 +4,7 @@
     "payload": [
       {
         "id": 1,
-        "name": "Sunrise School (sample)",
+        "name": "Sunrise School",
         "type": "School",
         "address": "Road 7, Dhanmondi, Dhaka",
         "lat": 23.7465,
@@ -512,6 +512,418 @@
           ],
           "total": 7850
         }
+      },
+      {
+        "id": 4,
+        "name": "Rahman Garments Factory",
+        "type": "Garment factory",
+        "address": "Section 7, Mirpur, Dhaka",
+        "lat": 23.8223,
+        "lng": 90.3654,
+        "guard_post": "Factory main gate",
+        "status": "normal",
+        "hazards_reviewed": "2026-11-10",
+        "zones": [
+          {
+            "name": "Cutting floor",
+            "ignition": 2,
+            "fuel": 3,
+            "people": 3,
+            "value": 2,
+            "temp": 30.2,
+            "total": 10,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Sewing floor",
+            "ignition": 2,
+            "fuel": 2,
+            "people": 3,
+            "value": 3,
+            "temp": 31.4,
+            "total": 10,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Fabric store",
+            "ignition": 1,
+            "fuel": 3,
+            "people": 1,
+            "value": 3,
+            "temp": 28.7,
+            "total": 8,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Boiler room",
+            "ignition": 3,
+            "fuel": 2,
+            "people": 1,
+            "value": 3,
+            "temp": 38.9,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Electrical substation",
+            "ignition": 3,
+            "fuel": 2,
+            "people": 1,
+            "value": 3,
+            "temp": 35.1,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Finishing & ironing",
+            "ignition": 2,
+            "fuel": 2,
+            "people": 2,
+            "value": 2,
+            "temp": 33.6,
+            "total": 8,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Canteen kitchen",
+            "ignition": 3,
+            "fuel": 3,
+            "people": 2,
+            "value": 1,
+            "temp": 32.0,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          }
+        ],
+        "hazards": [
+          {
+            "material": "Cotton fabric rolls",
+            "hazard_class": "Flammable solid",
+            "quantity": "~12 t",
+            "zone": "Fabric store"
+          },
+          {
+            "material": "Boiler fuel (diesel)",
+            "hazard_class": "Flammable liquid",
+            "quantity": "~1,000 L",
+            "zone": "Boiler room"
+          },
+          {
+            "material": "LPG cylinders",
+            "hazard_class": "Flammable gas",
+            "quantity": "4 × 35 kg",
+            "zone": "Canteen kitchen"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "Rahman Garments Warehouse",
+        "type": "Warehouse",
+        "address": "Tejgaon Industrial Area, Dhaka",
+        "lat": 23.7639,
+        "lng": 90.3989,
+        "guard_post": "Loading gate",
+        "status": "normal",
+        "hazards_reviewed": "2026-10-20",
+        "zones": [
+          {
+            "name": "Chemical / flammable storage",
+            "ignition": 2,
+            "fuel": 3,
+            "people": 1,
+            "value": 3,
+            "temp": 29.8,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Battery & forklift charging",
+            "ignition": 3,
+            "fuel": 2,
+            "people": 1,
+            "value": 3,
+            "temp": 34.2,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Electrical panel & generator",
+            "ignition": 3,
+            "fuel": 2,
+            "people": 1,
+            "value": 3,
+            "temp": 33.5,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Loading bay",
+            "ignition": 2,
+            "fuel": 2,
+            "people": 2,
+            "value": 3,
+            "temp": 30.1,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Racking aisles",
+            "ignition": 1,
+            "fuel": 2,
+            "people": 1,
+            "value": 2,
+            "temp": 28.4,
+            "total": 6,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Packing area",
+            "ignition": 1,
+            "fuel": 2,
+            "people": 2,
+            "value": 1,
+            "temp": 28.9,
+            "total": 6,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Office",
+            "ignition": 1,
+            "fuel": 1,
+            "people": 1,
+            "value": 1,
+            "temp": 27.6,
+            "total": 4,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          }
+        ],
+        "hazards": [
+          {
+            "material": "Packed garment cartons",
+            "hazard_class": "Ordinary goods",
+            "quantity": "~4,000 cartons",
+            "zone": "Racking aisles"
+          },
+          {
+            "material": "Forklift batteries",
+            "hazard_class": "Corrosive",
+            "quantity": "4 units",
+            "zone": "Battery & forklift charging"
+          },
+          {
+            "material": "Fabric dye and solvent",
+            "hazard_class": "Flammable liquid",
+            "quantity": "~150 L",
+            "zone": "Chemical / flammable storage"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "name": "City Care Hospital",
+        "type": "Hospital",
+        "address": "Road 2, Dhanmondi, Dhaka",
+        "lat": 23.7387,
+        "lng": 90.3833,
+        "guard_post": "Emergency entrance",
+        "status": "normal",
+        "hazards_reviewed": "2026-11-25",
+        "zones": [
+          {
+            "name": "Oxygen store",
+            "ignition": 2,
+            "fuel": 3,
+            "people": 1,
+            "value": 3,
+            "temp": 27.9,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Operating theatres",
+            "ignition": 2,
+            "fuel": 1,
+            "people": 3,
+            "value": 3,
+            "temp": 24.5,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Wards (2nd floor)",
+            "ignition": 1,
+            "fuel": 2,
+            "people": 3,
+            "value": 2,
+            "temp": 26.8,
+            "total": 8,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Pharmacy store",
+            "ignition": 1,
+            "fuel": 3,
+            "people": 1,
+            "value": 3,
+            "temp": 26.1,
+            "total": 8,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Generator room",
+            "ignition": 3,
+            "fuel": 3,
+            "people": 1,
+            "value": 2,
+            "temp": 37.3,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Hospital kitchen",
+            "ignition": 3,
+            "fuel": 3,
+            "people": 2,
+            "value": 1,
+            "temp": 33.2,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Pathology lab",
+            "ignition": 2,
+            "fuel": 3,
+            "people": 2,
+            "value": 2,
+            "temp": 27.4,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          }
+        ],
+        "hazards": [
+          {
+            "material": "Medical oxygen cylinders",
+            "hazard_class": "Oxidizer",
+            "quantity": "40 × 50 L",
+            "zone": "Oxygen store"
+          },
+          {
+            "material": "Ethanol and hand sanitiser",
+            "hazard_class": "Flammable liquid",
+            "quantity": "~300 L",
+            "zone": "Pharmacy store"
+          },
+          {
+            "material": "Generator diesel",
+            "hazard_class": "Flammable liquid",
+            "quantity": "~800 L",
+            "zone": "Generator room"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "name": "City Care Diagnostic Centre",
+        "type": "Clinic",
+        "address": "Green Road, Panthapath, Dhaka",
+        "lat": 23.7517,
+        "lng": 90.3889,
+        "guard_post": "Reception desk",
+        "status": "normal",
+        "hazards_reviewed": "2026-12-01",
+        "zones": [
+          {
+            "name": "Server & electrical room",
+            "ignition": 3,
+            "fuel": 2,
+            "people": 1,
+            "value": 3,
+            "temp": 31.8,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "X-ray & MRI suite",
+            "ignition": 2,
+            "fuel": 1,
+            "people": 2,
+            "value": 3,
+            "temp": 23.9,
+            "total": 8,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Laboratory",
+            "ignition": 2,
+            "fuel": 3,
+            "people": 2,
+            "value": 2,
+            "temp": 26.5,
+            "total": 9,
+            "critical": true,
+            "recommendation": "Camera + heat sensor"
+          },
+          {
+            "name": "Waiting area",
+            "ignition": 1,
+            "fuel": 1,
+            "people": 3,
+            "value": 1,
+            "temp": 27.2,
+            "total": 6,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          },
+          {
+            "name": "Records room",
+            "ignition": 1,
+            "fuel": 3,
+            "people": 1,
+            "value": 2,
+            "temp": 27.0,
+            "total": 7,
+            "critical": false,
+            "recommendation": "Heat sensor only"
+          }
+        ],
+        "hazards": [
+          {
+            "material": "Lab reagents (alcohols)",
+            "hazard_class": "Flammable liquid",
+            "quantity": "~60 L",
+            "zone": "Laboratory"
+          },
+          {
+            "material": "Paper patient records",
+            "hazard_class": "Ordinary goods",
+            "quantity": "~200 boxes",
+            "zone": "Records room"
+          }
+        ]
       }
     ]
   },
@@ -738,7 +1150,7 @@
       {
         "id": 101,
         "site_id": 1,
-        "site": "Sunrise School (sample)",
+        "site": "Sunrise School",
         "zone": "Science lab & chemical store",
         "detection": "camera_heat",
         "confidence": 0.91,
@@ -755,7 +1167,7 @@
       {
         "id": 102,
         "site_id": 1,
-        "site": "Sunrise School (sample)",
+        "site": "Sunrise School",
         "zone": "Classroom 3",
         "detection": "heat_only",
         "confidence": null,
@@ -1232,7 +1644,7 @@
       {
         "name": "Jamal Uddin",
         "role": "Security guard",
-        "site": "Sunrise School (sample)",
+        "site": "Sunrise School",
         "active": true
       },
       {

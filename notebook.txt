@@ -3,15 +3,15 @@ FIREFIGHTER SAFETY NET - DEMO ACCOUNTS NOTEBOOK
 
 What this is
 ------------
-A quick guide for setting up and using the six demo logins that show how
+A quick guide for setting up and using the demo logins that show how
 Firefighter Safety Net works from start to finish.
 
 The demo has three sides:
 
   1. Firefighter Safety Net  - OUR company, the service provider.
                                We approve customers and run the Safety Control Room.
-  2. Karim Traders Ltd.      - A CUSTOMER company that pays for our service.
-                               It owns the monitored sites and employs the guard.
+  2. Four CLIENT companies   - Customers that pay for our service. Each owns one or
+                               more monitored locations; guards are posted at them.
   3. Lalbagh Fire Station    - The FIRE SERVICE that responds when a fire is real.
 
 
@@ -19,23 +19,37 @@ DEMO LOGINS (ID / PASSWORD)
 ---------------------------
 Password for ALL demo accounts:  demo1234
 
-  Username      Password   Role              Organisation                       Lands on
-  ----------    --------   ---------------   --------------------------------   ------------------------
-  admin         demo1234   Platform admin    Firefighter Safety Net             Verifications and users
-  operator      demo1234   Duty operator     Firefighter Safety Net             Live alert queue
-                                             (Safety Control Room)
-  owner         demo1234   Owner / manager   Karim Traders Ltd. (customer)      My sites
-  guard         demo1234   Security guard    Karim Traders Ltd. (customer)      Guard alerts
-  officer       demo1234   Station officer   Lalbagh Fire Station               Dispatch board
-  firefighter   demo1234   Firefighter       Lalbagh Fire Station               Dispatch board
+  Username      Password   Role              Organisation / posted at                      Lands on
+  ----------    --------   ---------------   -------------------------------------------   ----------------------
+  admin         demo1234   Platform admin    Firefighter Safety Net                        Verifications and users
+  operator      demo1234   Duty operator     Firefighter Safety Net                        Live alert queue
+                                             (Safety Control Room)                         (+ Guard posts)
+  officer       demo1234   Station officer   Lalbagh Fire Station                          Dispatch board (+ Messages)
+  firefighter   demo1234   Firefighter       Lalbagh Fire Station                          Dispatch board
+
+  owner         demo1234   Owner / manager   Karim Traders Ltd.                            My sites
+  owner2        demo1234   Owner / manager   Sunrise School Trust                          My sites
+  owner3        demo1234   Owner / manager   Rahman Garments Ltd.                          My sites
+  owner4        demo1234   Owner / manager   City Care Hospital                            My sites
+
+  guard         demo1234   Security guard    Karim Traders Godown, Karim General Store     Guard alerts
+  guard2        demo1234   Security guard    Sunrise School                                Guard alerts
+  guard3        demo1234   Security guard    Rahman Garments Factory                       Guard alerts
+  guard4        demo1234   Security guard    Rahman Garments Warehouse                     Guard alerts
+  guard5        demo1234   Security guard    City Care Hospital, City Care Diagnostic Ctr  Guard alerts
 
 Sign in at:  http://127.0.0.1:8000/login/
 Every role uses the same sign-in page; the site opens the right dashboard by itself.
+Guards, owners and the station officer also have "Messages" (chat with each other).
 
-Demo sites owned by Karim Traders Ltd.:
-  - Karim General Store      (Moulvibazar, Old Dhaka)
-  - Karim Traders Godown     (Chawkbazar, Old Dhaka)
-  - Sunrise School (sample)  (Road 7, Dhanmondi, Dhaka)
+Client companies and their locations:
+  Karim Traders Ltd.     - Karim General Store          (Moulvibazar, Old Dhaka)
+                           Karim Traders Godown         (Chawkbazar, Old Dhaka)
+  Sunrise School Trust   - Sunrise School               (Road 7, Dhanmondi, Dhaka)
+  Rahman Garments Ltd.   - Rahman Garments Factory      (Section 7, Mirpur, Dhaka)
+                           Rahman Garments Warehouse    (Tejgaon Industrial Area, Dhaka)
+  City Care Hospital     - City Care Hospital           (Road 2, Dhanmondi, Dhaka)
+                           City Care Diagnostic Centre  (Green Road, Panthapath, Dhaka)
 
 
 SETTING UP ON A NEW COMPUTER (Windows, PowerShell)
@@ -78,7 +92,7 @@ SUGGESTED DEMO WALKTHROUGH
 --------------------------
 Use a private/incognito window per account, or sign out between steps.
 
-  Step 1  owner        Customer view. "My sites" shows the three sites. Open one to see
+  Step 1  owner        Customer view. "My sites" shows the company's sites. Open one to see
                        zones, the camera + heat sensor plan, live temperatures and the
                        hazard profile (chemicals stored in each zone).
   Step 2  operator     Our Safety Control Room. The live alert queue shows each alert with
@@ -93,6 +107,9 @@ Use a private/incognito window per account, or sign out between steps.
                        timestamped updates that teammates can acknowledge.
   Step 6  admin        Our platform admin approves or rejects new sites and fire stations
                        (a rejection needs a reason) and manages users and roles.
+  Step 7  operator     "Guard posts": post a guard at another location, or remove one.
+  Step 8  guard +      "Messages": the guard writes to the fire station about a site; the
+          officer      officer answers. New messages appear within 5 seconds, also in the app.
 
 Each role also has a monitoring page with the site's cameras and heat sensors.
 
@@ -106,7 +123,7 @@ Run these inside the Web/ folder.
       Existing passwords are NOT changed.
 
   python manage.py setup_demo_accounts --reset-passwords
-      Same as above, and sets all six passwords back to demo1234
+      Same as above, and sets every demo password back to demo1234
       (use this if someone changed a demo password).
 
   python manage.py seed_demo_data
@@ -125,7 +142,7 @@ IMPORTANT NOTES
   real customer data. The command refuses to run with DEBUG=False unless you add --force.
 - The real database passwords are only in the .env file at the repository root
   (DATABASE_URL and POSTGRES_SUPERUSER_PASSWORD). Never commit .env or share it.
-- To change the customer company or people's names, edit the top of:
+- To change the client companies, guard posts or people's names, edit the top of:
     Web/dashboards/management/commands/setup_demo_accounts.py
   and run "python manage.py setup_demo_accounts" again.
 - The same information is in Web/README.md, section "Demo accounts".

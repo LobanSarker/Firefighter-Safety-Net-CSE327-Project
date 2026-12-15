@@ -10,6 +10,7 @@ from django.urls import path
 from .accounts import api as accounts_api, views as accounts
 from .admin_panel import api as admin_api, views as admin_panel
 from .alerts import api as alerts_api, views as alerts
+from .chat import api as chat_api, views as chat
 from .incidents import api as incidents_api, views as incidents
 from .mobile import api as mobile_api
 from .monitoring import api as monitoring_api, views as monitoring
@@ -37,6 +38,16 @@ urlpatterns = [
     path("control-room/", alerts.control_room, name="control_room"),
     path("guard/", alerts.guard_dashboard, name="guard_dashboard"),
     path("api/alerts/<int:alert_id>/actions/", alerts_api.alert_action, name="api_alert_action"),
+
+    # sites/ - guard posts: the duty operator decides which guard watches which location
+    path("control-room/guards/", sites.guard_posts, name="guard_posts"),
+    path("control-room/guards/sites/<int:site_id>/post/", sites.post_guard, name="post_guard"),
+    path("control-room/guards/sites/<int:site_id>/remove/<int:user_id>/", sites.remove_guard_post, name="remove_guard_post"),
+
+    # chat/ - guards and owners talk with the station officers of their nearest fire station
+    path("messages/", chat.messages_page, name="messages"),
+    path("messages/sites/<int:site_id>/send/", chat.send_message, name="send_message"),
+    path("api/chat/sites/<int:site_id>/messages/", chat_api.site_messages, name="api_chat_messages"),
 
     # incidents/ - fire station dispatch board and incident log
     path("dispatch/", incidents.dispatch, name="dispatch"),

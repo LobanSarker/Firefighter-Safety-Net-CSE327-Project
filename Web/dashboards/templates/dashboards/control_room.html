@@ -18,7 +18,7 @@
   <div class="kpi"><span class="kpi-label">{% t "Waiting for a verdict" %}</span><span class="kpi-value">{% num open_alerts|length %}</span></div>
   <div class="kpi"><span class="kpi-label">{% t "Guard countdown" %}</span><span class="kpi-value">{% num guard_alerts|length %}</span></div>
   <div class="kpi"><span class="kpi-label">{% t "Closed today" %}</span><span class="kpi-value">{% num metrics.closed_today %}</span></div>
-  <div class="kpi"><span class="kpi-label">{% t "Median time to verdict" %}</span><span class="kpi-value">{% if metrics.has_verdict_samples %}{% num metrics.median_verdict_seconds %} {% t "s" %}{% else %}—{% endif %}</span></div>
+  <div class="kpi"><span class="kpi-label">{% t "Median time to verdict" %}</span><span class="kpi-value">{% if metrics.has_verdict_times %}{% num metrics.median_verdict_seconds %} {% t "s" %}{% else %}—{% endif %}</span></div>
 </div>
 
 <div class="grid xl:grid-cols-5 gap-6">

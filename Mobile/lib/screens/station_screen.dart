@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_screen.dart';
 import 'incident_screen.dart';
 
 class StationHome extends StatelessWidget {
@@ -23,6 +24,8 @@ class StationHome extends StatelessWidget {
         ShellTab('Incidents', Icons.local_fire_department_outlined, const _IncidentsTab(),
             badge: app.activeIncidents.length),
         const ShellTab('Teams', Icons.groups_outlined, _TeamsTab()),
+        // Only station officers chat with guards and owners.
+        if (officer) ShellTab('Messages', Icons.chat_bubble_outline, const ChatListTab(), badge: app.waitingChats),
       ],
     );
   }

@@ -9,9 +9,10 @@ uses the **same file names**, so you always know where to look.
 | --------------------------------------------------- | ---- |
 | Which URL runs which function                       | `urls.py` |
 | Sign-in, owner sign-up, creating accounts, roles    | `accounts/` |
-| Owner pages, the site planner, hazards              | `sites/` |
+| Owner pages, the site planner, hazards, guard posts | `sites/` |
 | Cameras and heat sensors, maintenance, **hardware** | `devices/` |
 | Control room decisions, guard countdowns            | `alerts/` |
+| Chat between a site and its fire station            | `chat/` |
 | Fire station dispatch board, incident log           | `incidents/` |
 | Live camera + sensor screens for each role          | `monitoring/` |
 | Platform admin: verification requests, users        | `admin_panel/` |

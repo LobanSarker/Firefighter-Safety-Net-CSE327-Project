@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_screen.dart';
 import 'guard_screen.dart' show AlertSummaryTile;
 
 class OwnerHome extends StatelessWidget {
@@ -21,6 +22,7 @@ class OwnerHome extends StatelessWidget {
       tabs: [
         ShellTab('Alerts', Icons.notifications_outlined, const _OwnerAlertsTab(), badge: open),
         const ShellTab('My sites', Icons.apartment_outlined, _SitesTab()),
+        ShellTab('Messages', Icons.chat_bubble_outline, const ChatListTab(), badge: app.waitingChats),
       ],
     );
   }
