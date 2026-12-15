@@ -30,6 +30,8 @@ const Map<String, String> _bn = {
   'Refresh now': 'এখনই রিফ্রেশ করুন',
   'Up to date.': 'সর্বশেষ তথ্য দেখানো হচ্ছে।',
   'Signing in…': 'সাইন ইন হচ্ছে…',
+  'The first sign-in can take up to a minute while the server wakes up.':
+      'সার্ভার চালু হতে থাকলে প্রথম সাইন ইনে এক মিনিট পর্যন্ত লাগতে পারে।',
   // Messages about the connection to the website
   'Offline: showing the last data. Retrying…': 'অফলাইন: শেষ পাওয়া তথ্য দেখানো হচ্ছে। আবার চেষ্টা চলছে…',
   'Could not reach the server. Check your internet connection.': 'সার্ভারে পৌঁছানো যায়নি। ইন্টারনেট সংযোগ দেখুন।',

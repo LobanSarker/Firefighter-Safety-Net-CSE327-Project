@@ -43,7 +43,10 @@ class ApiClient {
   /// Set after sign-in (and when a saved sign-in is restored).
   String? token;
 
-  static const _timeout = Duration(seconds: 20);
+  /// How long to wait for one reply. On Render's free plan the website sleeps after
+  /// 15 minutes without visitors and needs up to a minute to wake up, so the first
+  /// request after a quiet spell is slow. Once awake, replies take well under a second.
+  static const _timeout = Duration(seconds: 90);
 
   // ---------- Sign in ----------
 

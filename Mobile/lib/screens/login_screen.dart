@@ -189,6 +189,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                       label: Text(context.t(_busy ? 'Signing in…' : 'Sign in')),
                                     ),
                                   ),
+                                  // The free hosting plan puts the website to sleep when nobody
+                                  // uses it; say so, so a slow first sign-in doesn't look broken.
+                                  if (_busy) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      context.t('The first sign-in can take up to a minute while the server wakes up.'),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(color: p.muted, fontSize: 12),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
