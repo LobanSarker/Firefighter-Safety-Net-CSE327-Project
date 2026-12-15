@@ -225,3 +225,12 @@ html.dark .leaflet-popup-content-wrapper, html.dark .leaflet-popup-tip { backgro
   background-size: 16px 16px;
   border: 1px dashed rgb(var(--muted) / .5);
 }
+
+/* ---------- Chat (templates/dashboards/chat.html, js/chat.js) ----------
+   My messages on the right in orange; the other side on the left. */
+.chat-msg { max-width: min(36rem, 85%); padding: .6rem .85rem; border-radius: 1rem; border: 1px solid rgb(var(--line)); }
+.chat-mine { margin-left: auto; background: rgb(var(--fire) / .1); border-color: rgb(var(--fire) / .3); border-bottom-right-radius: .3rem; }
+.chat-station { background: rgb(var(--navy) / .1); border-bottom-left-radius: .3rem; }
+.chat-site { background: rgb(var(--soft)); border-bottom-left-radius: .3rem; }
+.chat-meta { font-size: .72rem; color: rgb(var(--muted)); margin-bottom: .2rem; }
+.chat-body { font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }

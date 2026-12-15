@@ -3,17 +3,17 @@ from ..core import config
 from ..sites.rules import hardware_estimate, recommend
 
 # The home page's worked example uses the planner's ready-made "School" zone list.
-SAMPLE_SITE_TYPE = "School"
+EXAMPLE_SITE_TYPE = "School"
 
 
-def sample_hardware_cost():
-    """Hardware cost of the sample school, computed with the same rules as the site planner.
+def school_hardware_cost():
+    """Hardware cost of a typical school, computed with the same rules as the site planner.
 
     Uses the zone template rather than a site row, so the home page still works on a
     fresh database and does not change when someone edits a demo site.
     """
     threshold = config.critical_total()
-    zones = [recommend(dict(zone), threshold) for zone in config.zone_templates().get(SAMPLE_SITE_TYPE, [])]
+    zones = [recommend(dict(zone), threshold) for zone in config.zone_templates().get(EXAMPLE_SITE_TYPE, [])]
     return hardware_estimate(zones, config.prices(), config.sensors_per_board())["total"]
 
 
@@ -25,5 +25,5 @@ def landing():
         "hierarchy": config.setting("hierarchy"),
         "plans": config.setting("plans"),
         "team": config.setting("project_team"),
-        "school_estimate": sample_hardware_cost(),
+        "school_estimate": school_hardware_cost(),
     }

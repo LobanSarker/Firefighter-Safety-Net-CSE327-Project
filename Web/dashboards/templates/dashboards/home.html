@@ -208,7 +208,7 @@
           <a href="{% url 'dashboards:owner_add_site' %}" class="btn btn-outline btn-lg mt-8">{% t "Try the zone planner" %}</a>
         </div>
         <div class="grid grid-cols-2 gap-4">
-          <div class="kpi"><span class="kpi-label">{% t "Sample school" %}</span><span class="kpi-value">{% t "{n} zones" n=12 %}</span><span class="kpi-note">{% t "ground floor" %}</span></div>
+          <div class="kpi"><span class="kpi-label">{% t "Typical school" %}</span><span class="kpi-value">{% t "{n} zones" n=12 %}</span><span class="kpi-note">{% t "ground floor" %}</span></div>
           <div class="kpi"><span class="kpi-label">{% t "Camera + heat" %}</span><span class="kpi-value">{% t "{n} zones" n=5 %}</span><span class="kpi-note">{% t "panel, generator, lab, kitchen, stairs" %}</span></div>
           <div class="kpi"><span class="kpi-label">{% t "Heat sensor only" %}</span><span class="kpi-value">{% t "{n} zones" n=7 %}</span><span class="kpi-note">{% t "classrooms, library, staff room…" %}</span></div>
           <div class="kpi"><span class="kpi-label">{% t "Hardware" %}</span><span class="kpi-value">~{% t "Tk" %} {% num school_estimate|intcomma %}</span><span class="kpi-note">{% t "about 43% less than cameras everywhere" %}</span></div>
@@ -257,7 +257,7 @@
         <div class="mt-14 rounded-2xl border border-white/10 bg-white/[.04] p-8 flex flex-wrap items-center justify-between gap-6">
           <div>
             <p class="text-2xl font-bold">{% t "See it in action" %}</p>
-            <p class="text-white/60 mt-1">{% t "Open any dashboard. Everything runs on sample data for now." %}</p>
+            <p class="text-white/60 mt-1">{% t "Sign in to open the dashboard for your role." %}</p>
           </div>
           <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-lg">{% t "Open the dashboards" %}</a>
         </div>

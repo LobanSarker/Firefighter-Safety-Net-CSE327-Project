@@ -51,6 +51,9 @@ class AppState extends ChangeNotifier {
   List<Team> teams = [];
   Station station = Station.unknown;
 
+  /// Chat conversations (guards, owners and station officers only).
+  List<ChatThread> chats = [];
+
   // ---------- Settings ----------
 
   void toggleTheme() {
@@ -130,6 +133,7 @@ class AppState extends ChangeNotifier {
     incidents = [];
     teams = [];
     station = Station.unknown;
+    chats = [];
     notifyListeners();
   }
 
@@ -176,6 +180,7 @@ class AppState extends ChangeNotifier {
     teams = _rows(state['teams']).map(Team.fromJson).toList();
     final stationJson = state['station'];
     station = stationJson is Map ? Station.fromJson(stationJson.cast<String, dynamic>()) : Station.unknown;
+    chats = _rows(state['chats']).map(ChatThread.fromJson).toList();
   }
 
   void _tick() {
@@ -241,6 +246,21 @@ class AppState extends ChangeNotifier {
   /// [outcome] is the label from the closing sheet, e.g. "Contained".
   Future<String?> closeIncident(Incident incident, String outcome) =>
       _send(() => api.closeIncident(incident.id, outcomeCodes[outcome] ?? 'other'));
+
+  // ---------- Chat ----------
+
+  ChatThread? chatFor(int siteId) {
+    for (final c in chats) {
+      if (c.siteId == siteId) return c;
+    }
+    return null;
+  }
+
+  /// Conversations where the other side wrote last (shown as a badge on the tab).
+  int get waitingChats => chats.where((c) => c.waiting).length;
+
+  Future<String?> sendChatMessage(int siteId, String text) =>
+      _send(() => api.sendChatMessage(siteId, text));
 
   @override
   void dispose() {

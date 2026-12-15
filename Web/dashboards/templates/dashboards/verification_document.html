@@ -2,8 +2,8 @@
 {% comment %}
   One supporting document of a verification request, opened from the admin panel's
   "Submitted documents and information" dropdown. For now every document is a fake
-  template (see admin_panel/documents.py), so the page carries a large SAMPLE
-  watermark. The document text stays in English, like the paper it imitates.
+  template (see admin_panel/documents.py); the note at the bottom says so.
+  The document text stays in English, like the paper it imitates.
 {% endcomment %}
 <html lang="{{ lang }}">
 <head>
@@ -19,9 +19,6 @@
     .toolbar button { font: inherit; padding: 6px 14px; border: 1px solid #b9b3a6; border-radius: 6px; background: #fff; cursor: pointer; }
     .paper { position: relative; overflow: hidden; max-width: 760px; margin: 0 auto 32px; padding: 48px 56px;
              background: #fffdf8; border: 1px solid #d8d2c4; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-    .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-                 font: 700 110px/1 system-ui, sans-serif; color: rgba(200, 40, 40, .09);
-                 transform: rotate(-30deg); pointer-events: none; user-select: none; }
     .issuer { text-align: center; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: #5b6070; }
     h1 { text-align: center; margin: 8px 0 4px; font-size: 28px; }
     .ref { text-align: center; font-family: ui-monospace, monospace; font-size: 14px; color: #5b6070; }
@@ -35,7 +32,7 @@
     .signature { border-top: 1px solid #1f2430; padding-top: 6px; min-width: 200px; text-align: center; }
     .notice { margin-top: 32px; padding: 10px 12px; background: #fdecec; border: 1px solid #f2b8b8; border-radius: 6px;
               font: 13px system-ui, sans-serif; color: #8a1f1f; }
-    @media (max-width: 600px) { .paper { padding: 32px 20px; } .watermark { font-size: 64px; } }
+    @media (max-width: 600px) { .paper { padding: 32px 20px; } }
     @media print { body { background: #fff; } .toolbar { display: none; } .paper { box-shadow: none; border: 0; margin: 0; } }
   </style>
 </head>
@@ -46,8 +43,6 @@
   </div>
 
   <main class="paper">
-    <div class="watermark" aria-hidden="true">SAMPLE</div>
-
     <p class="issuer">{{ document.issuer }}</p>
     <h1>{{ document.title }}</h1>
     <p class="ref">Ref. {{ document.number }} · Issued {{ document.issued }}</p>
@@ -63,7 +58,7 @@
     </table>
 
     <div class="footer">
-      <div class="stamp">SAMPLE<br>OFFICIAL<br>SEAL</div>
+      <div class="stamp">OFFICIAL<br>SEAL</div>
       <div class="signature">Authorised signature</div>
     </div>
 

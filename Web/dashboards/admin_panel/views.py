@@ -2,7 +2,7 @@
 
     admin_panel               /admin-panel/                                      the whole admin dashboard
     owner_document_download   /admin-panel/users/<id>/owner-document/            an owner's uploaded file
-    verification_document     /admin-panel/verifications/<id>/documents/<slug>/  one sample document
+    verification_document     /admin-panel/verifications/<id>/documents/<slug>/  one supporting document
 
 The panel's forms post to accounts/ (create account, change role) and admin_panel/api.py.
 """
@@ -55,7 +55,7 @@ def owner_document_download(request, user_id):
 
 @role_required(Role.PLATFORM_ADMIN)
 def verification_document(request, verification_id, slug):
-    """Show one supporting document of a verification request (a sample template for now)."""
+    """Show one supporting document of a verification request (a generated template for now)."""
     verification = get_object_or_404(SiteVerification.objects.select_related("site", "site__owner"), pk=verification_id)
     context = documents.render_document(verification, slug)
     if context is None:

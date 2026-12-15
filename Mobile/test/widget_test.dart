@@ -14,7 +14,7 @@ import 'package:firefighter_safety_net/token_store.dart';
 
 const _token = 'test-token';
 
-Map<String, dynamic> _guardState(String alertStatus) => {
+Map<String, dynamic> _guardState(String alertStatus, [List<Map<String, dynamic>> chat = const []]) => {
       'user': {'username': 'guard', 'name': 'Rafiq Mia', 'role': 'guard', 'role_label': 'Security guard'},
       'sites': [
         {
@@ -50,12 +50,23 @@ Map<String, dynamic> _guardState(String alertStatus) => {
           'note': '',
         },
       ],
+      'chats': [
+        {
+          'site_id': 1,
+          'site': 'Karim General Store',
+          'address': 'Moulvibazar',
+          'station': 'Lalbagh Fire Station',
+          'waiting': chat.isNotEmpty,
+          'messages': chat,
+        },
+      ],
     };
 
 /// A fake website. [calls] records "METHOD path body" for every request.
 class FakeServer {
   final calls = <String>[];
   String alertStatus = 'guard';
+  final chat = <Map<String, dynamic>>[];
 
   late final client = MockClient((request) async {
     calls.add('${request.method} ${request.url.path} ${request.body}');
@@ -66,7 +77,15 @@ class FakeServer {
         if (body['password'] != 'right') return _json({'error': 'Wrong username or password.'}, 401);
         return _json({'token': _token, 'user': _guardState(alertStatus)['user']});
       case '/api/v1/state/':
-        return signedIn ? _json(_guardState(alertStatus)) : _json({'error': 'Authentication is required.'}, 401);
+        return signedIn ? _json(_guardState(alertStatus, chat)) : _json({'error': 'Authentication is required.'}, 401);
+      case '/api/chat/sites/1/messages/':
+        final body = jsonDecode(request.body) as Map;
+        final message = {
+          'id': chat.length + 1, 'body': body['body'], 'author': 'Rafiq Mia',
+          'side': 'site', 'mine': true, 'time': '15 Dec, 14:05',
+        };
+        chat.add(message);
+        return _json({'message': message}, 201);
       case '/api/alerts/7/actions/':
         alertStatus = 'cancelled';
         return _json({'id': 7, 'status': 'cancelled'});
@@ -112,6 +131,17 @@ void main() {
     expect(error, isNull);
     expect(server.calls, contains(contains('/api/alerts/7/actions/ {"action":"cancel","note":"Cooking or normal heat"}')));
     expect(state.alerts.single.status, AlertStatus.cancelled);
+  });
+
+  test('a chat message goes to the website and comes back with the next refresh', () async {
+    await state.login('guard', 'right');
+    expect(state.chats.single.station, 'Lalbagh Fire Station');
+    expect(state.chats.single.messages, isEmpty);
+
+    expect(await state.sendChatMessage(1, 'Smoke near the shutter'), isNull);
+    expect(server.calls, contains(contains('/api/chat/sites/1/messages/ {"body":"Smoke near the shutter"}')));
+    expect(state.chatFor(1)?.last?.body, 'Smoke near the shutter');
+    expect(state.chatFor(1)?.last?.mine, isTrue);
   });
 
   test('a saved sign-in is restored at start-up', () async {

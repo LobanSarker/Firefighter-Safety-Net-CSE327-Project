@@ -61,7 +61,6 @@ BANGLA = {
     "Close menu": "মেনু বন্ধ করুন",
     "Frontend preview": "ফ্রন্টএন্ড প্রিভিউ",
     "Switch roles from this menu until login is connected.": "লগইন চালু না হওয়া পর্যন্ত এই মেনু থেকে ভূমিকা বদলান।",
-    "Sample data": "নমুনা তথ্য",
     "Dark mode": "ডার্ক মোড",
     "Light / dark mode": "লাইট / ডার্ক মোড",
     "Group 3": "গ্রুপ ৩",
@@ -147,7 +146,7 @@ BANGLA = {
     "Creates the station incident now, without waiting for the guard.": "গার্ডের জন্য অপেক্ষা না করে এখনই স্টেশনে ঘটনা তৈরি করে।",
     "The nearest station's dispatch board has the incident and its recorded hazard profile.": "নিকটতম স্টেশনের ডিসপ্যাচ বোর্ডে ঘটনা ও সংরক্ষিত ঝুঁকির তথ্য রয়েছে।",
 
-    # Alert labels from the sample data
+    # Alert labels from the demo data
     "Camera + heat": "ক্যামেরা + হিট",
     "Heat warning": "তাপ সতর্কতা",
     "Camera only": "শুধু ক্যামেরা",
@@ -465,13 +464,12 @@ BANGLA = {
     "What happened to alerts": "সতর্কতাগুলোর কী হলো",
     "Last 30 days, all sites": "গত ৩০ দিন, সব স্থাপনা",
     "Waiting for verification": "যাচাইয়ের অপেক্ষায়",
-    # Verification dropdown: submitted information and (sample) documents.
+    # Verification dropdown: submitted information and supporting documents.
     "Submitted documents and information": "জমা দেওয়া কাগজপত্র ও তথ্য",
     "checked": "যাচাই করা হয়েছে",
     "Checked": "যাচাই করা হয়েছে",
     "Submitted information": "জমা দেওয়া তথ্য",
     "Documents": "কাগজপত্র",
-    "Sample": "নমুনা",
     "Open each document, then tick it. Approve unlocks when all are checked.":
         "প্রতিটি কাগজ খুলে দেখে টিক দিন। সবগুলো যাচাই হলে অনুমোদন বোতাম চালু হবে।",
     "Check every document first.": "আগে প্রতিটি কাগজ যাচাই করুন।",
@@ -673,7 +671,7 @@ BANGLA = {
     "The owner rates every zone from 1 to 3 on ignition risk, fuel and hazard, people at risk, and value and spread. A total of 9 or more, or fuel and hazard at 3, gets a camera + heat sensor. Every other zone gets a cheap heat sensor only.":
         "মালিক প্রতিটি জোনকে আগুন লাগার ঝুঁকি, জ্বালানি ও ঝুঁকি, ঝুঁকিতে থাকা মানুষ, এবং মূল্য ও বিস্তারের ভিত্তিতে ১ থেকে ৩ নম্বর দেন। মোট ৯ বা বেশি, অথবা জ্বালানি ও ঝুঁকিতে ৩ হলে ক্যামেরা + হিট সেন্সর বসে। বাকি সব জোনে শুধু একটি সস্তা হিট সেন্সর।",
     "Try the zone planner": "জোন পরিকল্পনা চেষ্টা করুন",
-    "Sample school": "নমুনা স্কুল",
+    "Typical school": "একটি সাধারণ স্কুল",
     "{n} zones": "{n}টি জোন",
     "ground floor": "নিচতলা",
     "panel, generator, lab, kitchen, stairs": "প্যানেল, জেনারেটর, ল্যাব, রান্নাঘর, সিঁড়ি",
@@ -686,7 +684,7 @@ BANGLA = {
         "বিদ্যমান IP ক্যামেরা অথবা অংশীদার ইনস্টলারের মাধ্যমে ~৳১,৫০০-এর ক্যামেরা + হিট সেন্সর কিট দিয়ে চলে। প্রস্তাবিত দাম; পেমেন্ট এই প্রকল্পের অংশ নয়।",
     "The team": "আমাদের দল",
     "See it in action": "কাজ করতে দেখুন",
-    "Open any dashboard. Everything runs on sample data for now.": "যেকোনো ড্যাশবোর্ড খুলুন। আপাতত সবকিছু নমুনা তথ্যে চলছে।",
+    "Sign in to open the dashboard for your role.": "আপনার ভূমিকার ড্যাশবোর্ড খুলতে সাইন ইন করুন।",
     "CSE327 course project · North South University": "CSE327 কোর্স প্রকল্প · নর্থ সাউথ ইউনিভার্সিটি",
     "Figures: Fire Service & Civil Defence (FSCD) data reported by UNB (28 Jan 2025) and The Business Standard (19 Apr 2025); Sitakunda quote via AFP / The Vibes (6 Jun 2022) and IANS / DT Next (8 Jun 2022). Full source list in the project proposal.":
         "তথ্যসূত্র: ফায়ার সার্ভিস ও সিভিল ডিফেন্সের (FSCD) তথ্য, UNB (২৮ জানু ২০২৫) ও The Business Standard (১৯ এপ্রি ২০২৫)-এর প্রতিবেদন অনুযায়ী; সীতাকুণ্ডের উক্তি AFP / The Vibes (৬ জুন ২০২২) ও IANS / DT Next (৮ জুন ২০২২) থেকে। পূর্ণ তালিকা প্রকল্প প্রস্তাবে।",
@@ -846,11 +844,59 @@ BANGLA = {
     "{name} approved and now live.": "{name} অনুমোদিত হয়েছে এবং এখন চালু।",
     "{name} rejected.": "{name} বাতিল করা হয়েছে।",
     "{n} km": "{n} কিমি",
+
+    # ------------------------------------------------------------------
+    # Guard posts (duty operator)
+    # ------------------------------------------------------------------
+    "Guard posts": "গার্ড পোস্টিং",
+    "Choose which security guard watches each location. A guard can cover several locations.":
+        "কোন নিরাপত্তা প্রহরী কোন স্থাপনা দেখবেন তা বেছে নিন। একজন প্রহরী একাধিক স্থাপনা দেখতে পারেন।",
+    "Locations": "স্থাপনাসমূহ",
+    "Guards: {n}": "প্রহরী: {n}",
+    "No guard posted": "কোনো প্রহরী নেই",
+    "Nobody is watching this location yet.": "এই স্থাপনায় এখনো কোনো প্রহরী নেই।",
+    "Post a guard here": "এখানে একজন প্রহরী নিযুক্ত করুন",
+    "Choose a guard": "প্রহরী বেছে নিন",
+    "Posts: {n}": "পোস্ট: {n}",
+    "Post guard": "প্রহরী নিযুক্ত করুন",
+    "There are no approved locations yet.": "এখনো কোনো অনুমোদিত স্থাপনা নেই।",
+    "Guards without a post": "পোস্টিং ছাড়া প্রহরী",
+    "Every guard is posted somewhere.": "প্রত্যেক প্রহরী কোথাও না কোথাও নিযুক্ত আছেন।",
+    "All guards": "সব প্রহরী",
+    "No guard accounts yet. Owners add guards on their site page.":
+        "এখনো কোনো প্রহরী অ্যাকাউন্ট নেই। মালিকেরা তাদের স্থাপনার পাতায় প্রহরী যোগ করেন।",
+
+    # ------------------------------------------------------------------
+    # Chat between sites and fire stations
+    # ------------------------------------------------------------------
+    "Chat": "চ্যাট",
+    "Messages": "বার্তা",
+    "Conversations": "কথোপকথন",
+    "Conversation": "কথোপকথন",
+    "Talk with the guards and owners of the sites your station serves.":
+        "আপনার স্টেশনের আওতাধীন স্থাপনার প্রহরী ও মালিকদের সাথে কথা বলুন।",
+    "Talk with the officers of the fire station that serves your site.":
+        "আপনার স্থাপনার দায়িত্বপ্রাপ্ত ফায়ার স্টেশনের কর্মকর্তাদের সাথে কথা বলুন।",
+    "There are no conversations yet. A site needs to be approved before it can chat with its fire station.":
+        "এখনো কোনো কথোপকথন নেই। ফায়ার স্টেশনের সাথে চ্যাট করতে স্থাপনাটি অনুমোদিত হতে হবে।",
+    "New": "নতুন",
+    "About": "বিষয়",
+    "You": "আপনি",
+    "No fire station is set up yet.": "এখনো কোনো ফায়ার স্টেশন যুক্ত করা হয়নি।",
+    "Site": "স্থাপনা",
+    "No messages yet. Say hello.": "এখনো কোনো বার্তা নেই। শুভেচ্ছা জানিয়ে শুরু করুন।",
+    "Message": "বার্তা",
+    "Write a message…": "একটি বার্তা লিখুন…",
+    "Send": "পাঠান",
+    "Write a message first.": "আগে একটি বার্তা লিখুন।",
+    "A message can be at most 1000 characters.": "একটি বার্তা সর্বোচ্চ ১০০০ অক্ষরের হতে পারে।",
 }
 
 # Texts used by JavaScript (app.js, dispatch.js, add_site.js). Only these are sent to
 # the browser, translated, by context_processors.language.
 JS_STRINGS = [
+    # chat.js
+    "Fire station", "Site", "Write a message first.", "A message can be at most 1000 characters.",
     # app.js
     "s", "time up", "(demo)", "done", "today", "incident opened",
     "Device online", "Device offline", "Device stale", "Update acknowledged.",

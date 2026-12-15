@@ -1,4 +1,4 @@
-"""The setup_demo_accounts command: one working login per role, with the right links."""
+"""The setup_demo_accounts command: working logins for every role, clients and guards, with the right links."""
 from io import StringIO
 
 from django.contrib.auth import authenticate, get_user_model
@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ..accounts.views import home_page_for
+from ..management.commands.setup_demo_accounts import ALL_USERNAMES
 from ..core.access import role_of
 from ..core.roles import Role
 from ..models import OwnerProfile, Site, SiteMembership, StationMembership
@@ -44,15 +45,30 @@ class DemoAccountTests(TestCase):
                 response = self.client.get(reverse(home_page_for(user)))
                 self.assertEqual(response.status_code, 200)
 
-    def test_customer_company_owns_the_sites_and_guard_watches_them(self):
+    def test_each_client_owns_its_sites_and_each_site_has_a_guard(self):
         run()
-        owner = get_user_model().objects.get(username="owner")
-        guard = get_user_model().objects.get(username="guard")
+        User = get_user_model()
         sites = Site.objects.filter(demo_key__startswith="site:")
-        self.assertEqual(OwnerProfile.objects.get(user=owner).organization_name, "Karim Traders Ltd.")
-        self.assertTrue(all(site.owner_id == owner.pk for site in sites))
+        self.assertEqual(sites.count(), 7)
+        companies = {
+            "owner": ("Karim Traders Ltd.", {"site:2", "site:3"}),
+            "owner2": ("Sunrise School Trust", {"site:1"}),
+            "owner3": ("Rahman Garments Ltd.", {"site:4", "site:5"}),
+            "owner4": ("City Care Hospital", {"site:6", "site:7"}),
+        }
+        for username, (company, keys) in companies.items():
+            with self.subTest(owner=username):
+                owner = User.objects.get(username=username)
+                self.assertEqual(role_of(owner), Role.OWNER)
+                self.assertEqual(OwnerProfile.objects.get(user=owner).organization_name, company)
+                self.assertEqual(set(sites.filter(owner=owner).values_list("demo_key", flat=True)), keys)
+        for site in sites:
+            with self.subTest(site=site.name):
+                self.assertTrue(SiteMembership.objects.filter(site=site, role=SiteMembership.Role.GUARD).exists())
+        guard = User.objects.get(username="guard")
         self.assertEqual(
-            SiteMembership.objects.filter(user=guard, role=SiteMembership.Role.GUARD).count(), sites.count(),
+            set(SiteMembership.objects.filter(user=guard).values_list("site__demo_key", flat=True)),
+            {"site:2", "site:3"},
         )
         stations = StationMembership.objects.filter(user__username__in=("officer", "firefighter"))
         self.assertEqual({m.station.demo_key for m in stations}, {"station:main"})
@@ -65,8 +81,8 @@ class DemoAccountTests(TestCase):
         admin = User.objects.get(username="admin")
         self.assertTrue(admin.check_password("my-own-password"))  # not replaced by demo1234
         self.assertEqual((admin.first_name, admin.email), ("Real", "me@example.com"))
-        self.assertEqual(User.objects.filter(username__in=EXPECTED_ROLES).count(), 6)
-        self.assertEqual(SiteMembership.objects.filter(user__username="guard").count(), 3)
+        self.assertEqual(User.objects.filter(username__in=ALL_USERNAMES).count(), len(ALL_USERNAMES))
+        self.assertEqual(SiteMembership.objects.filter(user__username="guard").count(), 2)
 
         run("--reset-passwords")
         admin.refresh_from_db()
@@ -76,6 +92,12 @@ class DemoAccountTests(TestCase):
     def test_refuses_on_a_production_database_without_force(self):
         with self.assertRaises(CommandError):
             run()
+
+    @override_settings(DEBUG=False)
+    def test_hosted_demo_build_works_with_force(self):
+        """What Web/render_build.sh runs on Render, where DEBUG is False."""
+        run("--force")
+        self.assertIsNotNone(authenticate(username="guard5", password="demo1234"))
 
     def test_explains_what_to_do_when_demo_data_is_missing(self):
         Site.objects.all().delete()

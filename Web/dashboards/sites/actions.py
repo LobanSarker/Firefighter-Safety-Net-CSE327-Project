@@ -1,6 +1,6 @@
 """Changes to sites. Each function is one transaction and writes the audit log.
 
-Called by: sites/api.py, and refresh_site_status() also by alerts/, incidents/ and
+Called by: sites/api.py, sites/views.py (guard posts), and refresh_site_status() also by alerts/, incidents/ and
 admin_panel/ whenever an alert or verification changes.
 """
 from django.core.exceptions import ValidationError
@@ -9,8 +9,9 @@ from django.utils import timezone
 
 from ..core import audit, config
 from ..core.display import display_name
+from ..core.roles import Role
 from ..devices.actions import add_zone_devices
-from ..models import HazardClass, Site, SiteVerification, Zone
+from ..models import HazardClass, Site, SiteMembership, SiteVerification, Zone
 from .rules import is_critical_zone, site_status_for
 
 
@@ -81,3 +82,35 @@ def mark_hazards_reviewed(site, actor):
     site.hazards_reviewed = timezone.localdate()
     site.save(update_fields=["hazards_reviewed", "updated_at"])
     audit.record("hazards_reviewed", actor=actor, site=site)
+
+
+# ---------------------------------------------------------------------------
+# Guard posts: the duty operator decides which guard watches which location
+# ---------------------------------------------------------------------------
+
+def _check_guard(guard):
+    if not guard.is_active or not guard.groups.filter(name=Role.SECURITY_GUARD).exists():
+        raise ValidationError("Choose an active security guard account.")
+
+
+@transaction.atomic
+def post_guard(actor, site, guard):
+    """Post a security guard at a site. A guard may be posted at several sites."""
+    _check_guard(guard)
+    _, created = SiteMembership.objects.get_or_create(site=site, user=guard, role=SiteMembership.Role.GUARD)
+    if not created:
+        raise ValidationError(f"{display_name(guard)} is already posted at {site.name}.")
+    audit.record("guard_posted", actor=actor, site=site, details={
+        "target_user_id": guard.pk, "target_username": guard.get_username(),
+    })
+
+
+@transaction.atomic
+def remove_guard_post(actor, site, guard):
+    """Take a guard off a site. Their account stays; they just stop seeing this site."""
+    deleted, _ = SiteMembership.objects.filter(site=site, user=guard, role=SiteMembership.Role.GUARD).delete()
+    if not deleted:
+        raise ValidationError(f"{display_name(guard)} is not posted at {site.name}.")
+    audit.record("guard_post_removed", actor=actor, site=site, details={
+        "target_user_id": guard.pk, "target_username": guard.get_username(),
+    })

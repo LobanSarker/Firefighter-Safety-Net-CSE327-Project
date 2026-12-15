@@ -1,7 +1,10 @@
-"""Forms for creating a site and adding hazardous materials."""
+"""Forms for creating a site, adding hazardous materials and posting guards."""
 import json
 
 from django import forms
+from django.contrib.auth import get_user_model
+
+from ..core.roles import Role
 
 
 class SiteSubmissionForm(forms.Form):
@@ -62,3 +65,16 @@ class HazardForm(forms.Form):
 
     def clean_quantity(self):
         return self.cleaned_data["quantity"].strip()
+
+
+class GuardPostForm(forms.Form):
+    """The duty operator picks a guard account to post at a site."""
+
+    guard = forms.ModelChoiceField(queryset=None, empty_label="Choose a guard")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only active security guard accounts can be posted.
+        self.fields["guard"].queryset = (
+            get_user_model().objects.filter(groups__name=Role.SECURITY_GUARD, is_active=True).distinct()
+        )

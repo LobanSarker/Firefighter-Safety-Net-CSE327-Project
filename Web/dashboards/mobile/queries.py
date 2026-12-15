@@ -2,10 +2,13 @@
 
 One call, GET /api/v1/state/, returns everything the signed-in user's screen needs:
 
-    guard        user, sites (assigned), alerts (at those sites)
-    owner        user, sites (managed), alerts (at those sites)
-    officer /    user, station, incidents (active + recently closed), teams
-    firefighter
+    guard        user, sites (assigned), alerts (at those sites), chats
+    owner        user, sites (managed), alerts (at those sites), chats
+    officer      user, station, incidents (active + recently closed), teams, chats
+    firefighter  user, station, incidents, teams
+
+"chats" are the user's conversations with their fire station (or, for an officer, with
+the sites the station serves), each with its latest messages (see chat/queries.py).
 
 Field names follow the Flutter models in Mobile/lib/data.dart.
 """
@@ -14,6 +17,8 @@ from datetime import timedelta
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
+from ..chat.queries import conversations_with_messages
+from ..chat.rules import MESSAGES_IN_APP
 from ..core.access import guarded_site_ids, managed_sites, role_of, user_station
 from ..core.display import display_name
 from ..incidents.queries import station_summary, station_teams
@@ -142,4 +147,6 @@ def app_state(user):
             "incidents": station_incidents(station.pk),
             "teams": station_teams(station.pk),
         }
+    if role in ("guard", "owner", "officer"):
+        state["chats"] = conversations_with_messages(user, MESSAGES_IN_APP)
     return state

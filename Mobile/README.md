@@ -8,6 +8,8 @@ in to the Django website in `../Web` with the same accounts and works on the sam
 - **Owner:** see each site's zones, heat readings and hazards; press "Emergency escalate".
 - **Station officer / firefighter:** see active incidents, assign teams, post updates,
   close incidents (officer only).
+- **Messages tab (guard, owner, station officer):** chat about a site with its nearest fire
+  station. The same conversations appear on the website's "Messages" page.
 
 The control room (duty operator) and the platform admin stay on the website.
 

@@ -15,6 +15,8 @@ copy, are stored in `DemoDataset` rows.
 | `/` | Public landing page |
 | `/login/` | All accounts |
 | `/control-room/` | Duty operator |
+| `/control-room/guards/` | Duty operator (which guard is posted at which location) |
+| `/messages/` | Security guard, owner or station officer (chat between a site and its fire station) |
 | `/guard/` | Security guard assigned to the site |
 | `/dispatch/`, `/dispatch/log/` | Station officer or firefighter assigned to a station |
 | `/owner/`, `/owner/sites/<id>/`, `/owner/sites/new/` | Site owner or manager |
@@ -48,6 +50,12 @@ role checks. JSON routes return a consistent JSON error with HTTP 400, 401, 403,
 - POST /api/incidents/<id>/close/ — close an incident (`{"outcome": "contained", "summary": "..."}`).
 - POST /api/verifications/<id>/decision/ — approve or reject a verification request.
 - POST /api/users/<id>/role/ — change an account's dashboard role.
+- GET or POST /api/chat/sites/<id>/messages/ — read (`?after=<message id>` for newer ones) or
+  send (`{"body": "..."}`) chat messages about one site. Guards and owners of the site, and
+  station officers of its nearest fire station, only.
+
+Guard posts are changed with plain form posts from the "Guard posts" page:
+`/control-room/guards/sites/<id>/post/` and `/control-room/guards/sites/<id>/remove/<user id>/`.
 
 ## Mobile app API
 
@@ -60,7 +68,8 @@ round. Code: `dashboards/mobile/`.
   username for 15 minutes.
 - POST /api/v1/auth/logout/ — deletes the token that sent the request.
 - GET /api/v1/state/ — everything the signed-in user's app screen shows (sites and alerts,
-  or station, incidents and teams). The app polls it every 5 seconds.
+  or station, incidents and teams, plus chat conversations for guards, owners and station
+  officers). The app polls it every 5 seconds.
 - GET or POST /api/v1/tasks/process-deadlines/ — escalates expired alerts; needs the header
   `X-Cron-Secret: <CRON_SECRET>` (see "Deadline processing").
 
@@ -135,27 +144,36 @@ python manage.py runserver
 
 ## Demo accounts
 
-`setup_demo_accounts` creates one login per role so the whole service can be shown from
+`setup_demo_accounts` creates logins for every role so the whole service can be shown from
 start to finish. The password for all of them is `demo1234`. The demo has three sides:
-**Firefighter Safety Net** (our company, which provides the service), **Karim Traders Ltd.**
-(a customer company that buys it for its sites) and **Lalbagh Fire Station** (which responds).
+**Firefighter Safety Net** (our company, which provides the service), **four client
+companies** with seven locations around Dhaka, and **Lalbagh Fire Station** (which responds).
 
 | Username | Role | Organisation | Opens |
 | --- | --- | --- | --- |
 | `admin` | Platform admin | Firefighter Safety Net | Verifications and users |
-| `operator` | Duty operator | Firefighter Safety Net · Safety Control Room | Live alert queue |
-| `owner` | Owner / manager | Karim Traders Ltd. (customer) | My sites |
-| `guard` | Security guard | Karim Traders Ltd. (customer) | Guard alerts |
-| `officer` | Station officer | Lalbagh Fire Station | Dispatch board |
+| `operator` | Duty operator | Firefighter Safety Net · Safety Control Room | Live alert queue, Guard posts |
+| `officer` | Station officer | Lalbagh Fire Station | Dispatch board, Messages |
 | `firefighter` | Firefighter | Lalbagh Fire Station | Dispatch board |
+| `owner` | Owner / manager | Karim Traders Ltd. — Karim Traders Godown, Karim General Store | My sites |
+| `owner2` | Owner / manager | Sunrise School Trust — Sunrise School | My sites |
+| `owner3` | Owner / manager | Rahman Garments Ltd. — Rahman Garments Factory, Rahman Garments Warehouse | My sites |
+| `owner4` | Owner / manager | City Care Hospital — City Care Hospital, City Care Diagnostic Centre | My sites |
+| `guard` | Security guard | Posted at Karim Traders Godown, Karim General Store | Guard alerts |
+| `guard2` | Security guard | Posted at Sunrise School | Guard alerts |
+| `guard3` | Security guard | Posted at Rahman Garments Factory | Guard alerts |
+| `guard4` | Security guard | Posted at Rahman Garments Warehouse | Guard alerts |
+| `guard5` | Security guard | Posted at City Care Hospital, City Care Diagnostic Centre | Guard alerts |
 
 A suggested demo path: `owner` shows a site and its hazard profile → `operator` confirms
 an alert in the live queue → `guard` sees the 60-second countdown → `officer` assigns a
 team on the dispatch board → `firefighter` reads the briefing and posts an update →
-`admin` approves a new site.
+`admin` approves a new site. Also: `operator` moves a guard to another location on
+"Guard posts", and `guard` and `officer` write to each other on "Messages".
 
 Running the command again repairs the accounts' roles and site/station links without
-changing existing passwords; add `--reset-passwords` to set all six back to `demo1234`.
+changing existing passwords (guard posts go back to the table above); add
+`--reset-passwords` to set every demo password back to `demo1234`.
 With `DEBUG=False` (a hosted demo) it also needs `--force`. Never use these accounts on a
 real deployment.
 
@@ -180,7 +198,7 @@ python manage.py migrate
 To restore the existing fictional scenario from its fixture, run
 `python manage.py seed_demo_data` again while `DEBUG=True`. The command refreshes
 fixture-backed rows by stable demo keys, leaves the scenario visible through the database,
-and does not create accounts or passwords. With `DEBUG=False`, it refuses to write sample
+and does not create accounts or passwords. With `DEBUG=False`, it refuses to write demo
 records unless you explicitly pass `--force`.
 
 ## Database configuration

@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../data.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_screen.dart';
 
 class GuardHome extends StatelessWidget {
   const GuardHome({super.key});
@@ -20,6 +21,7 @@ class GuardHome extends StatelessWidget {
         ShellTab('Alerts', Icons.notifications_active_outlined, const _AlertsTab(),
             badge: app.guardAlerts.length),
         const ShellTab('My sites', Icons.grid_view_rounded, _HeatMapTab()),
+        ShellTab('Messages', Icons.chat_bubble_outline, const ChatListTab(), badge: app.waitingChats),
       ],
     );
   }

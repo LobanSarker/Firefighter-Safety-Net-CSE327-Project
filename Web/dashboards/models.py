@@ -485,3 +485,33 @@ class ApiToken(models.Model):
 
     def __str__(self):
         return f"App token for {self.user} ({self.device or 'unknown device'})"
+
+
+class ChatMessage(models.Model):
+    """One chat message between a site and the fire station that serves it.
+
+    A conversation is "one site <-> its station": the site's guards and owners on one
+    side, the station officers on the other. The station is the site's nearest station
+    when the message is sent (see chat/queries.py). `side` remembers which side wrote it,
+    so the chat still reads correctly if the author's role changes later.
+    """
+
+    class Side(models.TextChoices):
+        SITE = "site", "Site (guard or owner)"
+        STATION = "station", "Fire station"
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="chat_messages")
+    station = models.ForeignKey(FireStation, on_delete=models.CASCADE, related_name="chat_messages")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="chat_messages",
+    )
+    side = models.CharField(max_length=8, choices=Side.choices)
+    body = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        indexes = [models.Index(fields=("site", "station", "created_at"), name="chat_site_station_time")]
+
+    def __str__(self):
+        return f"{self.site} <-> {self.station}: {self.body[:40]}"

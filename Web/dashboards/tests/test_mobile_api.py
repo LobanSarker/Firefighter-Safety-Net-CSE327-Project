@@ -1,6 +1,6 @@
 """The mobile app's API: token sign-in, the state reply, and website <-> app sync.
 
-Uses the demo data and demo accounts, the same ones the app's sample-account buttons fill in.
+Uses the demo data and demo accounts, the same ones the app's demo-account buttons fill in.
 """
 from datetime import timedelta
 from io import StringIO
@@ -56,7 +56,8 @@ class MobileApiTests(TestCase):
         site_ids = SiteMembership.objects.filter(
             user=self.guard, role=SiteMembership.Role.GUARD,
         ).values_list("site_id", flat=True)
-        alert = Alert.objects.filter(site_id__in=site_ids).first()
+        # An alert that has not become an incident yet, so the guard can still act on it.
+        alert = Alert.objects.filter(site_id__in=site_ids, incident__isnull=True).order_by("pk").first()
         alert.status = Alert.Status.GUARD
         alert.guard_deadline = timezone.now() + timedelta(seconds=60)
         alert.save()
