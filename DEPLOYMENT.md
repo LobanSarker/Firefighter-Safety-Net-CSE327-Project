@@ -55,8 +55,9 @@ Render deploys from the `main` branch (the `branch:` line in `render.yaml`).
    Render reads `render.yaml` and fills in every setting.
 2. When it asks for `DATABASE_URL`, paste the Supabase string from step 1. Then click **Apply**.
 3. The first build takes a few minutes. It installs packages, creates the tables, and (because
-   `LOAD_DEMO_DATA=True`) loads the demo sites, alerts and the six demo accounts. Their
-   usernames and password are in `notebook.txt`.
+   `LOAD_DEMO_DATA=True`) loads the demo sites, alerts and the demo accounts (four client
+   companies, five guards, the operator, the station officer and so on). Their usernames
+   and password are in `notebook.txt`.
 4. Open `https://<name>.onrender.com` and sign in as `operator` to check the website works.
 5. In Render → your service → **Environment**, set `LOAD_DEMO_DATA` to `False`. Otherwise every
    deploy puts the demo records back to their starting state. Set it to `True` again whenever
@@ -77,15 +78,27 @@ or app request checks the deadlines first (`PROCESS_DEADLINES_ON_REQUEST=True`).
 
 ### 5. Build the Android app for the live site
 
+No Android Studio needed: GitHub builds it.
+
+1. On GitHub, open the repository → **Actions** → **Build Android app** → **Run workflow**.
+2. Type the website address, e.g. `https://<name>.onrender.com` (no slash at the end).
+   Untick "Show the demo-account buttons" for real users. Click **Run workflow**.
+3. After about 5–8 minutes, open the finished run and download
+   **firefighter-safety-net-apk** under **Artifacts**. Unzip it to get `app-release.apk`.
+4. Copy the APK to a phone and open it (allow "install unknown apps" once).
+
+With Flutter and the Android SDK on your own computer, the same build is:
+
 ```bash
 cd Mobile
 flutter build apk --release --dart-define=API_BASE_URL=https://<name>.onrender.com
 ```
 
-- The file to install is `Mobile/build/app/outputs/flutter-apk/app-release.apk`. Copy it to
-  a phone and open it (allow "install unknown apps" once).
-- For real users, add `--dart-define=SHOW_DEMO_ACCOUNTS=false` to hide the demo buttons on
-  the sign-in page.
+The file to install is then `Mobile/build/app/outputs/flutter-apk/app-release.apk`.
+Add `--dart-define=SHOW_DEMO_ACCOUNTS=false` to hide the demo buttons.
+
+- Each GitHub build is signed with a different temporary key, so Android may refuse to
+  install a new APK over an older one. Uninstall the old app first.
 - Release builds only talk to `https://` addresses, which Render provides.
 - The default `build.gradle.kts` signs release builds with the debug key. That's fine for
   installing the APK directly. Publishing on Google Play needs your own signing key.

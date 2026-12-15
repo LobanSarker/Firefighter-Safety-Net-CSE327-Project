@@ -36,7 +36,8 @@ flutter run                                                       # Android emul
 flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000   # real phone on the same Wi-Fi
 ```
 
-Build for the hosted website (see `../DEPLOYMENT.md`):
+Build for the hosted website (see `../DEPLOYMENT.md`). Without Android tools on your
+computer, use GitHub → Actions → **Build Android app** instead; it gives you the APK to download.
 
 ```bash
 flutter build apk --release --dart-define=API_BASE_URL=https://<name>.onrender.com

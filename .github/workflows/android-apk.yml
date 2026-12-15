@@ -1,0 +1,86 @@
+# Builds the Android app (APK) on GitHub's machines, which already have the Android tools,
+# so nobody needs Android Studio on their own computer.
+#
+# How to use it:
+#   GitHub -> Actions -> "Build Android app" -> Run workflow -> type the website address -> Run.
+#   When it finishes (about 5-8 minutes), open the run and download "firefighter-safety-net-apk"
+#   under Artifacts. It is a zip with app-release.apk inside.
+#
+# The website address is built into the app (see Mobile/lib/api.dart, API_BASE_URL), so run
+# this again if the website moves to a new address.
+
+name: Build Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Website address the app talks to (https://..., no slash at the end)"
+        required: true
+        default: "https://firefighter-safety-net.onrender.com"
+      show_demo_accounts:
+        description: "Show the demo-account buttons on the sign-in page"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: Mobile
+
+    env:
+      # Read the inputs through environment variables, never pasted into the script itself.
+      API_BASE_URL: ${{ inputs.api_base_url }}
+      SHOW_DEMO_ACCOUNTS: ${{ inputs.show_demo_accounts }}
+
+    steps:
+      - name: Check the website address
+        run: |
+          if [[ ! "$API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "::error::The address must look like https://your-site.onrender.com (https, no path, no slash at the end)."
+            exit 1
+          fi
+          echo "Building the app for $API_BASE_URL (demo buttons: $SHOW_DEMO_ACCOUNTS)"
+
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Java (needed by the Android build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Run the app tests first
+        run: flutter test
+
+      - name: Build the APK
+        run: |
+          flutter build apk --release \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=SHOW_DEMO_ACCOUNTS="$SHOW_DEMO_ACCOUNTS"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefighter-safety-net-apk
+          path: Mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+          if-no-files-found: error
