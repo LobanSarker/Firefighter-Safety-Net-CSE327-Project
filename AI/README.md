@@ -29,10 +29,12 @@ Graphs and sample predictions are in [`results/`](results/):
 
 ```
 weights/best.pt   trained model (use this for inference)
+weights/best.onnx the same model for OpenCV (used by the website)
 results/          training graphs and sample predictions
 data.yaml         dataset config (classes: 0 = smoke, 1 = fire)
 train.py          training script
 detect.py         run detection on webcam / video / IP camera, with alerting
+export_onnx.py    weights/best.pt -> weights/best.onnx, the copy the website runs
 ```
 
 ## Setup (Windows)
@@ -51,6 +53,19 @@ For GPU training, install the CUDA build of PyTorch from pytorch.org.
 python detect.py                         # webcam
 python detect.py --source path\to\video.mp4
 python detect.py --source rtsp://camera-ip/stream
+```
+
+## On the website (ESP32-CAM pictures)
+
+The website runs this model on the pictures the ESP32-CAM uploads
+(`Web/dashboards/devices/fire_ai.py`). It uses `weights/best.onnx`, the same model in ONNX
+format, so the server needs only OpenCV, not PyTorch. On one CPU core a check takes about
+0.25 s. It keeps the 3-of-5-frame rule and opens an alert for the duty operator.
+
+After retraining, export the new weights again and commit `weights/best.onnx`:
+
+```
+python export_onnx.py
 ```
 
 ## Retrain

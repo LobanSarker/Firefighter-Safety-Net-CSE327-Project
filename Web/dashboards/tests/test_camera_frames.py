@@ -20,7 +20,7 @@ FRAME_DIR = tempfile.mkdtemp(prefix="fsn-test-frames-")
 
 @override_settings(
     DEBUG=True, SECURE_SSL_REDIRECT=False, PROCESS_DEADLINES_ON_REQUEST=False,
-    CAMERA_TOKENS={"CAM-2-1": KEY},
+    CAMERA_TOKENS={"CAM-2-1": KEY}, FIRE_AI_ENABLED=False,  # the AI has its own tests (test_fire_ai.py)
     CACHES={
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
         "camera_frames": {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": FRAME_DIR},

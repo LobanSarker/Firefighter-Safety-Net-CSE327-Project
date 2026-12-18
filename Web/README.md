@@ -275,7 +275,12 @@ device heartbeat stored in the database. Camera and sensor health becomes stale 
 records from the same page. An ESP32-CAM can upload its own pictures to the website
 (`Hardware/esp32cam/`, `dashboards/devices/frames.py`): a camera listed in the
 `CAMERA_TOKENS` setting is shown from its uploads, refreshed every second, on every
-monitoring page. In the demo data that is `CAM-2-1` at Karim Traders Godown. There is no
+monitoring page. In the demo data that is `CAM-2-1` at Karim Traders Godown.
+The website also checks those pictures for fire and smoke with the project's trained
+YOLOv8 model (`AI/weights/best.onnx`, run with OpenCV by `dashboards/devices/fire_ai.py`):
+about every 3 seconds, and when fire or smoke shows in 3 of the last 5 checks it opens an
+alert for the duty operator (`alerts/actions.raise_camera_alert`). The camera tile shows
+the AI's latest result and a box around what it saw. There is no
 RTSP-to-browser gateway, and the heat sensors are not connected yet, so other live streams
 and live sensor telemetry need those services to be configured separately.
 
@@ -325,7 +330,7 @@ This backend now persists the demo's sites, zones, devices, alerts, incidents, a
 verifications, and audit history. It connects to one kind of physical camera, an ESP32-CAM that uploads pictures
 (`Hardware/esp32cam/`), but not yet to physical heat sensors (they will report through
 `dashboards/devices/readings.py`),
-run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
+deliver SMS/push notifications, or send dispatch messages to an
 external fire-service system. Camera URLs can be configured for browser playback, but a
 separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,
 protocols, and device contracts before the dashboard's recorded state can represent live

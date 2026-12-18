@@ -7,6 +7,11 @@ the owner's, guard's and firefighter's monitoring pages, refreshed every second.
 Because the camera sends the pictures itself over Wi-Fi, the computer it is plugged into
 only powers it. Any PC, laptop or USB phone charger works.
 
+The website checks the pictures for fire and smoke with the project's AI model (see
+`AI/README.md`). The ESP32-CAM cannot run the model itself: the model has 11 million
+parameters, and the ESP32 has about 0.5 MB of working memory. When the AI sees fire or
+smoke in 3 of its last 5 checks, an alert opens for the duty operator.
+
 ## How it fits together
 
 | Part | Where |
@@ -15,6 +20,7 @@ only powers it. Any PC, laptop or USB phone charger works.
 | Upload and viewing endpoints | `Web/dashboards/devices/api.py` |
 | Picture store, keys, signed viewing links | `Web/dashboards/devices/frames.py` |
 | Camera tile on the monitoring pages | `Web/dashboards/templates/dashboards/partials/site_monitoring_feeds.html` + `app.js` |
+| AI fire/smoke checks and the alert they raise | `Web/dashboards/devices/fire_ai.py` |
 | Which camera may upload, and its key | `CAMERA_TOKENS` setting, e.g. `CAMERA_TOKENS=CAM-2-1=<key>` |
 
 The key in `secrets.h` (`CAMERA_KEY`) must be the same as the one in `CAMERA_TOKENS` on
@@ -25,12 +31,30 @@ not in the database. The camera counts as online while it uploads.
 
 The camera tries, in order:
 
-1. the network it used last time,
-2. the network in `secrets.h`,
-3. its own setup hotspot **FireNet-Camera**: join it from a phone, choose the Wi-Fi and
+1. the network last chosen from a phone (step 3), if it is in range,
+2. every network listed in `secrets.h` that is in range, strongest signal first,
+3. its own setup hotspot **FireNet-Camera**: join it from a phone, choose any Wi-Fi and
    type the password. The camera remembers it and restarts.
 
-Only 2.4 GHz networks work. A phone hotspot is fine (on iPhone, turn on "Maximize Compatibility").
+If Wi-Fi is lost for a minute, the camera restarts and goes through the list again, so
+it moves between places (home, university, a phone hotspot) by itself.
+
+**Adding a network.** Either:
+
+- without a computer: start the camera somewhere none of its networks is in range (or
+  switch them off for a minute). Then use the **FireNet-Camera** hotspot as in step 3, or
+- in `secrets.h`: add a line to `WIFI_NETWORKS` and load the firmware again:
+
+  ```c
+  #define WIFI_NETWORKS \
+    { "Deadlyland", "password" }, \
+    { "My phone", "password" }, \
+    { "University-WiFi", "password" }
+  ```
+
+Only 2.4 GHz networks work. A phone hotspot is fine (on iPhone, turn on "Maximize
+Compatibility"). Networks with a sign-in web page (some university and hotel Wi-Fi) don't
+work, because the camera cannot fill in the page. Use a phone hotspot there.
 
 ## Loading the firmware (Arduino IDE)
 
@@ -52,6 +76,8 @@ Only 2.4 GHz networks work. A phone hotspot is fine (on iPhone, turn on "Maximiz
 | --- | --- |
 | `Camera did not start` | Reseat the camera's ribbon cable. Use a 5 V supply that gives at least 500 mA. |
 | Wi-Fi network missing from the list it prints | Network is 5 GHz-only or too far away. |
+| `Failed: wrong password? (reason 15/202/204)` | Check the password in `secrets.h`; it is case-sensitive. |
+| `None of the networks in secrets.h is in range` | Names are case-sensitive; compare with the list it prints. |
 | `Upload failed: 403` | `CAMERA_KEY` doesn't match `CAMERA_TOKENS` on the website. |
 | `Upload failed: -1` / `-11` for a minute | The free website was asleep and is waking up. It keeps retrying. |
 | Brownout / keeps restarting | The USB port gives too little power. Use another port or a powered hub. |

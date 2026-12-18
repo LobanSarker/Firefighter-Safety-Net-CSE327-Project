@@ -84,6 +84,7 @@ urlpatterns = [
     # devices/ - live pictures from cameras that upload them (ESP32-CAM)
     path("api/devices/<str:identifier>/frame/", devices_api.upload_frame, name="api_camera_upload_frame"),
     path("api/camera-frames/<str:token>/latest.jpg", devices_api.view_frame, name="camera_frame"),
+    path("api/camera-frames/<str:token>/ai.json", devices_api.view_ai_status, name="camera_ai_status"),
 
     # admin_panel/ - platform admin
     path("admin-panel/", admin_panel.admin_panel, name="admin_panel"),
