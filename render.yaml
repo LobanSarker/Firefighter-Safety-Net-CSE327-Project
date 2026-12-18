@@ -48,6 +48,9 @@ services:
         generateValue: true
       - key: PROCESS_DEADLINES_ON_REQUEST
         value: "True"
+      # ESP32-CAM upload key, e.g. CAM-2-1=<CAMERA_KEY from Hardware/esp32cam/secrets.h>.
+      - key: CAMERA_TOKENS
+        sync: false
       # True on the first deploy to load demo data and demo accounts, then set it to False.
       - key: LOAD_DEMO_DATA
         value: "True"

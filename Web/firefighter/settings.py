@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -112,6 +113,25 @@ API_CORS_ALLOWED_ORIGINS = env_list("API_CORS_ALLOWED_ORIGINS")
 CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
 # Also check alert deadlines while handling ordinary requests (see alerts/middleware.py).
 PROCESS_DEADLINES_ON_REQUEST = env_flag("PROCESS_DEADLINES_ON_REQUEST", True)
+
+# Live cameras (ESP32-CAM) ------------------------------------------------------------
+# Cameras that upload their own pictures (see dashboards/devices/frames.py), as
+# "DEVICE-ID=secret-key" pairs separated by commas, e.g. CAMERA_TOKENS=CAM-2-1=Xy...
+# A camera listed here is shown from its uploads instead of a stream URL.
+CAMERA_TOKENS = dict(
+    pair.split("=", 1) for pair in env_list("CAMERA_TOKENS") if "=" in pair and pair.split("=", 1)[1]
+)
+
+# The newest picture of each uploading camera is kept on disk (not in the database), in
+# a folder that every web worker on the same server shares.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "camera_frames": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.getenv("CAMERA_FRAME_DIR", str(Path(tempfile.gettempdir()) / "fsn-camera-frames")),
+        "OPTIONS": {"MAX_ENTRIES": 200},
+    },
+}
 
 ROOT_URLCONF = "firefighter.urls"
 

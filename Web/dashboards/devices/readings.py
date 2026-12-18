@@ -1,8 +1,9 @@
 """Entry point for data coming from real hardware.
 
-Today the temperatures and heartbeats on screen come from the seed data. When the
-ESP32 boards with DS18B20 temperature sensors (and the ESP32-CAM nodes) are connected,
-everything they send should go through record_reading() below. The monitoring screens
+Today the temperatures come from the seed data. The ESP32-CAM is connected: its picture
+uploads (devices/api.py, frames.py) record its heartbeat here. When the ESP32 boards with
+DS18B20 temperature sensors are connected, everything they send should also go through
+record_reading() below. The monitoring screens
 already read the same fields, so new readings appear there with no other changes.
 
 What a hardware connection still needs (not built yet):

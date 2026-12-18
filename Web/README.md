@@ -272,9 +272,12 @@ Owners can configure a camera URL and view MJPEG image streams or browser-compat
 MP4/WebM video on their site detail page. The page also shows the latest heat reading and
 device heartbeat stored in the database. Camera and sensor health becomes stale after
 15 minutes without a heartbeat. Owners can add inspection, cleaning, repair, and replacement
-records from the same page. This project does not include a physical camera or
-sensor connection, nor an RTSP-to-browser gateway, so a live stream or live sensor telemetry
-requires those services to be configured separately.
+records from the same page. An ESP32-CAM can upload its own pictures to the website
+(`Hardware/esp32cam/`, `dashboards/devices/frames.py`): a camera listed in the
+`CAMERA_TOKENS` setting is shown from its uploads, refreshed every second, on every
+monitoring page. In the demo data that is `CAM-2-1` at Karim Traders Godown. There is no
+RTSP-to-browser gateway, and the heat sensors are not connected yet, so other live streams
+and live sensor telemetry need those services to be configured separately.
 
 ## Incident updates, offline briefings, and closeout
 
@@ -319,8 +322,9 @@ Results appear as a check mark or red X next to each commit, with details on the
 ## Integration boundary
 
 This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
-verifications, and audit history. It does not yet connect to physical sensors or cameras
-(they will report through `dashboards/devices/readings.py`),
+verifications, and audit history. It connects to one kind of physical camera, an ESP32-CAM that uploads pictures
+(`Hardware/esp32cam/`), but not yet to physical heat sensors (they will report through
+`dashboards/devices/readings.py`),
 run an AI inference service, deliver SMS/push notifications, or send dispatch messages to an
 external fire-service system. Camera URLs can be configured for browser playback, but a
 separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,
