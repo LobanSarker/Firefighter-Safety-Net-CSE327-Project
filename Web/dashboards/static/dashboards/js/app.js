@@ -183,6 +183,39 @@ for (const sensorMonitor of sensorMonitors) {
   window.setInterval(refreshSensorReadings, 5000);
 }
 
+// Cameras that upload their own pictures (ESP32-CAM, see devices/frames.py): load the
+// newest picture about once a second. A picture is shown only after it has fully
+// loaded, so the image never flickers; while the camera sends nothing, a
+// "waiting for the camera" note covers the last picture.
+for (const cameraImage of document.querySelectorAll("img[data-camera-upload]")) {
+  const waiting = cameraImage.parentElement.querySelector("[data-camera-waiting]");
+  let loading = false;
+  let loadingSince = 0;
+  const showWaiting = (isWaiting) => { if (waiting) waiting.hidden = !isWaiting; };
+  cameraImage.addEventListener("error", () => showWaiting(true));  // first load failed
+
+  const loadNewestPicture = () => {
+    if (document.hidden) return;
+    // Skip while a picture is still on its way, unless that request has hung (10 s).
+    if (loading && Date.now() - loadingSince < 10000) return;
+    loading = true;
+    loadingSince = Date.now();
+    const next = new Image();
+    next.onload = () => {
+      cameraImage.src = next.src;
+      showWaiting(false);
+      loading = false;
+    };
+    next.onerror = () => {
+      showWaiting(true);
+      loading = false;
+    };
+    // The time makes every address new, so the browser never reuses an old picture.
+    next.src = `${cameraImage.dataset.cameraUpload}?t=${Date.now()}`;
+  };
+  window.setInterval(loadNewestPicture, 1000);
+}
+
 // Count an element down once per second: "22s", "21s", ... then its data-expired text.
 // Turns orange for the last 10 seconds. Returns a function that stops the countdown.
 function startCountdown(el, seconds) {

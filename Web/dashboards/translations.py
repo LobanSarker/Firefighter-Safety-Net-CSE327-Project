@@ -262,6 +262,7 @@ BANGLA = {
     "Update acknowledged.": "আপডেটটি স্বীকার করা হয়েছে।",
     "Live camera feed": "লাইভ ক্যামেরা ফিড",
     "No live stream configured": "লাইভ স্ট্রিম সেট করা নেই",
+    "Waiting for the camera to send a picture…": "ক্যামেরা থেকে ছবি আসার অপেক্ষা করা হচ্ছে…",
     "Set a browser-compatible MJPEG or video URL below. Camera hardware is not connected by this demo database.":
         "নিচে ব্রাউজারে চলার উপযোগী MJPEG বা ভিডিও URL দিন। এই ডেমো ডেটাবেজে ক্যামেরা হার্ডওয়্যার সংযুক্ত নেই।",
     "Last device heartbeat": "ডিভাইসের সর্বশেষ সাড়া",

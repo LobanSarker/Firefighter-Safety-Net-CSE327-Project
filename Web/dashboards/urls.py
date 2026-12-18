@@ -11,6 +11,7 @@ from .accounts import api as accounts_api, views as accounts
 from .admin_panel import api as admin_api, views as admin_panel
 from .alerts import api as alerts_api, views as alerts
 from .chat import api as chat_api, views as chat
+from .devices import api as devices_api
 from .incidents import api as incidents_api, views as incidents
 from .mobile import api as mobile_api
 from .monitoring import api as monitoring_api, views as monitoring
@@ -80,6 +81,9 @@ urlpatterns = [
     path("guard/sites/<int:site_id>/sensor-readings/", monitoring_api.guard_site_readings, name="api_guard_sensor_readings"),
     path("monitoring/sites/<int:site_id>/sensor-readings/", monitoring_api.any_site_readings, name="api_any_site_sensor_readings"),
     path("firefighter/sites/<int:site_id>/sensor-readings/", monitoring_api.firefighter_site_readings, name="api_firefighter_sensor_readings"),
+    # devices/ - live pictures from cameras that upload them (ESP32-CAM)
+    path("api/devices/<str:identifier>/frame/", devices_api.upload_frame, name="api_camera_upload_frame"),
+    path("api/camera-frames/<str:token>/latest.jpg", devices_api.view_frame, name="camera_frame"),
 
     # admin_panel/ - platform admin
     path("admin-panel/", admin_panel.admin_panel, name="admin_panel"),
