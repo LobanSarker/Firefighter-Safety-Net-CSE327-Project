@@ -45,6 +45,25 @@ def site_heat_sensors(site_id):
     return _site_devices(site_id, Device.Kind.HEAT_SENSOR)
 
 
+def zone_heat_sensor_identifier(camera_identifier):
+    """The heat sensor in the same zone as this camera, e.g. "HS-2-1" for "CAM-2-1".
+
+    The ESP32-CAM board carries the zone's DS18B20 temperature sensor, so the temperature
+    it sends with its pictures belongs to this heat sensor. None when the zone has none.
+    """
+    return (
+        Device.objects.filter(
+            kind=Device.Kind.HEAT_SENSOR,
+            zone__isnull=False,
+            zone__devices__identifier=camera_identifier,
+            zone__devices__kind=Device.Kind.CAMERA,
+        )
+        .order_by("identifier")
+        .values_list("identifier", flat=True)
+        .first()
+    )
+
+
 def maintenance_history(site_id, limit=20):
     """The most recent maintenance records for one site's devices."""
     return DeviceMaintenance.objects.filter(

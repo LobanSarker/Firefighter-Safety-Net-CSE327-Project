@@ -122,6 +122,15 @@ CAMERA_TOKENS = dict(
     pair.split("=", 1) for pair in env_list("CAMERA_TOKENS") if "=" in pair and pair.split("=", 1)[1]
 )
 
+# AI fire/smoke detection on uploaded camera pictures (dashboards/devices/fire_ai.py).
+# The model is the project's own YOLOv8 network (AI/), exported to ONNX for OpenCV.
+FIRE_AI_ENABLED = env_flag("FIRE_AI_ENABLED", True)
+FIRE_AI_MODEL = os.getenv("FIRE_AI_MODEL", str(BASE_DIR.parent / "AI" / "weights" / "best.onnx"))
+# Check at most one picture per camera this often (the free server has little CPU).
+FIRE_AI_EVERY_SECONDS = float(os.getenv("FIRE_AI_EVERY_SECONDS", "3"))
+# Run checks in a background thread so the camera's upload is answered at once.
+FIRE_AI_IN_BACKGROUND = env_flag("FIRE_AI_IN_BACKGROUND", True)
+
 # The newest picture of each uploading camera is kept on disk (not in the database), in
 # a folder that every web worker on the same server shares.
 CACHES = {

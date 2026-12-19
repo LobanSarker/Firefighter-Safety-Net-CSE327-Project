@@ -214,6 +214,48 @@ for (const cameraImage of document.querySelectorAll("img[data-camera-upload]")) 
     next.src = `${cameraImage.dataset.cameraUpload}?t=${Date.now()}`;
   };
   window.setInterval(loadNewestPicture, 1000);
+
+  // The AI's latest fire/smoke check (devices/fire_ai.py), every 2 seconds: the badge
+  // in the corner, and a red box around what it saw, drawn over the picture.
+  const badge = cameraImage.parentElement.querySelector("[data-camera-ai]");
+  const box = cameraImage.parentElement.querySelector("[data-camera-ai-box]");
+  if (!badge || !badge.dataset.cameraAi) continue;
+  const badgeColours = { clear: "bg-teal", fire: "bg-fire", smoke: "bg-amber" };
+  const showAiCheck = (ai) => {
+    badge.hidden = ai.state === "off";
+    badge.classList.remove("bg-black/60", ...Object.values(badgeColours));
+    badge.classList.add(badgeColours[ai.state] || "bg-black/60");
+    let text = badge.dataset[`label${ai.state.charAt(0).toUpperCase()}${ai.state.slice(1)}`] || "";
+    if (ai.state === "fire" || ai.state === "smoke") {
+      text += ` ${num(Math.round(ai[ai.state] * 100))}% · ${num(ai.hits)}/${num(ai.window)}`;
+    }
+    badge.textContent = text;
+
+    // The picture is shown "object-contain": work out where it sits inside its frame.
+    const frameWidth = cameraImage.clientWidth;
+    const frameHeight = cameraImage.clientHeight;
+    const picWidth = cameraImage.naturalWidth;
+    const picHeight = cameraImage.naturalHeight;
+    box.hidden = !(ai.box && picWidth && picHeight && (ai.state === "fire" || ai.state === "smoke"));
+    if (box.hidden) return;
+    const scale = Math.min(frameWidth / picWidth, frameHeight / picHeight);
+    const left = (frameWidth - picWidth * scale) / 2;
+    const top = (frameHeight - picHeight * scale) / 2;
+    const [x1, y1, x2, y2] = ai.box;
+    box.style.left = `${left + x1 * picWidth * scale}px`;
+    box.style.top = `${top + y1 * picHeight * scale}px`;
+    box.style.width = `${(x2 - x1) * picWidth * scale}px`;
+    box.style.height = `${(y2 - y1) * picHeight * scale}px`;
+  };
+  const loadAiCheck = () => {
+    if (document.hidden) return;
+    fetch(badge.dataset.cameraAi, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((ai) => { if (ai) showAiCheck(ai); })
+      .catch(() => {});  // offline for a moment: keep the last result
+  };
+  loadAiCheck();
+  window.setInterval(loadAiCheck, 2000);
 }
 
 // Count an element down once per second: "22s", "21s", ... then its data-expired text.

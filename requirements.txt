@@ -6,3 +6,5 @@ sqlparse==0.6.0
 tzdata==2026.5
 gunicorn>=23,<25
 whitenoise>=6.8,<8
+# AI fire detection on camera pictures (Web/dashboards/devices/fire_ai.py); brings numpy
+opencv-python-headless>=5.1,<6

@@ -1,17 +1,17 @@
 """Entry point for data coming from real hardware.
 
-Today the temperatures come from the seed data. The ESP32-CAM is connected: its picture
-uploads (devices/api.py, frames.py) record its heartbeat here. When the ESP32 boards with
-DS18B20 temperature sensors are connected, everything they send should also go through
-record_reading() below. The monitoring screens
-already read the same fields, so new readings appear there with no other changes.
+The ESP32-CAM is connected: its picture uploads (devices/api.py, frames.py) record its
+heartbeat here. A DS18B20 temperature sensor wired to the same board sends its reading
+with each picture (X-Temperature-C header); api.py saves it here, every few seconds, on
+the heat sensor in the camera's zone (CAM-2-1 → HS-2-1). Other zones still show the
+seed data. The monitoring screens already read the same fields, so new readings appear
+there with no other changes.
 
-What a hardware connection still needs (not built yet):
-  1. A URL the boards can POST to, e.g. devices/api.py + a line in urls.py.
-  2. Device authentication: a secret token per device instead of a user login.
-  3. A heat rule: when a reading crosses a threshold, create an Alert so the control
-     room sees it (the alert workflow itself is already in alerts/).
-  4. Optional: a reading-history table if graphs over time are wanted; today only the
+What is still not built:
+  1. A heat rule: when a reading crosses a threshold on its own, create an Alert so the
+     control room sees it (the alert workflow itself is already in alerts/). Today a
+     high reading only matters together with the camera's AI (alerts/rules.py).
+  2. Optional: a reading-history table if graphs over time are wanted; today only the
      latest value is kept on Zone.temperature.
 """
 from django.core.exceptions import ValidationError

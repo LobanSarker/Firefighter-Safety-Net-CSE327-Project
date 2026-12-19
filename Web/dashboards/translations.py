@@ -263,6 +263,10 @@ BANGLA = {
     "Live camera feed": "লাইভ ক্যামেরা ফিড",
     "No live stream configured": "লাইভ স্ট্রিম সেট করা নেই",
     "Waiting for the camera to send a picture…": "ক্যামেরা থেকে ছবি আসার অপেক্ষা করা হচ্ছে…",
+    "AI: waiting for pictures": "এআই: ছবির অপেক্ষায়",
+    "AI: no fire seen": "এআই: আগুন দেখা যায়নি",
+    "AI: fire": "এআই: আগুন",
+    "AI: smoke": "এআই: ধোঁয়া",
     "Set a browser-compatible MJPEG or video URL below. Camera hardware is not connected by this demo database.":
         "নিচে ব্রাউজারে চলার উপযোগী MJPEG বা ভিডিও URL দিন। এই ডেমো ডেটাবেজে ক্যামেরা হার্ডওয়্যার সংযুক্ত নেই।",
     "Last device heartbeat": "ডিভাইসের সর্বশেষ সাড়া",

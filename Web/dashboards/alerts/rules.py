@@ -65,6 +65,34 @@ ACTIONS = {
 MAX_NOTE_LENGTH = 255
 
 
+# ---------- Alerts raised by the AI fire detector (devices/fire_ai.py) ----------
+
+# A camera alert counts as "camera + heat" when the camera's zone is at least this hot.
+AI_HEAT_CONFIRM_C = 40.0
+# Camera + heat alerts escalate by themselves if the operator does nothing for this long.
+AI_OPERATOR_WINDOW = timedelta(seconds=30)
+# Statuses during which the same camera does not raise another alert (the fire is known).
+AI_OPEN_STATUSES = (S.PENDING, S.GUARD, S.MONITORING, S.ESCALATED)
+# After an alert is closed, wait this long before the same camera may raise a new one.
+AI_REPEAT_AFTER = timedelta(minutes=5)
+
+
+def ai_detection_kind(zone_temperature):
+    """ "camera_heat" when the zone's heat sensor agrees with the camera, else "camera_only"."""
+    if zone_temperature is not None and zone_temperature >= AI_HEAT_CONFIRM_C:
+        return "camera_heat"
+    return "camera_only"
+
+
+def ai_severity(fire_confidence, smoke_confidence):
+    """High for a clearly seen fire, Medium for fire or thick smoke, else Low."""
+    if fire_confidence >= 0.6:
+        return "High"
+    if fire_confidence > 0 or smoke_confidence >= 0.6:
+        return "Medium"
+    return "Low"
+
+
 def action_label(action):
     """ "owner_escalate" -> "Owner Escalate" (the audit-log title)."""
     return action.replace("_", " ").title()
