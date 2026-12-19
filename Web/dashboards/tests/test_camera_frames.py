@@ -42,11 +42,41 @@ class CameraUploadTests(TestCase):
     def setUp(self):
         caches["camera_frames"].clear()
 
-    def upload(self, data=JPEG, key=KEY, identifier="CAM-2-1"):
+    def upload(self, data=JPEG, key=KEY, identifier="CAM-2-1", **headers):
         return self.client.post(
             reverse("dashboards:api_camera_upload_frame", args=[identifier]),
-            data=data, content_type="image/jpeg", HTTP_X_DEVICE_TOKEN=key,
+            data=data, content_type="image/jpeg", HTTP_X_DEVICE_TOKEN=key, **headers,
         )
+
+    # ---- The DS18B20 temperature sensor wired to the camera board ----
+
+    def chemical_zone(self):
+        """The camera's zone; its heat sensor is HS-2-1."""
+        return Device.objects.select_related("zone").get(identifier="HS-2-1").zone
+
+    def test_temperature_sent_with_a_picture_is_saved_on_the_zones_heat_sensor(self):
+        Device.objects.filter(identifier="HS-2-1").update(online=False, last_seen=None)
+        self.assertEqual(self.upload(HTTP_X_TEMPERATURE_C="27.43").status_code, 204)
+        zone = self.chemical_zone()
+        self.assertEqual(zone.temperature, 27.4)
+        self.assertFalse(zone.simulated)
+        heat_sensor = Device.objects.get(identifier="HS-2-1")
+        self.assertTrue(heat_sensor.online)
+        self.assertIsNotNone(heat_sensor.last_seen)
+
+    def test_temperature_is_saved_at_most_every_few_seconds(self):
+        for reading in ("30.0", "31.0", "32.0"):
+            self.assertEqual(self.upload(HTTP_X_TEMPERATURE_C=reading).status_code, 204)
+        self.assertEqual(self.chemical_zone().temperature, 30.0)
+
+    def test_no_or_impossible_temperature_changes_nothing_but_the_picture_gets_through(self):
+        before = self.chemical_zone().temperature
+        for reading in (None, "", "hot", "nan", "200", "-127"):
+            caches["camera_frames"].clear()   # make every reading "due"
+            headers = {} if reading is None else {"HTTP_X_TEMPERATURE_C": reading}
+            self.assertEqual(self.upload(**headers).status_code, 204)
+            self.assertEqual(frames.latest_frame("CAM-2-1"), JPEG)
+        self.assertEqual(self.chemical_zone().temperature, before)
 
     def test_camera_uploads_a_picture_and_shows_as_online(self):
         Device.objects.filter(pk=self.camera.pk).update(online=False, last_seen=None)
