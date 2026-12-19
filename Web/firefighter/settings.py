@@ -126,8 +126,9 @@ CAMERA_TOKENS = dict(
 # The model is the project's own YOLOv8 network (AI/), exported to ONNX for OpenCV.
 FIRE_AI_ENABLED = env_flag("FIRE_AI_ENABLED", True)
 FIRE_AI_MODEL = os.getenv("FIRE_AI_MODEL", str(BASE_DIR.parent / "AI" / "weights" / "best.onnx"))
-# Check at most one picture per camera this often (the free server has little CPU).
-FIRE_AI_EVERY_SECONDS = float(os.getenv("FIRE_AI_EVERY_SECONDS", "3"))
+# Check at most one picture per camera this often. 1.5 s keeps the free server's small CPU
+# (0.15 of a core; one check takes about 0.13 s of a full core) mostly free for pages.
+FIRE_AI_EVERY_SECONDS = float(os.getenv("FIRE_AI_EVERY_SECONDS", "1.5"))
 # Run checks in a background thread so the camera's upload is answered at once.
 FIRE_AI_IN_BACKGROUND = env_flag("FIRE_AI_IN_BACKGROUND", True)
 
