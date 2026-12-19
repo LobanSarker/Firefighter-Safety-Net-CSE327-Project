@@ -8,7 +8,8 @@ Run this again after retraining (inside the activated venv):
 """
 from ultralytics import YOLO
 
-# Must match IMAGE_SIZE in Web/dashboards/devices/fire_ai.py.
-IMAGE_SIZE = 640
+# Must match IMAGE_SIZE in Web/dashboards/devices/fire_ai.py. The model was trained at
+# 640; the website runs it at 480, which is about twice as fast on the free server.
+IMAGE_SIZE = 480
 
 YOLO("weights/best.pt").export(format="onnx", imgsz=IMAGE_SIZE, opset=12, simplify=True, dynamic=False)

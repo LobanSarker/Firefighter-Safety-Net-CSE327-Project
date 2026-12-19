@@ -59,8 +59,10 @@ python detect.py --source rtsp://camera-ip/stream
 
 The website runs this model on the pictures the ESP32-CAM uploads
 (`Web/dashboards/devices/fire_ai.py`). It uses `weights/best.onnx`, the same model in ONNX
-format, so the server needs only OpenCV, not PyTorch. On one CPU core a check takes about
-0.25 s. It keeps the 3-of-5-frame rule and opens an alert for the duty operator.
+format, exported at 480 px (twice as fast as 640, and it finds a flame as well), so the
+server needs only OpenCV, not PyTorch. On one CPU core a check takes about 0.13 s.
+Clear fire (50% or more in one check) opens an alert for the duty operator at once;
+weaker fire and all smoke keep the 3-of-5-frame rule.
 
 After retraining, export the new weights again and commit `weights/best.onnx`:
 

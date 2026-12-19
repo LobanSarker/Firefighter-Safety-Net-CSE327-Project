@@ -24,6 +24,8 @@ FRAME_DIR = tempfile.mkdtemp(prefix="fsn-test-ai-")
 
 FIRE = {"fire": 0.82, "smoke": 0.30, "box": [0.25, 0.30, 0.55, 0.80], "label": "fire"}
 SMOKE = {"fire": 0.0, "smoke": 0.71, "box": [0.1, 0.1, 0.9, 0.6], "label": "smoke"}
+# Fire the model is not sure about: counts for the 3-of-5 rule, but is not instant.
+WEAK_FIRE = {"fire": 0.45, "smoke": 0.0, "box": [0.25, 0.30, 0.55, 0.80], "label": "fire"}
 CLEAR = {"fire": 0.05, "smoke": 0.12, "box": None, "label": ""}
 
 
@@ -73,11 +75,8 @@ class FireAiAlertTests(TestCase):
     def ai_alerts(self):
         return Alert.objects.filter(camera="CAM-2-1")
 
-    def test_fire_in_three_checks_raises_one_alert_for_the_operator(self):
-        self.run_checks(FIRE, FIRE)
-        self.assertFalse(self.ai_alerts().exists())  # 2 of 5 is not enough
-
-        saved = self.run_checks(FIRE)
+    def test_clear_fire_raises_one_alert_for_the_operator_at_once(self):
+        saved = self.run_checks(FIRE)   # a single check, 82% sure
         alert = self.ai_alerts().get()
         self.assertEqual(saved["alert_id"], alert.pk)
         self.assertEqual(alert.status, Alert.Status.PENDING)
@@ -86,12 +85,19 @@ class FireAiAlertTests(TestCase):
         self.assertEqual(alert.zone_name, self.camera.zone.name)
         self.assertEqual(alert.severity, "High")
         self.assertEqual(alert.confidence, 0.82)
-        self.assertIn("AI saw fire (82%)", alert.note)
+        self.assertIn("AI saw fire (82%) on camera CAM-2-1.", alert.note)
         self.assertTrue(AuditEvent.objects.filter(alert=alert, action="ai_detection").exists())
 
         # The fire stays in view: no second alert while the first is open.
         self.run_checks(FIRE, FIRE, FIRE)
         self.assertEqual(self.ai_alerts().count(), 1)
+
+    def test_weak_fire_needs_three_of_five_checks(self):
+        self.run_checks(WEAK_FIRE, WEAK_FIRE)
+        self.assertFalse(self.ai_alerts().exists())  # 2 of 5 is not enough
+        self.run_checks(WEAK_FIRE)
+        alert = self.ai_alerts().get()
+        self.assertIn("in 3 of the last 3 checks", alert.note)
 
     def test_clear_pictures_never_raise_an_alert(self):
         saved = self.run_checks(CLEAR, CLEAR, CLEAR, CLEAR, CLEAR, CLEAR)
@@ -99,9 +105,11 @@ class FireAiAlertTests(TestCase):
         self.assertFalse(self.ai_alerts().exists())
 
     def test_one_odd_picture_is_ignored_but_three_of_five_count(self):
-        self.run_checks(FIRE, CLEAR, CLEAR, CLEAR, CLEAR, FIRE, CLEAR)
+        self.run_checks(WEAK_FIRE, CLEAR, CLEAR, CLEAR, CLEAR, WEAK_FIRE, CLEAR)
         self.assertFalse(self.ai_alerts().exists())
-        self.run_checks(SMOKE, CLEAR, SMOKE)  # the last five checks: FIRE CLEAR SMOKE CLEAR SMOKE
+        self.run_checks(SMOKE, CLEAR)
+        self.assertFalse(self.ai_alerts().exists())  # smoke is never instant
+        self.run_checks(SMOKE)  # the last five checks: WEAK_FIRE CLEAR SMOKE CLEAR SMOKE
         alert = self.ai_alerts().get()
         self.assertEqual(alert.severity, "Medium")  # smoke only
         self.assertIn("AI saw smoke", alert.note)

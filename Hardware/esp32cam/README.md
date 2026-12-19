@@ -9,8 +9,9 @@ only powers it. Any PC, laptop or USB phone charger works.
 
 The website checks the pictures for fire and smoke with the project's AI model (see
 `AI/README.md`). The ESP32-CAM cannot run the model itself: the model has 11 million
-parameters, and the ESP32 has about 0.5 MB of working memory. When the AI sees fire or
-smoke in 3 of its last 5 checks, an alert opens for the duty operator.
+parameters, and the ESP32 has about 0.5 MB of working memory. When the AI is fairly sure
+it sees fire (50% or more), an alert opens for the duty operator at once, a few seconds
+after the flame appears. Weaker fire and smoke need 3 of its last 5 checks.
 
 A DS18B20 temperature sensor can be wired to the same board (see "Temperature sensor"
 below). Its temperature goes with each picture and shows as the zone's heat sensor

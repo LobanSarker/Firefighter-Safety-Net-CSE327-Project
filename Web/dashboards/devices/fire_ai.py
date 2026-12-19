@@ -10,9 +10,13 @@ How it works:
      At most one picture per camera is checked every FIRE_AI_EVERY_SECONDS, in a
      background thread, so the camera's upload is answered at once.
   2. detect() finds fire and smoke in the picture.
-  3. The 3-of-5 rule from AI/detect.py: an alert is raised only when fire or smoke was
-     seen in at least NEEDED_HITS of the last WINDOW checks, so one odd picture (a red
-     jacket, a lamp) does not wake the control room.
+  3. When to alert:
+     - clear fire (at least INSTANT_FIRE_CONFIDENCE sure) alerts at once, so the duty
+       operator sees it about 2-3 seconds after it appears in front of the camera;
+     - anything less sure, and all smoke, uses the 3-of-5 rule from AI/detect.py: an
+       alert only when fire or smoke was seen in NEEDED_HITS of the last WINDOW checks,
+       so one odd picture (a red jacket, a bright lamp that looks like haze) does not
+       wake the control room. Smoke is never instant: bright lights fool the model.
   4. alerts/actions.raise_camera_alert() opens the alert for the duty operator, who
      checks the live picture before anyone is sent.
   5. ai_status() gives the monitoring pages the latest result (the "AI" badge and the
@@ -37,13 +41,18 @@ logger = logging.getLogger(__name__)
 
 # The model's classes, in the order it was trained with (AI/data.yaml).
 CLASS_NAMES = ("smoke", "fire")
-# The ONNX model takes square pictures of this size (AI/export_onnx.py uses the same).
-IMAGE_SIZE = 640
+# The ONNX model takes square pictures of this size; it must match IMAGE_SIZE in
+# AI/export_onnx.py. 480 instead of the 640 the model was trained at: about twice as
+# fast on the free server's small CPU, and it still finds a match flame as well.
+IMAGE_SIZE = 480
 # A detection counts when the model is at least this sure (AI/detect.py uses 0.4 too).
 MIN_CONFIDENCE = 0.4
 # The 3-of-5 rule: alert when fire/smoke was seen in NEEDED_HITS of the last WINDOW checks.
 WINDOW = 5
 NEEDED_HITS = 3
+# Fire seen at least this sure in a single check alerts at once (no 3-of-5 wait).
+# In tests on the live camera a match flame scored 53-82%, an empty room under 35%.
+INSTANT_FIRE_CONFIDENCE = 0.5
 # Results older than this are not shown ("AI waiting for pictures").
 RESULT_FRESH_SECONDS = 30
 
@@ -198,7 +207,7 @@ def _check_in_background(identifier, jpeg_bytes):
 
 
 def check_frame(identifier, jpeg_bytes, now=None):
-    """Run the AI on one picture, apply the 3-of-5 rule, and raise an alert if needed.
+    """Run the AI on one picture, apply the alert rules (see top), and raise an alert if needed.
 
     Returns the saved result (see ai_status()).
     """
@@ -213,14 +222,15 @@ def check_frame(identifier, jpeg_bytes, now=None):
     hits = sum(recent)
 
     alert_id = None
-    if hits >= NEEDED_HITS:
+    instant = result["fire"] >= INSTANT_FIRE_CONFIDENCE
+    if instant or hits >= NEEDED_HITS:
         what = "fire" if result["fire"] >= result["smoke"] else "smoke"
+        seen = f"AI saw {what} ({max(result['fire'], result['smoke']):.0%}) on camera {identifier}"
         alert = raise_camera_alert(
             identifier,
             fire_confidence=result["fire"],
             smoke_confidence=result["smoke"],
-            summary=(f"AI saw {what} ({max(result['fire'], result['smoke']):.0%}) on camera "
-                     f"{identifier} in {hits} of the last {len(recent)} checks."),
+            summary=(f"{seen}." if instant else f"{seen} in {hits} of the last {len(recent)} checks."),
         )
         if alert is not None:
             alert_id = alert.pk
