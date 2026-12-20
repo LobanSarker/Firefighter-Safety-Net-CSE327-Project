@@ -282,7 +282,7 @@ ResNet18 model (`AI/weights/fire_resnet18.onnx`, run with OpenCV by
 `AI/weights/best.onnx` instead): about every 1.5 seconds. Clear fire (each model has its
 own level, in `THRESHOLDS` in `fire_ai.py`) opens an alert for the duty operator at once;
 weaker fire and smoke need 3 of the last 5 checks (`alerts/actions.raise_camera_alert`).
-The camera tile shows the AI's latest result and a box around what it saw. The camera AI is the only fire
+The camera tile shows the AI's latest result as a badge (no box is drawn over the picture). The camera AI is the only fire
 detector; there are no temperature sensors. There is no RTSP-to-browser gateway, so other
 live streams need one to be configured separately.
 

@@ -366,6 +366,7 @@ def ai_status(identifier, now=None):
     """What the monitoring page shows in the camera's "AI" badge.
 
     state is one of: "off" (no model), "waiting" (no recent check), "clear", "smoke", "fire".
+    The box from detect() is not sent: the website shows no box around the fire.
     """
     if not available():
         return {"state": "off"}
@@ -380,7 +381,6 @@ def ai_status(identifier, now=None):
         "state": state,
         "fire": saved["fire"],
         "smoke": saved["smoke"],
-        "box": saved["box"],
         "hits": saved["hits"],
         "window": WINDOW,
         "needed": NEEDED_HITS,

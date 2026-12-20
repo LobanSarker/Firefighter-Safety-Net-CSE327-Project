@@ -21,9 +21,8 @@
             <div class="absolute inset-0 bg-night" data-camera-waiting hidden>
               <p class="h-full flex items-center justify-center text-center text-white/80 text-sm px-6">{% t "Waiting for the camera to send a picture…" %}</p>
             </div>
-            {# The AI's latest fire/smoke check (devices/fire_ai.py): a badge, and a box around what it saw. #}
+            {# The AI's latest fire/smoke check (devices/fire_ai.py), shown as a badge only (no box). #}
             {% camera_ai_link camera as ai_link %}
-            <div class="absolute border-2 border-fire rounded pointer-events-none" data-camera-ai-box hidden></div>
             <p class="absolute top-2 left-2 rounded-full px-2.5 py-1 text-xs font-semibold text-white bg-black/60" data-camera-ai="{{ ai_link }}"
                data-label-waiting="{% t 'AI: waiting for pictures' %}" data-label-clear="{% t 'AI: no fire seen' %}"
                data-label-fire="{% t 'AI: fire' %}" data-label-smoke="{% t 'AI: smoke' %}" hidden></p>

@@ -62,10 +62,10 @@ The website can use one of two models; the `FIRE_AI_KIND` setting picks which:
 - `resnet` (the default): a ResNet18 classifier, `weights/fire_resnet18.onnx`. It says
   whether a picture shows fire or smoke, and copes better with the ESP32-CAM's
   low-quality pictures. It looks at the whole picture and at 4 overlapping quarters
-  (a small flame is 4 times bigger in a quarter); the quarter that scores highest is the
-  box shown on the website. Its training scripts are in `resnet/` (see below).
-- `yolo`: the YOLOv8 detector described below, `weights/best.onnx`. It draws a tight
-  box around each flame. Set `FIRE_AI_KIND=yolo` (on Render: in the Environment tab) to
+  (a small flame is 4 times bigger in a quarter). Its training scripts are in `resnet/`
+  (see below).
+- `yolo`: the YOLOv8 detector described below, `weights/best.onnx`. It also finds a box
+  around each flame. Set `FIRE_AI_KIND=yolo` (on Render: in the Environment tab) to
   switch back to it; no code change is needed.
 
 ## On the website (ESP32-CAM pictures)
@@ -130,3 +130,6 @@ python resnet/export_onnx.py <data folder>/runs/v1/best.pt
 D-Fire as Parquet: https://huggingface.co/datasets/badsaarow/d-fire . Our own clips go
 in `<data folder>/esp32/<fire|smoke|nofire>/<clip>/*.jpg`; clips named `test_...` are
 only used for testing.
+
+The website shows only the AI's result as a badge on the camera picture (for example
+"AI: fire 87%"); it draws no box around the fire, whichever model is used.

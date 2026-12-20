@@ -187,10 +187,9 @@ for (const cameraImage of document.querySelectorAll("img[data-camera-upload]")) 
   };
   window.setInterval(loadNewestPicture, 1000);
 
-  // The AI's latest fire/smoke check (devices/fire_ai.py), every 2 seconds: the badge
-  // in the corner, and a red box around what it saw, drawn over the picture.
+  // The AI's latest fire/smoke check (devices/fire_ai.py), every 2 seconds, shown as a
+  // badge in the corner. No box is drawn over the picture.
   const badge = cameraImage.parentElement.querySelector("[data-camera-ai]");
-  const box = cameraImage.parentElement.querySelector("[data-camera-ai-box]");
   if (!badge || !badge.dataset.cameraAi) continue;
   const badgeColours = { clear: "bg-teal", fire: "bg-fire", smoke: "bg-amber" };
   const showAiCheck = (ai) => {
@@ -202,22 +201,6 @@ for (const cameraImage of document.querySelectorAll("img[data-camera-upload]")) 
       text += ` ${num(Math.round(ai[ai.state] * 100))}% · ${num(ai.hits)}/${num(ai.window)}`;
     }
     badge.textContent = text;
-
-    // The picture is shown "object-contain": work out where it sits inside its frame.
-    const frameWidth = cameraImage.clientWidth;
-    const frameHeight = cameraImage.clientHeight;
-    const picWidth = cameraImage.naturalWidth;
-    const picHeight = cameraImage.naturalHeight;
-    box.hidden = !(ai.box && picWidth && picHeight && (ai.state === "fire" || ai.state === "smoke"));
-    if (box.hidden) return;
-    const scale = Math.min(frameWidth / picWidth, frameHeight / picHeight);
-    const left = (frameWidth - picWidth * scale) / 2;
-    const top = (frameHeight - picHeight * scale) / 2;
-    const [x1, y1, x2, y2] = ai.box;
-    box.style.left = `${left + x1 * picWidth * scale}px`;
-    box.style.top = `${top + y1 * picHeight * scale}px`;
-    box.style.width = `${(x2 - x1) * picWidth * scale}px`;
-    box.style.height = `${(y2 - y1) * picHeight * scale}px`;
   };
   const loadAiCheck = () => {
     if (document.hidden) return;

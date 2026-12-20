@@ -148,6 +148,7 @@ class FireAiAlertTests(TestCase):
         self.client.force_login(self.owner)
         page = self.client.get(reverse("dashboards:owner_site_detail", args=[self.camera.site_id]))
         self.assertContains(page, 'data-camera-ai="/api/camera-frames/', count=1)
+        self.assertNotContains(page, "data-camera-ai-box")
         link = page.content.decode().split('data-camera-ai="', 1)[1].split('"', 1)[0]
 
         self.client.logout()  # the signed link is the permission, as for the picture
@@ -155,7 +156,7 @@ class FireAiAlertTests(TestCase):
         self.run_checks(FIRE)
         status = self.client.get(link).json()
         self.assertEqual(status["state"], "fire")
-        self.assertEqual(status["box"], FIRE["box"])
+        self.assertNotIn("box", status)  # the page shows no box around the fire
         self.assertEqual((status["hits"], status["window"]), (1, 5))
 
         forged = link.replace("/api/camera-frames/", "/api/camera-frames/x")
