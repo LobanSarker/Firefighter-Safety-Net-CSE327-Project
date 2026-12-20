@@ -55,7 +55,6 @@ const Map<String, String> _bn = {
 
   // Tabs
   'Alerts': 'সতর্কতা',
-  'Sensors': 'সেন্সর',
   'Incidents': 'ঘটনা',
   'Teams': 'দল',
   'My sites': 'আমার সাইট',
@@ -63,12 +62,8 @@ const Map<String, String> _bn = {
   // Guard
   '{n} sites assigned to you': 'আপনার দায়িত্বে {n}টি সাইট',
   'No alerts right now': 'এখন কোনো সতর্কতা নেই',
-  'If a camera or heat sensor sees fire at your site, it shows up here.':
-      'আপনার সাইটে ক্যামেরা বা হিট সেন্সর আগুন দেখলে এখানে দেখাবে।',
   'Earlier': 'আগের',
   'Go and check now': 'এখনই গিয়ে দেখুন',
-  'Temperature': 'তাপমাত্রা',
-  'Rising': 'বাড়ছে',
   'Detected': 'শনাক্ত',
   'No answer in {n} seconds and the owner and fire station are told.':
       '{n} সেকেন্ডে উত্তর না দিলে মালিক এবং ফায়ার স্টেশনকে জানানো হবে।',
@@ -89,10 +84,7 @@ const Map<String, String> _bn = {
   'With guard · {n}s left': 'গার্ডের কাছে · {n} সে. বাকি',
   'Sent to fire station': 'ফায়ার স্টেশনে পাঠানো হয়েছে',
   'False alarm': 'ভুল সতর্কতা',
-  'Latest reading from every heat sensor. Camera icon = camera + heat sensor.':
-      'প্রতিটি হিট সেন্সরের সর্বশেষ রিডিং। ক্যামেরা চিহ্ন = ক্যামেরা + হিট সেন্সর।',
-  'No sensor': 'সেন্সর নেই',
-  'No camera here, heat sensor only': 'এখানে ক্যামেরা নেই, শুধু হিট সেন্সর',
+  'No camera here': 'এখানে ক্যামেরা নেই',
   'Nearest camera: {camera}': 'নিকটতম ক্যামেরা: {camera}',
   'AI: fire {pct}%': 'এআই: আগুন {pct}%',
   's': ' সে.',
@@ -160,16 +152,19 @@ const Map<String, String> _bn = {
   'Alert with guard': 'গার্ডের কাছে সতর্কতা',
   'All normal': 'সব স্বাভাবিক',
   'Zones': 'জোন',
-  'Critical points': 'ক্রিটিক্যাল পয়েন্ট',
+  'High-risk zones': 'উচ্চ ঝুঁকির জোন',
   'Hazards': 'বিপদজনক জিনিস',
   'Guard post: {post}': 'গার্ডের অবস্থান: {post}',
   'Zones and risk scores': 'জোন এবং ঝুঁকির স্কোর',
   'Each zone is scored 1 to 3 for ignition (I), fuel (F), people (P) and value (V). '
-          'High scores become critical points with a camera.':
+          'High scores make a zone high risk. Every zone has an AI camera.':
       'প্রতিটি জোনকে আগুন লাগার সম্ভাবনা (I), জ্বালানি (F), মানুষ (P) এবং মূল্য (V) অনুযায়ী ১ থেকে ৩ স্কোর দেওয়া হয়। '
-          'বেশি স্কোরের জোন ক্যামেরাসহ ক্রিটিক্যাল পয়েন্ট হয়।',
-  'Camera + heat': 'ক্যামেরা + হিট',
-  'Heat sensor': 'হিট সেন্সর',
+          'বেশি স্কোরের জোন উচ্চ ঝুঁকির হয়। প্রতিটি জোনে একটি এআই ক্যামেরা আছে।',
+  'High risk': 'উচ্চ ঝুঁকি',
+  'high risk': 'উচ্চ ঝুঁকি',
+  'Offline': 'অফলাইন',
+  'Cameras: {n}': 'ক্যামেরা: {n}',
+  '{n} offline': '{n}টি অফলাইন',
   'Hazardous materials': 'বিপদজনক জিনিস',
 
   // Site types and guard posts
@@ -200,23 +195,15 @@ const Map<String, String> _bn = {
   'Camera': 'ক্যামেরা',
   'Cameras': 'ক্যামেরা',
   'Check each one before its timer runs out.': 'টাইমার শেষ হওয়ার আগে প্রতিটি দেখুন।',
-  'Cool': 'ঠান্ডা',
-  'Hot': 'গরম',
   'Detect. Verify. Dispatch.': 'শনাক্ত। যাচাই। প্রেরণ।',
   'Distance': 'দূরত্ব',
   'Drive time': 'যাওয়ার সময়',
   'FIRE {pct}%': 'আগুন {pct}%',
   'False alarms': 'ভুল সতর্কতা',
   'Free, ready to go': 'খালি, প্রস্তুত',
-  'HEAT SENSOR': 'হিট সেন্সর',
-  'Heat map': 'হিট ম্যাপ',
-  'Heat sensors': 'হিট সেন্সর',
-  'Heat, last 5 minutes': 'তাপ, গত ৫ মিনিট',
-  'Hottest: {zone}': 'সবচেয়ে গরম: {zone}',
   'Incident #{id}': 'ঘটনা #{id}',
   'LIVE': 'লাইভ',
   'Live status of your {n} sites': 'আপনার {n}টি সাইটের লাইভ অবস্থা',
-  'Max {t} °C': 'সর্বোচ্চ {t} °C',
   'No fire': 'আগুন নেই',
   'Nothing needs you right now.': 'এখন আপনার কিছু করার নেই।',
   'On the way': 'পথে আছে',
@@ -229,10 +216,10 @@ const Map<String, String> _bn = {
   'Sites': 'সাইট',
   'Teams out': 'বাইরে থাকা দল',
   'The fire station is responding': 'ফায়ার স্টেশন সাড়া দিচ্ছে',
-  'The ring shows how many zones are critical points (camera + heat sensor).': 'রিংটি দেখায় কতগুলো জোন ক্রিটিক্যাল পয়েন্ট (ক্যামেরা + হিট সেন্সর)।',
+  'The ring shows how many zones are high risk. Every zone has an AI camera.':
+      'রিংটি দেখায় কতগুলো জোন উচ্চ ঝুঁকির। প্রতিটি জোনে একটি এআই ক্যামেরা আছে।',
   'Try a demo account (password: {pw})': 'ডেমো অ্যাকাউন্ট দিয়ে দেখুন (পাসওয়ার্ড: {pw})',
   'Your guard is checking an alert': 'আপনার গার্ড একটি সতর্কতা দেখছে',
-  'critical': 'ক্রিটিক্যাল',
   'min': 'মিনিট',
   'sec': 'সেকেন্ড',
   '{code} · on duty': '{code} · দায়িত্বে',
@@ -317,10 +304,6 @@ const Map<String, String> _bn = {
   '~150 cans': '~১৫০ ক্যান',
   '~3 tonnes': '~৩ টন',
   '~8 tonnes': '~৮ টন',
-  '+14 °C / min': '+১৪ °C / মিনিট',
-  '+6.1 °C / min': '+৬.১ °C / মিনিট',
-  '+7.2 °C / min': '+৭.২ °C / মিনিট',
-  'stable': 'স্থির',
   'On scene. Heavy smoke from the chemical storage zone.': 'ঘটনাস্থলে পৌঁছেছি। রাসায়নিক মজুদ এলাকা থেকে প্রচুর ধোঁয়া।',
   'Team A and Team B sent.': 'দল A এবং দল B পাঠানো হয়েছে।',
 

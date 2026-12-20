@@ -1,4 +1,4 @@
-// Security guard: alerts with the 60-second countdown, and a heat map of their sites.
+// Security guard: alerts with the 60-second countdown, and the zones of their sites.
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
@@ -20,7 +20,7 @@ class GuardHome extends StatelessWidget {
       tabs: [
         ShellTab('Alerts', Icons.notifications_active_outlined, const _AlertsTab(),
             badge: app.guardAlerts.length),
-        const ShellTab('My sites', Icons.grid_view_rounded, _HeatMapTab()),
+        const ShellTab('My sites', Icons.grid_view_rounded, _SitesTab()),
         ShellTab('Messages', Icons.chat_bubble_outline, const ChatListTab(), badge: app.waitingChats),
       ],
     );
@@ -36,11 +36,12 @@ class _AlertsTab extends StatelessWidget {
     final p = Palette.of(context);
     final live = app.guardAlerts;
     final earlier = app.alerts.where((a) => a.status != AlertStatus.withGuard).toList();
-    final sensors = app.sites.fold<int>(0, (n, s) => n + s.zones.where((z) => z.temp != null).length);
-    final cameras = app.sites.fold<int>(0, (n, s) => n + s.zones.where((z) => z.critical).length);
+    // Totals over all the guard's sites, for the banner.
+    final zones = app.sites.fold<int>(0, (n, s) => n + s.zones.length);
+    final cameras = app.sites.fold<int>(0, (n, s) => n + s.cameraCount);
     final stats = [
       HeroStat(context.n(app.sites.length), context.t('Sites')),
-      HeroStat(context.n(sensors), context.t('Heat sensors')),
+      HeroStat(context.n(zones), context.t('Zones')),
       HeroStat(context.n(cameras), context.t('Cameras')),
     ];
     return ListView(
@@ -206,7 +207,6 @@ class _GuardAlertCard extends StatelessWidget {
                 FireCam(
                   camera: alert.camera,
                   nearestCamera: alert.nearestCamera,
-                  temp: alert.temp,
                   confidence: alert.confidence,
                 ),
                 const SizedBox(height: 14),
@@ -281,16 +281,17 @@ class AlertSummaryTile extends StatelessWidget {
                   Text(context.t(alert.site), style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(context.t(alert.zone), style: TextStyle(color: p.muted, fontSize: 13)),
                   const SizedBox(height: 4),
-                  // Temperature · time · note, wrapping onto a new line on narrow phones.
+                  // AI confidence · time · note, wrapping onto a new line on narrow phones.
                   Text.rich(
                     TextSpan(
                       style: TextStyle(color: p.muted, fontSize: 12),
                       children: [
-                        TextSpan(
-                          text: '${context.n(alert.temp)} °C',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: tempColor(p, alert.temp)),
-                        ),
-                        TextSpan(text: ' · ${context.n(alert.detected)}'),
+                        if (alert.confidence != null)
+                          TextSpan(
+                            text: '${context.t('AI: fire {pct}%', {'pct': (alert.confidence! * 100).round()})} · ',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: p.ink),
+                          ),
+                        TextSpan(text: context.n(alert.detected)),
                         if (alert.note != null) TextSpan(text: ' · ${context.t(alert.note!)}'),
                       ],
                     ),
@@ -307,45 +308,21 @@ class AlertSummaryTile extends StatelessWidget {
   }
 }
 
-/// Every zone of every site as a coloured tile: green is cool, red is hot.
-class _HeatMapTab extends StatelessWidget {
-  const _HeatMapTab();
+/// The guard's sites, one card each, listing every zone.
+class _SitesTab extends StatelessWidget {
+  const _SitesTab();
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final p = Palette.of(context);
     return ListView(
       padding: pagePadding(context),
       children: [
-        // Legend
-        Row(
-          children: [
-            Text(context.t('Normal'), style: TextStyle(color: p.muted, fontSize: 12)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                height: 8,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  gradient: LinearGradient(colors: [heatColor(25), heatColor(45), heatColor(80)]),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(context.t('Hot'), style: TextStyle(color: p.muted, fontSize: 12)),
-            const SizedBox(width: 12),
-            Icon(Icons.videocam, size: 14, color: p.muted),
-            const SizedBox(width: 4),
-            Text(context.t('Camera'), style: TextStyle(color: p.muted, fontSize: 12)),
-          ],
-        ),
-        const SizedBox(height: 12),
         AdaptiveGrid(
           minItemWidth: 520,
           spacing: 14,
           children: [
-            for (var i = 0; i < app.sites.length; i++) FadeIn(index: i, child: _SiteHeat(site: app.sites[i])),
+            for (var i = 0; i < app.sites.length; i++) FadeIn(index: i, child: _SiteZones(site: app.sites[i])),
           ],
         ),
       ],
@@ -353,23 +330,24 @@ class _HeatMapTab extends StatelessWidget {
   }
 }
 
-class _SiteHeat extends StatelessWidget {
-  const _SiteHeat({required this.site});
+/// One site: its name, guard post and camera count, then one line per zone.
+/// A zone line is marked "High risk" (check it first) and "Offline" (its camera stopped reporting).
+class _SiteZones extends StatelessWidget {
+  const _SiteZones({required this.site});
   final Site site;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final hottest = site.zones.where((z) => z.temp != null).fold<Zone?>(
-          null,
-          (best, z) => best == null || z.temp! > best.temp! ? z : best,
-        );
+    // High-risk zones first, so the guard sees the important ones at the top.
+    final zones = [...site.zones]..sort((a, b) => (b.critical ? 1 : 0).compareTo(a.critical ? 1 : 0));
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Header: site name, guard post and how many cameras watch it.
             Row(
               children: [
                 IconBadge(Icons.apartment, p.navy, size: 40),
@@ -384,57 +362,37 @@ class _SiteHeat extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (hottest != null)
-                  Pill(context.t('Max {t} °C', {'t': hottest.temp!}), tempColor(p, hottest.temp),
-                      icon: Icons.thermostat),
+                Pill(context.t('Cameras: {n}', {'n': site.cameraCount}), p.teal, icon: Icons.videocam_outlined),
               ],
             ),
-            const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              childAspectRatio: 1.35,
-              children: [
-                for (final z in site.zones)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [heatColor(z.temp), heatColor(z.temp).withValues(alpha: 0.75)],
+            const SizedBox(height: 10),
+            // One line per zone.
+            for (final z in zones)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Icon(Icons.videocam_outlined, size: 18, color: z.offline ? p.muted : p.teal),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.t(z.name),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                z.temp == null ? '—' : '${context.n(z.temp!.round())}°',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
-                              ),
-                            ),
-                            if (z.critical) const Icon(Icons.videocam, size: 14, color: Colors.white),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(
-                          context.t(z.name),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600, height: 1.15),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+                    if (z.critical) ...[
+                      const SizedBox(width: 6),
+                      Pill(context.t('High risk'), p.fire, icon: Icons.priority_high),
+                    ],
+                    if (z.offline) ...[
+                      const SizedBox(width: 6),
+                      Pill(context.t('Offline'), p.muted, icon: Icons.videocam_off_outlined),
+                    ],
+                  ],
+                ),
+              ),
           ],
         ),
       ),

@@ -1,7 +1,7 @@
 """Read sites for the owner pages and the operator's "Guard posts" page. Never changes data.
 
 A "site card" is a dict with everything the owner pages show about one site: zones
-with their camera recommendation, hazards, hazard-review age and a cost estimate.
+with their risk score, hazards, hazard-review age and a cost estimate.
 """
 from django.contrib.auth import get_user_model
 from django.db.models import Count
@@ -11,11 +11,11 @@ from ..core import config
 from ..core.access import guarded_site_ids, managed_sites
 from ..core.display import display_name
 from ..core.roles import Role
-from ..models import HazardClass, Site, SiteMembership
+from ..models import Device, HazardClass, Site, SiteMembership
 from .rules import HAZARD_REVIEW_OVERDUE_DAYS, SITE_STATUS_LABELS, hardware_estimate, recommend
 
 
-def _site_card(site, threshold, price_book, board_capacity):
+def _site_card(site, threshold, price_book):
     zones = [
         recommend({
             "id": zone.pk,
@@ -24,9 +24,7 @@ def _site_card(site, threshold, price_book, board_capacity):
             "fuel": zone.fuel,
             "people": zone.people,
             "value": zone.value,
-            "temp": zone.temperature,
             "offline": zone.offline,
-            "simulated": zone.simulated,
         }, threshold)
         for zone in site.zones.all()
     ]
@@ -58,22 +56,21 @@ def _site_card(site, threshold, price_book, board_capacity):
         "hazards_overdue": age_days > HAZARD_REVIEW_OVERDUE_DAYS,
         "zones": zones,
         "hazards": hazards,
-        "camera_count": sum(1 for zone in zones if zone["critical"]),
-        "sensor_count": len(zones),
+        "camera_count": sum(1 for device in site.devices.all() if device.kind == Device.Kind.CAMERA),
         "offline_count": sum(1 for zone in zones if zone["offline"]),
-        "estimate": hardware_estimate(zones, price_book, board_capacity),
+        "estimate": hardware_estimate(zones, price_book),
     }
 
 
 def _with_details(query):
-    return query.prefetch_related("zones", "hazards__zone", "hazards__hazard_class")
+    return query.prefetch_related("zones", "devices", "hazards__zone", "hazards__hazard_class")
 
 
 def site_cards(user):
     """Cards for every site the user manages (all sites for a superuser)."""
-    threshold, price_book, board_capacity = config.critical_total(), config.prices(), config.sensors_per_board()
+    threshold, price_book = config.critical_total(), config.prices()
     return [
-        _site_card(site, threshold, price_book, board_capacity)
+        _site_card(site, threshold, price_book)
         for site in _with_details(managed_sites(Site.objects.all(), user))
     ]
 
@@ -83,8 +80,8 @@ def guard_site_cards(user):
     query = Site.objects.all()
     if not user.is_superuser:
         query = query.filter(pk__in=guarded_site_ids(user))
-    threshold, price_book, board_capacity = config.critical_total(), config.prices(), config.sensors_per_board()
-    return [_site_card(site, threshold, price_book, board_capacity) for site in _with_details(query)]
+    threshold, price_book = config.critical_total(), config.prices()
+    return [_site_card(site, threshold, price_book) for site in _with_details(query)]
 
 
 def site_card(site_id, user):
@@ -92,7 +89,7 @@ def site_card(site_id, user):
     site = _with_details(managed_sites(Site.objects.filter(pk=site_id), user)).first()
     if site is None:
         return None
-    return _site_card(site, config.critical_total(), config.prices(), config.sensors_per_board())
+    return _site_card(site, config.critical_total(), config.prices())
 
 
 def guard_accounts(site_id):

@@ -62,8 +62,6 @@ def _alert_row(alert, now):
         "zone": alert.zone_name,
         "camera": alert.camera or None,
         "nearest_camera": alert.nearest_camera or None,
-        "temp": alert.temperature,
-        "trend": alert.temp_trend or "stable",
         "confidence": alert.confidence,
         "severity": alert.severity,
         "detected": _clock(alert.detected_at, seconds=True),

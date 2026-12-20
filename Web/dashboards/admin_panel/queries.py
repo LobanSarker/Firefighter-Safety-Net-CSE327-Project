@@ -116,11 +116,9 @@ def platform_analytics():
         ).count()},
     ])
     cameras = Device.objects.filter(kind=Device.Kind.CAMERA)
-    sensors = Device.objects.filter(kind=Device.Kind.HEAT_SENSOR)
     return {
         "sites_live": Site.objects.filter(verification_status=Site.VerificationStatus.APPROVED).count(),
         "cameras_online": f"{cameras.filter(online=True).count()} / {cameras.count()}",
-        "sensors_online": f"{sensors.filter(online=True).count()} / {sensors.count()}",
         "stations": FireStation.objects.count(),
         "alerts_30d": count,
         "false_filtered": f"{round(filtered * 100 / count) if count else 0}%",

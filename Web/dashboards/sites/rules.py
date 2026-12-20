@@ -1,10 +1,8 @@
 """Business rules for sites (plain logic, no database access).
 
-Change the camera rule or the cost estimate here and every page, the site planner's
-saved devices and the seed command follow.
+Change the risk rule or the cost estimate here and every page and the seed command follow.
+Every zone gets a camera; the risk score only marks the high-risk ("critical") zones.
 """
-import math
-
 from ..models import Alert, Site
 
 # Hazard lists older than this are flagged "overdue" on the owner pages.
@@ -20,7 +18,7 @@ SITE_STATUS_LABELS = {
 
 
 def is_critical_zone(*, ignition, fuel, people, value, threshold):
-    """A zone gets a camera + heat sensor when its total score reaches `threshold`
+    """A zone is high-risk ("critical") when its total score reaches `threshold`
     (config.critical_total(), 9 by default) or its fuel/hazard score is the maximum 3."""
     return ignition + fuel + people + value >= threshold or fuel == 3
 
@@ -32,19 +30,14 @@ def recommend(zone, threshold):
         ignition=zone["ignition"], fuel=zone["fuel"], people=zone["people"], value=zone["value"],
         threshold=threshold,
     )
-    zone["recommendation"] = "Camera + heat sensor" if zone["critical"] else "Heat sensor only"
+    zone["recommendation"] = "Camera"  # every zone gets one; the AI watches it for fire
     return zone
 
 
-def hardware_estimate(zones, price_book, sensors_per_board):
-    """Itemised hardware cost for zones that already went through recommend()."""
-    cameras = sum(1 for zone in zones if zone["critical"])
-    heat_only = len(zones) - cameras
-    boards = math.ceil(heat_only / sensors_per_board)
+def hardware_estimate(zones, price_book):
+    """Itemised hardware cost: one AI camera per zone, the guard-post box and cabling."""
     items = [
-        {"item": "Camera + heat node (ESP32-CAM + DS18B20)", "qty": cameras, "unit": price_book["camera_node"]},
-        {"item": "Heat sensor (DS18B20)", "qty": heat_only, "unit": price_book["heat_sensor"]},
-        {"item": "ESP32 board for heat sensors", "qty": boards, "unit": price_book["sensor_board"]},
+        {"item": "AI camera (ESP32-CAM)", "qty": len(zones), "unit": price_book["camera"]},
         {"item": "Guard-post box (button + buzzer)", "qty": 1, "unit": price_book["guard_box"], "estimate": True},
         {"item": "Cables, power adapters, mounting", "qty": 1, "unit": price_book["cables"], "estimate": True},
     ]

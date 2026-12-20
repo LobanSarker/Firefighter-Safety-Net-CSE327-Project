@@ -1,6 +1,8 @@
 """The alert workflow, written down as data (no database access).
 
-    detected -> PENDING (waiting for the duty operator)
+Every alert comes from a camera's AI seeing fire or smoke (devices/fire_ai.py).
+
+    detected -> PENDING (waiting for the duty operator; no timer, a person always decides)
         confirm      -> GUARD       the guard gets GUARD_COUNTDOWN to cancel
         monitor      -> MONITORING
         false_alarm  -> FALSE_ALARM
@@ -29,14 +31,6 @@ GUARD_COUNTDOWN = timedelta(seconds=60)
 
 # Statuses that still need someone to act.
 LIVE_STATUSES = (S.PENDING, S.GUARD)
-
-# Short text for each detection type, shown on alert cards.
-DETECTION_LABELS = {
-    "camera_heat": "Camera + heat",
-    "heat_only": "Heat warning",
-    "camera_only": "Camera only",
-}
-
 
 @dataclass(frozen=True)
 class AlertAction:
@@ -67,21 +61,10 @@ MAX_NOTE_LENGTH = 255
 
 # ---------- Alerts raised by the AI fire detector (devices/fire_ai.py) ----------
 
-# A camera alert counts as "camera + heat" when the camera's zone is at least this hot.
-AI_HEAT_CONFIRM_C = 40.0
-# Camera + heat alerts escalate by themselves if the operator does nothing for this long.
-AI_OPERATOR_WINDOW = timedelta(seconds=30)
 # Statuses during which the same camera does not raise another alert (the fire is known).
 AI_OPEN_STATUSES = (S.PENDING, S.GUARD, S.MONITORING, S.ESCALATED)
 # After an alert is closed, wait this long before the same camera may raise a new one.
 AI_REPEAT_AFTER = timedelta(minutes=5)
-
-
-def ai_detection_kind(zone_temperature):
-    """ "camera_heat" when the zone's heat sensor agrees with the camera, else "camera_only"."""
-    if zone_temperature is not None and zone_temperature >= AI_HEAT_CONFIRM_C:
-        return "camera_heat"
-    return "camera_only"
 
 
 def ai_severity(fire_confidence, smoke_confidence):

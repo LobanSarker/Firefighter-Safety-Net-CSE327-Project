@@ -125,7 +125,6 @@ class _OwnerAlertsTab extends StatelessWidget {
                     FireCam(
                       camera: withGuard[i].camera,
                       nearestCamera: withGuard[i].nearestCamera,
-                      temp: withGuard[i].temp,
                       confidence: withGuard[i].confidence,
                     ),
                     const SizedBox(height: 10),
@@ -180,7 +179,7 @@ class _SitesTab extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          context.t('The ring shows how many zones are critical points (camera + heat sensor).'),
+          context.t('The ring shows how many zones are high risk. Every zone has an AI camera.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: p.muted, fontSize: 12),
         ),
@@ -198,7 +197,7 @@ class _SiteCard extends StatelessWidget {
     final app = context.app;
     final p = Palette.of(context);
     final critical = site.zones.where((z) => z.critical).length;
-    final hottest = _hottest(site);
+    final offline = site.zones.where((z) => z.offline).length;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -216,7 +215,7 @@ class _SiteCard extends StatelessWidget {
                     value: critical / site.zones.length,
                     color: p.fire,
                     center: '${context.n(critical)}/${context.n(site.zones.length)}',
-                    label: context.t('critical'),
+                    label: context.t('high risk'),
                     size: 74,
                   ),
                   const SizedBox(width: 14),
@@ -235,27 +234,17 @@ class _SiteCard extends StatelessWidget {
                   Icon(Icons.chevron_right, color: p.muted),
                 ],
               ),
-              if (hottest != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.thermostat, size: 16, color: tempColor(p, hottest.temp)),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        context.t('Hottest: {zone}', {'zone': context.t(hottest.name)}),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: p.muted),
-                      ),
-                    ),
-                    Text('${context.n(hottest.temp!)} °C',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: tempColor(p, hottest.temp))),
+              // How many AI cameras watch the site, and how many have stopped reporting.
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Pill(context.t('Cameras: {n}', {'n': site.cameraCount}), p.teal, icon: Icons.videocam_outlined),
+                  if (offline > 0) ...[
+                    const SizedBox(width: 6),
+                    Pill(context.t('{n} offline', {'n': offline}), p.muted, icon: Icons.videocam_off_outlined),
                   ],
-                ),
-                const SizedBox(height: 6),
-                HeatBar(temp: hottest.temp),
-              ],
+                ],
+              ),
             ],
           ),
         ),
@@ -263,11 +252,6 @@ class _SiteCard extends StatelessWidget {
     );
   }
 }
-
-Zone? _hottest(Site s) => s.zones.where((z) => z.temp != null).fold<Zone?>(
-      null,
-      (best, z) => best == null || z.temp! > best.temp! ? z : best,
-    );
 
 /// "Fire reported", "Alert with guard" or "All normal", from the site's alerts.
 Widget siteStatus(BuildContext context, AppState app, Site s) {
@@ -310,7 +294,7 @@ class SiteScreen extends StatelessWidget {
                 subtitle: '${context.t(s.type)} · ${context.t(s.address)}',
                 stats: [
                   HeroStat(context.n(s.zones.length), context.t('Zones')),
-                  HeroStat(context.n(critical), context.t('Critical points')),
+                  HeroStat(context.n(critical), context.t('High-risk zones')),
                   HeroStat(context.n(s.hazards.length), context.t('Hazards')),
                 ],
               ),
@@ -328,7 +312,7 @@ class SiteScreen extends StatelessWidget {
                   children: [
                     Text(
                       context.t('Each zone is scored 1 to 3 for ignition (I), fuel (F), people (P) and value (V). '
-                          'High scores become critical points with a camera.'),
+                          'High scores make a zone high risk. Every zone has an AI camera.'),
                       style: TextStyle(color: p.muted, fontSize: 13),
                     ),
                     const SizedBox(height: 8),
@@ -340,16 +324,17 @@ class SiteScreen extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(z.critical ? Icons.videocam : Icons.thermostat,
+                                Icon(z.offline ? Icons.videocam_off_outlined : Icons.videocam_outlined,
                                     size: 18, color: z.critical ? p.fire : p.muted),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(context.t(z.name), style: const TextStyle(fontWeight: FontWeight.w700)),
                                 ),
-                                if (z.temp != null)
-                                  Text('${context.n(z.temp!)} °C  ',
-                                      style: TextStyle(
-                                          fontSize: 12, fontWeight: FontWeight.w700, color: tempColor(p, z.temp))),
+                                if (z.offline)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Pill(context.t('Offline'), p.muted),
+                                  ),
                                 Text('${context.n(z.total)}/${context.n(12)}',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w900, color: z.critical ? p.fire : p.ink)),
@@ -372,7 +357,7 @@ class SiteScreen extends StatelessWidget {
                                   ),
                                 const Spacer(),
                                 Text(
-                                  context.t(z.critical ? 'Camera + heat' : 'Heat sensor'),
+                                  context.t(z.critical ? 'High risk' : 'Normal'),
                                   style: TextStyle(fontSize: 11, color: z.critical ? p.fire : p.muted),
                                 ),
                               ],

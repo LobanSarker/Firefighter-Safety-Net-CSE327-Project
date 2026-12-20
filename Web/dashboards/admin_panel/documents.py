@@ -55,7 +55,7 @@ PREMISES_DOCUMENTS = [
         "title": "Building floor plan and exits",
         "issuer": "Submitted by the owner",
         "prefix": "FP",
-        "fields": ["Premises name", "Premises address", "Risk zones", "Cameras", "Heat sensors", "Marked exits"],
+        "fields": ["Premises name", "Premises address", "Risk zones", "Cameras", "Marked exits"],
     },
     {
         "slug": "owner-id",
@@ -117,7 +117,6 @@ def submitted_information(request):
             ("Camera setup", site.get_camera_setup_display()),
             ("Risk zones", str(site.zones.count())),
             ("Cameras", str(sum(1 for d in devices if d.kind == Device.Kind.CAMERA))),
-            ("Heat sensors", str(sum(1 for d in devices if d.kind == Device.Kind.HEAT_SENSOR))),
             ("Owner", _owner_name(request)),
             ("Owner email", owner.email if owner and owner.email else "Not provided"),
             ("Organisation", profile.organization_name if profile and profile.organization_name else "Not provided"),
@@ -239,7 +238,6 @@ def _document_values(request):
         "Fire extinguishers": str(max(2, zone_count)),
         "Risk zones": str(zone_count),
         "Cameras": str(sum(1 for d in devices if d.kind == Device.Kind.CAMERA)) if site else "-",
-        "Heat sensors": str(sum(1 for d in devices if d.kind == Device.Kind.HEAT_SENSOR)) if site else "-",
         "Marked exits": "2 (front and rear)",
         "ID number": f"XXXX XXX {request.pk:03d}0",  # masked, as a real ID would be
         "Date of birth": "01 January 1980",

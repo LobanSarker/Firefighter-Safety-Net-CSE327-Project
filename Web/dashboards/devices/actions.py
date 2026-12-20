@@ -9,14 +9,9 @@ from ..core import audit
 from ..models import Device, DeviceMaintenance
 
 
-def add_zone_devices(site, zone, *, with_camera):
-    """Install the devices a new zone gets: always a heat sensor, plus a camera if asked.
-
-    Identifiers look like HS-<site id>-<zone id> and CAM-<site id>-<zone id>.
-    """
-    Device.objects.create(site=site, zone=zone, identifier=f"HS-{site.pk}-{zone.pk}", kind=Device.Kind.HEAT_SENSOR)
-    if with_camera:
-        Device.objects.create(site=site, zone=zone, identifier=f"CAM-{site.pk}-{zone.pk}", kind=Device.Kind.CAMERA)
+def add_zone_devices(site, zone):
+    """Install the camera every new zone gets; its identifier looks like CAM-<site id>-<zone id>."""
+    Device.objects.create(site=site, zone=zone, identifier=f"CAM-{site.pk}-{zone.pk}", kind=Device.Kind.CAMERA)
 
 
 @transaction.atomic

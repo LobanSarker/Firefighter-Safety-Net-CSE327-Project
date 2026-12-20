@@ -45,7 +45,7 @@ class SiteAdmin(admin.ModelAdmin):
 @admin.register(Alert)
 class AlertAdmin(admin.ModelAdmin):
     list_display = ("id", "site_name", "zone_name", "severity", "status", "detected_at")
-    list_filter = ("status", "severity", "detection")
+    list_filter = ("status", "severity")
     search_fields = ("site_name", "zone_name", "camera")
     readonly_fields = ("detected_at", "updated_at")
 

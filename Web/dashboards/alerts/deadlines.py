@@ -1,8 +1,8 @@
-"""Automatic escalation when nobody acts in time.
+"""Automatic escalation when the guard does not act in time.
 
-Two timers exist:
-    operator  a camera + heat alert waits for the duty operator until verification_deadline
-    guard     a confirmed fire waits for the guard to cancel until guard_deadline
+One timer exists: after the duty operator confirms a fire, the site's guard has until
+guard_deadline to cancel it; otherwise it is escalated to the fire station. (New alerts
+have no timer: they wait for the duty operator to decide.)
 
 Run by (any of these; running more than one is safe):
     the `process_alert_deadlines` management command, repeated every few seconds
@@ -26,28 +26,22 @@ logger = logging.getLogger(__name__)
 
 
 def process_alert_deadlines(now=None):
-    """Escalate every alert whose deadline has passed; return how many were escalated.
+    """Escalate every alert whose guard deadline has passed; return how many were escalated.
 
     Safe to run again and again: an alert that was already handled is skipped. Each
     alert gets its own transaction, so one broken alert (for example when no fire
     station exists) is logged without undoing the others.
     """
     now = now or timezone.now()
-    expired = (
-        ("operator", Alert.objects.filter(
-            status=Alert.Status.PENDING, detection="camera_heat", verification_deadline__lte=now,
-        ).order_by("verification_deadline").values_list("pk", flat=True)),
-        ("guard", Alert.objects.filter(
-            status=Alert.Status.GUARD, guard_deadline__lte=now,
-        ).order_by("guard_deadline").values_list("pk", flat=True)),
-    )
+    expired = Alert.objects.filter(
+        status=Alert.Status.GUARD, guard_deadline__lte=now,
+    ).order_by("guard_deadline").values_list("pk", flat=True)
     processed = 0
-    for deadline_kind, alert_ids in expired:
-        for alert_id in alert_ids:
-            try:
-                processed += _escalate_expired_alert(alert_id, deadline_kind=deadline_kind, now=now)
-            except ValidationError as exc:
-                logger.warning("Could not process %s deadline for alert %s: %s", deadline_kind, alert_id, exc)
+    for alert_id in expired:
+        try:
+            processed += _escalate_expired_alert(alert_id, now=now)
+        except ValidationError as exc:
+            logger.warning("Could not process the guard deadline for alert %s: %s", alert_id, exc)
     return processed
 
 
@@ -67,49 +61,30 @@ def process_alert_deadlines_if_due():
 
 
 def process_expired_guard_alerts(now=None):
-    """Old name kept for existing callers; it now handles both timers."""
+    """Old name kept for existing callers; same as process_alert_deadlines()."""
     return process_alert_deadlines(now=now)
 
 
-def _escalate_expired_alert(alert_id, *, deadline_kind, now):
-    """Escalate one alert if its deadline is still expired; False if someone acted first."""
+def _escalate_expired_alert(alert_id, *, now):
+    """Escalate one alert if its guard deadline is still expired; False if someone acted first."""
     with transaction.atomic():
         # of=("self",) locks only the alert row (PostgreSQL needs this with select_related).
         alert = Alert.objects.select_for_update(of=("self",)).select_related("site").get(pk=alert_id)
-        if deadline_kind == "operator":
-            still_expired = (
-                alert.status == Alert.Status.PENDING and alert.detection == "camera_heat"
-                and alert.verification_deadline and alert.verification_deadline <= now
-            )
-            action, reason = "operator_timeout", "Operator verification deadline expired."
-        elif deadline_kind == "guard":
-            still_expired = (
-                alert.status == Alert.Status.GUARD and alert.guard_deadline and alert.guard_deadline <= now
-            )
-            action, reason = "guard_timeout", "No cancellation was received before the deadline."
-        else:
-            raise ValueError(f"Unknown alert deadline kind: {deadline_kind}")
+        still_expired = (
+            alert.status == Alert.Status.GUARD and alert.guard_deadline and alert.guard_deadline <= now
+        )
         if not still_expired:
             return False
 
         previous = alert.status
-        incident = open_incident_for_alert(alert, action)
+        incident = open_incident_for_alert(alert, "guard_timeout")
         alert.status = Alert.Status.ESCALATED
-        update_fields = ["status", "updated_at"]
-        if deadline_kind == "operator":
-            alert.verdict_by = None
-            alert.verdict_label = "System (operator timeout)"
-            alert.note = "Automatically escalated after the verification deadline."
-            alert.verification_deadline = None
-            update_fields += ["verdict_by", "verdict_label", "note", "verification_deadline"]
-        else:
-            alert.guard_deadline = None
-            update_fields.append("guard_deadline")
-        alert.save(update_fields=update_fields)
+        alert.guard_deadline = None
+        alert.save(update_fields=["status", "updated_at", "guard_deadline"])
         refresh_site_status(alert.site)
         audit.record(
-            action, site=alert.site, alert=alert, incident=incident,
+            "guard_timeout", site=alert.site, alert=alert, incident=incident,
             from_status=previous, to_status=alert.status,
-            label="Automatic escalation", details={"reason": reason},
+            label="Automatic escalation", details={"reason": "No cancellation was received before the deadline."},
         )
     return True

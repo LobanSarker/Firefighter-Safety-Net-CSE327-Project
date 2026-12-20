@@ -72,15 +72,15 @@ urlpatterns = [
     path("api/sites/<int:site_id>/hazards/", sites_api.add_hazard, name="api_add_hazard"),
     path("api/sites/<int:site_id>/reviewed/", sites_api.mark_reviewed, name="api_mark_reviewed"),
 
-    # monitoring/ - camera + heat-sensor screens and their live readings
+    # monitoring/ - camera screens and their live online/offline status
     path("guard/monitoring/", monitoring.guard_monitoring, name="guard_monitoring"),
     path("control-room/monitoring/", monitoring.operator_monitoring, name="operator_monitoring"),
     path("station/monitoring/", monitoring.officer_monitoring, name="officer_monitoring"),
     path("firefighter/monitoring/", monitoring.firefighter_monitoring, name="firefighter_monitoring"),
-    path("owner/sites/<int:site_id>/sensor-readings/", monitoring_api.owner_site_readings, name="api_site_sensor_readings"),
-    path("guard/sites/<int:site_id>/sensor-readings/", monitoring_api.guard_site_readings, name="api_guard_sensor_readings"),
-    path("monitoring/sites/<int:site_id>/sensor-readings/", monitoring_api.any_site_readings, name="api_any_site_sensor_readings"),
-    path("firefighter/sites/<int:site_id>/sensor-readings/", monitoring_api.firefighter_site_readings, name="api_firefighter_sensor_readings"),
+    path("owner/sites/<int:site_id>/device-status/", monitoring_api.owner_site_readings, name="api_site_device_status"),
+    path("guard/sites/<int:site_id>/device-status/", monitoring_api.guard_site_readings, name="api_guard_device_status"),
+    path("monitoring/sites/<int:site_id>/device-status/", monitoring_api.any_site_readings, name="api_any_site_device_status"),
+    path("firefighter/sites/<int:site_id>/device-status/", monitoring_api.firefighter_site_readings, name="api_firefighter_device_status"),
     # devices/ - live pictures from cameras that upload them (ESP32-CAM)
     path("api/devices/<str:identifier>/frame/", devices_api.upload_frame, name="api_camera_upload_frame"),
     path("api/camera-frames/<str:token>/latest.jpg", devices_api.view_frame, name="camera_frame"),

@@ -96,7 +96,7 @@ class SiteMembership(models.Model):
 
 
 class Zone(models.Model):
-    """A site area with 1–3 risk scores and its latest illustrative sensor reading."""
+    """A site area with its four 1–3 risk scores (see sites/rules.py)."""
 
     demo_key = models.CharField(max_length=140, unique=True, null=True, blank=True)
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="zones")
@@ -105,9 +105,7 @@ class Zone(models.Model):
     fuel = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(3)])
     people = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(3)])
     value = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(3)])
-    temperature = models.FloatField(null=True, blank=True)
     offline = models.BooleanField(default=False)
-    simulated = models.BooleanField(default=False)
 
     class Meta:
         ordering = ("site_id", "id")
@@ -127,11 +125,10 @@ class Zone(models.Model):
 
 
 class Device(models.Model):
-    """A logical camera, heat sensor, or guard box; telemetry integration is separate."""
+    """A logical camera or guard box; telemetry integration is separate."""
 
     class Kind(models.TextChoices):
         CAMERA = "camera", "Camera"
-        HEAT_SENSOR = "heat_sensor", "Heat sensor"
         GUARD_BOX = "guard_box", "Guard box"
 
     class StreamType(models.TextChoices):
@@ -324,7 +321,7 @@ class IncidentUpdateAcknowledgement(models.Model):
 
 
 class Alert(models.Model):
-    """A detection progressing through operator review and the guard countdown."""
+    """A fire or smoke seen by a camera's AI, moving through operator review and the guard countdown."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for operator"
@@ -339,17 +336,11 @@ class Alert(models.Model):
     site = models.ForeignKey(Site, null=True, blank=True, on_delete=models.SET_NULL, related_name="alerts")
     site_name = models.CharField(max_length=160)
     zone_name = models.CharField(max_length=160)
-    detection = models.CharField(max_length=24, choices=(
-        ("camera_heat", "Camera + heat"), ("heat_only", "Heat only"), ("camera_only", "Camera only"),
-    ))
     confidence = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(1)])
-    temperature = models.FloatField(null=True, blank=True)
-    temp_trend = models.CharField(max_length=80, blank=True)
     severity = models.CharField(max_length=12, choices=(("High", "High"), ("Medium", "Medium"), ("Low", "Low")))
     spreading = models.BooleanField(default=False)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     detected_at = models.DateTimeField(default=timezone.now)
-    verification_deadline = models.DateTimeField(null=True, blank=True)
     guard_deadline = models.DateTimeField(null=True, blank=True)
     camera = models.CharField(max_length=80, blank=True)
     nearest_camera = models.CharField(max_length=160, blank=True)
@@ -362,7 +353,6 @@ class Alert(models.Model):
         ordering = ("-detected_at",)
         indexes = [
             models.Index(fields=("status", "guard_deadline"), name="alert_guard_deadline_idx"),
-            models.Index(fields=("status", "detection", "verification_deadline"), name="alert_verify_deadline_idx"),
         ]
         constraints = [
             models.CheckConstraint(

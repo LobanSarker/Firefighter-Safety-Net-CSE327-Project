@@ -104,7 +104,7 @@ class VerificationDocumentTests(TestCase):
 
 
 class OperatorMonitoringTests(TestCase):
-    """Duty operators can watch the cameras and sensors of any approved owner location."""
+    """Duty operators can watch the cameras of any approved owner location."""
 
     @classmethod
     def setUpTestData(cls):
@@ -125,10 +125,10 @@ class OperatorMonitoringTests(TestCase):
 
         site = approved.first()
         page = self.client.get(reverse("dashboards:operator_monitoring"), {"site": site.pk})
-        self.assertContains(page, reverse("dashboards:api_any_site_sensor_readings", args=[site.pk]))
-        readings = self.client.get(reverse("dashboards:api_any_site_sensor_readings", args=[site.pk]))
+        self.assertContains(page, reverse("dashboards:api_any_site_device_status", args=[site.pk]))
+        readings = self.client.get(reverse("dashboards:api_any_site_device_status", args=[site.pk]))
         self.assertEqual(readings.status_code, 200)
-        self.assertIn("sensors", readings.json())
+        self.assertIn("devices", readings.json())
 
     def test_unapproved_site_is_hidden_and_other_roles_are_refused(self):
         pending_site = Site.objects.create(
@@ -138,7 +138,7 @@ class OperatorMonitoringTests(TestCase):
         self.client.force_login(self.operator)
         self.assertNotContains(self.client.get(reverse("dashboards:operator_monitoring")), "Not Yet Approved")
         self.assertEqual(
-            self.client.get(reverse("dashboards:api_any_site_sensor_readings", args=[pending_site.pk])).status_code, 404,
+            self.client.get(reverse("dashboards:api_any_site_device_status", args=[pending_site.pk])).status_code, 404,
         )
 
         self.client.force_login(self.owner)
@@ -166,7 +166,7 @@ class MonitoringScopeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         for site in Site.objects.filter(verification_status=Site.VerificationStatus.APPROVED):
             self.assertContains(response, escape(site.name))
-        readings = self.client.get(reverse("dashboards:api_any_site_sensor_readings", args=[self.unassigned.pk]))
+        readings = self.client.get(reverse("dashboards:api_any_site_device_status", args=[self.unassigned.pk]))
         self.assertEqual(readings.status_code, 200)
 
     def test_guard_sees_only_assigned_sites(self):
@@ -174,12 +174,12 @@ class MonitoringScopeTests(TestCase):
         response = self.client.get(reverse("dashboards:guard_monitoring"))
         self.assertContains(response, escape(self.assigned.name))
         self.assertNotContains(response, escape(self.unassigned.name))
-        own = self.client.get(reverse("dashboards:api_guard_sensor_readings", args=[self.assigned.pk]))
-        other = self.client.get(reverse("dashboards:api_guard_sensor_readings", args=[self.unassigned.pk]))
+        own = self.client.get(reverse("dashboards:api_guard_device_status", args=[self.assigned.pk]))
+        other = self.client.get(reverse("dashboards:api_guard_device_status", args=[self.unassigned.pk]))
         self.assertEqual((own.status_code, other.status_code), (200, 404))
         # The all-locations pages and feed stay closed to guards.
         self.assertEqual(self.client.get(reverse("dashboards:officer_monitoring")).status_code, 403)
         self.assertEqual(self.client.get(reverse("dashboards:operator_monitoring")).status_code, 403)
         self.assertEqual(
-            self.client.get(reverse("dashboards:api_any_site_sensor_readings", args=[self.unassigned.pk])).status_code, 403,
+            self.client.get(reverse("dashboards:api_any_site_device_status", args=[self.unassigned.pk])).status_code, 403,
         )

@@ -19,10 +19,9 @@
             "fuel": 1,
             "people": 3,
             "value": 3,
-            "temp": 29.5,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Electrical room",
@@ -30,10 +29,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 33.0,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Generator room",
@@ -41,10 +39,9 @@
             "fuel": 3,
             "people": 1,
             "value": 2,
-            "temp": 35.2,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Science lab & chemical store",
@@ -52,10 +49,9 @@
             "fuel": 3,
             "people": 2,
             "value": 2,
-            "temp": 61.4,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Canteen kitchen",
@@ -63,10 +59,9 @@
             "fuel": 3,
             "people": 2,
             "value": 2,
-            "temp": 31.8,
             "total": 10,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Computer lab",
@@ -74,10 +69,9 @@
             "fuel": 1,
             "people": 2,
             "value": 3,
-            "temp": 28.9,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Library",
@@ -85,10 +79,9 @@
             "fuel": 2,
             "people": 2,
             "value": 2,
-            "temp": 27.6,
             "total": 7,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Classroom 1",
@@ -96,10 +89,9 @@
             "fuel": 1,
             "people": 3,
             "value": 1,
-            "temp": 28.1,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Classroom 2",
@@ -107,10 +99,9 @@
             "fuel": 1,
             "people": 3,
             "value": 1,
-            "temp": 28.4,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Classroom 3",
@@ -118,11 +109,9 @@
             "fuel": 1,
             "people": 3,
             "value": 1,
-            "temp": 44.7,
-            "simulated": true,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Staff room",
@@ -130,10 +119,9 @@
             "fuel": 1,
             "people": 1,
             "value": 2,
-            "temp": 27.9,
             "total": 5,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Storeroom",
@@ -141,10 +129,9 @@
             "fuel": 2,
             "people": 1,
             "value": 1,
-            "temp": 27.2,
             "total": 5,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -173,8 +160,7 @@
             "zone": "Generator room"
           }
         ],
-        "camera_count": 5,
-        "sensor_count": 12,
+        "camera_count": 12,
         "offline_count": 0,
         "status_label": "Control room checking",
         "hazards_age_days": 49,
@@ -182,39 +168,27 @@
         "estimate": {
           "items": [
             {
-              "item": "Camera + heat node (ESP32-CAM + DS18B20)",
-              "qty": 5,
-              "unit": 1310,
-              "total": 6550
-            },
-            {
-              "item": "Heat sensor (DS18B20)",
-              "qty": 7,
-              "unit": 210,
-              "total": 1470
-            },
-            {
-              "item": "ESP32 board for heat sensors",
-              "qty": 2,
-              "unit": 490,
-              "total": 980
+              "item": "AI camera (ESP32-CAM)",
+              "qty": 12,
+              "unit": 1100,
+              "total": 13200
             },
             {
               "item": "Guard-post box (button + buzzer)",
               "qty": 1,
               "unit": 800,
-              "estimate": true,
-              "total": 800
+              "total": 800,
+              "estimate": true
             },
             {
               "item": "Cables, power adapters, mounting",
               "qty": 1,
               "unit": 2000,
-              "estimate": true,
-              "total": 2000
+              "total": 2000,
+              "estimate": true
             }
           ],
-          "total": 11800
+          "total": 16000
         }
       },
       {
@@ -234,10 +208,9 @@
             "fuel": 3,
             "people": 1,
             "value": 3,
-            "temp": 118.0,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Forklift charging area",
@@ -245,10 +218,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 46.4,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Electrical panel & generator",
@@ -256,10 +228,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 34.0,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Loading bay",
@@ -267,10 +238,9 @@
             "fuel": 2,
             "people": 2,
             "value": 3,
-            "temp": 33.6,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Racking aisles",
@@ -278,10 +248,9 @@
             "fuel": 2,
             "people": 1,
             "value": 2,
-            "temp": 31.3,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Packing area",
@@ -289,10 +258,9 @@
             "fuel": 2,
             "people": 2,
             "value": 1,
-            "temp": 29.8,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Office",
@@ -300,10 +268,9 @@
             "fuel": 1,
             "people": 1,
             "value": 1,
-            "temp": 27.5,
             "total": 4,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -326,8 +293,7 @@
             "zone": "Forklift charging area"
           }
         ],
-        "camera_count": 4,
-        "sensor_count": 7,
+        "camera_count": 7,
         "offline_count": 0,
         "status_label": "Fire service on the way",
         "hazards_age_days": 129,
@@ -335,39 +301,27 @@
         "estimate": {
           "items": [
             {
-              "item": "Camera + heat node (ESP32-CAM + DS18B20)",
-              "qty": 4,
-              "unit": 1310,
-              "total": 5240
-            },
-            {
-              "item": "Heat sensor (DS18B20)",
-              "qty": 3,
-              "unit": 210,
-              "total": 630
-            },
-            {
-              "item": "ESP32 board for heat sensors",
-              "qty": 1,
-              "unit": 490,
-              "total": 490
+              "item": "AI camera (ESP32-CAM)",
+              "qty": 7,
+              "unit": 1100,
+              "total": 7700
             },
             {
               "item": "Guard-post box (button + buzzer)",
               "qty": 1,
               "unit": 800,
-              "estimate": true,
-              "total": 800
+              "total": 800,
+              "estimate": true
             },
             {
               "item": "Cables, power adapters, mounting",
               "qty": 1,
               "unit": 2000,
-              "estimate": true,
-              "total": 2000
+              "total": 2000,
+              "estimate": true
             }
           ],
-          "total": 9160
+          "total": 10500
         }
       },
       {
@@ -387,10 +341,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 34.8,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "LPG cylinder / cooking area",
@@ -398,10 +351,9 @@
             "fuel": 3,
             "people": 1,
             "value": 2,
-            "temp": 72.5,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Back storeroom (oil, aerosols, matches)",
@@ -409,10 +361,9 @@
             "fuel": 3,
             "people": 1,
             "value": 2,
-            "temp": 31.2,
             "total": 7,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Sales aisles",
@@ -420,10 +371,9 @@
             "fuel": 2,
             "people": 3,
             "value": 2,
-            "temp": 29.4,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Checkout counter",
@@ -431,10 +381,9 @@
             "fuel": 1,
             "people": 2,
             "value": 1,
-            "temp": 29.0,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Small office",
@@ -442,11 +391,10 @@
             "fuel": 1,
             "people": 1,
             "value": 1,
-            "temp": null,
             "offline": true,
             "total": 4,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -469,8 +417,7 @@
             "zone": "Back storeroom (oil, aerosols, matches)"
           }
         ],
-        "camera_count": 3,
-        "sensor_count": 6,
+        "camera_count": 6,
         "offline_count": 1,
         "status_label": "Fire confirmed · guard checking",
         "hazards_age_days": 20,
@@ -478,39 +425,27 @@
         "estimate": {
           "items": [
             {
-              "item": "Camera + heat node (ESP32-CAM + DS18B20)",
-              "qty": 3,
-              "unit": 1310,
-              "total": 3930
-            },
-            {
-              "item": "Heat sensor (DS18B20)",
-              "qty": 3,
-              "unit": 210,
-              "total": 630
-            },
-            {
-              "item": "ESP32 board for heat sensors",
-              "qty": 1,
-              "unit": 490,
-              "total": 490
+              "item": "AI camera (ESP32-CAM)",
+              "qty": 6,
+              "unit": 1100,
+              "total": 6600
             },
             {
               "item": "Guard-post box (button + buzzer)",
               "qty": 1,
               "unit": 800,
-              "estimate": true,
-              "total": 800
+              "total": 800,
+              "estimate": true
             },
             {
               "item": "Cables, power adapters, mounting",
               "qty": 1,
               "unit": 2000,
-              "estimate": true,
-              "total": 2000
+              "total": 2000,
+              "estimate": true
             }
           ],
-          "total": 7850
+          "total": 9400
         }
       },
       {
@@ -530,10 +465,9 @@
             "fuel": 3,
             "people": 3,
             "value": 2,
-            "temp": 30.2,
             "total": 10,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Sewing floor",
@@ -541,10 +475,9 @@
             "fuel": 2,
             "people": 3,
             "value": 3,
-            "temp": 31.4,
             "total": 10,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Fabric store",
@@ -552,10 +485,9 @@
             "fuel": 3,
             "people": 1,
             "value": 3,
-            "temp": 28.7,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Boiler room",
@@ -563,10 +495,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 38.9,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Electrical substation",
@@ -574,10 +505,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 35.1,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Finishing & ironing",
@@ -585,10 +515,9 @@
             "fuel": 2,
             "people": 2,
             "value": 2,
-            "temp": 33.6,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Canteen kitchen",
@@ -596,10 +525,9 @@
             "fuel": 3,
             "people": 2,
             "value": 1,
-            "temp": 32.0,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -640,10 +568,9 @@
             "fuel": 3,
             "people": 1,
             "value": 3,
-            "temp": 29.8,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Battery & forklift charging",
@@ -651,10 +578,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 34.2,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Electrical panel & generator",
@@ -662,10 +588,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 33.5,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Loading bay",
@@ -673,10 +598,9 @@
             "fuel": 2,
             "people": 2,
             "value": 3,
-            "temp": 30.1,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Racking aisles",
@@ -684,10 +608,9 @@
             "fuel": 2,
             "people": 1,
             "value": 2,
-            "temp": 28.4,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Packing area",
@@ -695,10 +618,9 @@
             "fuel": 2,
             "people": 2,
             "value": 1,
-            "temp": 28.9,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Office",
@@ -706,10 +628,9 @@
             "fuel": 1,
             "people": 1,
             "value": 1,
-            "temp": 27.6,
             "total": 4,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -750,10 +671,9 @@
             "fuel": 3,
             "people": 1,
             "value": 3,
-            "temp": 27.9,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Operating theatres",
@@ -761,10 +681,9 @@
             "fuel": 1,
             "people": 3,
             "value": 3,
-            "temp": 24.5,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Wards (2nd floor)",
@@ -772,10 +691,9 @@
             "fuel": 2,
             "people": 3,
             "value": 2,
-            "temp": 26.8,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Pharmacy store",
@@ -783,10 +701,9 @@
             "fuel": 3,
             "people": 1,
             "value": 3,
-            "temp": 26.1,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Generator room",
@@ -794,10 +711,9 @@
             "fuel": 3,
             "people": 1,
             "value": 2,
-            "temp": 37.3,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Hospital kitchen",
@@ -805,10 +721,9 @@
             "fuel": 3,
             "people": 2,
             "value": 1,
-            "temp": 33.2,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Pathology lab",
@@ -816,10 +731,9 @@
             "fuel": 3,
             "people": 2,
             "value": 2,
-            "temp": 27.4,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -860,10 +774,9 @@
             "fuel": 2,
             "people": 1,
             "value": 3,
-            "temp": 31.8,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "X-ray & MRI suite",
@@ -871,10 +784,9 @@
             "fuel": 1,
             "people": 2,
             "value": 3,
-            "temp": 23.9,
             "total": 8,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Laboratory",
@@ -882,10 +794,9 @@
             "fuel": 3,
             "people": 2,
             "value": 2,
-            "temp": 26.5,
             "total": 9,
             "critical": true,
-            "recommendation": "Camera + heat sensor"
+            "recommendation": "Camera"
           },
           {
             "name": "Waiting area",
@@ -893,10 +804,9 @@
             "fuel": 1,
             "people": 3,
             "value": 1,
-            "temp": 27.2,
             "total": 6,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           },
           {
             "name": "Records room",
@@ -904,10 +814,9 @@
             "fuel": 3,
             "people": 1,
             "value": 2,
-            "temp": 27.0,
             "total": 7,
             "critical": false,
-            "recommendation": "Heat sensor only"
+            "recommendation": "Camera"
           }
         ],
         "hazards": [
@@ -1133,16 +1042,10 @@
   {
     "key": "prices",
     "payload": {
-      "camera_node": 1310,
-      "heat_sensor": 210,
-      "sensor_board": 490,
+      "camera": 1100,
       "guard_box": 800,
       "cables": 2000
     }
-  },
-  {
-    "key": "sensors_per_board",
-    "payload": 4
   },
   {
     "key": "alerts",
@@ -1152,130 +1055,95 @@
         "site_id": 1,
         "site": "Sunrise School",
         "zone": "Science lab & chemical store",
-        "detection": "camera_heat",
         "confidence": 0.91,
-        "temp": 61.4,
-        "temp_trend": "+9.8 °C / min",
         "severity": "High",
         "spreading": true,
         "status": "pending",
-        "seconds_left": 22,
         "detected": "17:42:05",
         "camera": "CAM-LAB-01",
-        "nearest_camera": null
-      },
-      {
-        "id": 102,
-        "site_id": 1,
-        "site": "Sunrise School",
-        "zone": "Classroom 3",
-        "detection": "heat_only",
-        "confidence": null,
-        "temp": 44.7,
-        "temp_trend": "+6.1 °C / min",
-        "severity": "Medium",
-        "spreading": false,
-        "status": "pending",
-        "seconds_left": 27,
-        "detected": "17:42:40",
-        "camera": null,
-        "nearest_camera": "CAM-STAIR-01 (main staircase)"
+        "nearest_camera": null,
+        "seconds_ago": 8
       },
       {
         "id": 103,
         "site_id": null,
         "site": "Bismillah Electronics",
         "zone": "Repair bench",
-        "detection": "camera_only",
         "confidence": 0.58,
-        "temp": 30.6,
-        "temp_trend": "stable",
         "severity": "Low",
         "spreading": false,
         "status": "pending",
-        "seconds_left": 30,
         "detected": "17:43:02",
         "camera": "CAM-BENCH-01",
-        "nearest_camera": null
+        "nearest_camera": null,
+        "seconds_ago": 0
       },
       {
         "id": 104,
         "site_id": 3,
         "site": "Karim General Store",
         "zone": "LPG cylinder / cooking area",
-        "detection": "camera_heat",
         "confidence": 0.86,
-        "temp": 72.5,
-        "temp_trend": "+7.2 °C / min",
         "severity": "High",
         "spreading": false,
         "status": "guard",
-        "seconds_left": 0,
         "guard_seconds_left": 41,
         "detected": "17:41:30",
         "camera": "CAM-LPG-01",
         "nearest_camera": null,
         "verdict_by": "Operator 1",
-        "verdict_at": "17:41:44"
+        "verdict_at": "17:41:44",
+        "seconds_ago": 30
       },
       {
         "id": 97,
         "site_id": 2,
         "site": "Karim Traders Godown",
         "zone": "Chemical storage zone",
-        "detection": "camera_heat",
         "confidence": 0.94,
-        "temp": 118.0,
-        "temp_trend": "+14 °C / min",
         "severity": "High",
         "spreading": true,
         "status": "escalated",
-        "seconds_left": 0,
         "detected": "17:36:12",
         "camera": "CAM-CHEM-01",
         "nearest_camera": null,
         "verdict_by": "Operator 2",
-        "verdict_at": "17:36:25"
+        "verdict_at": "17:36:25",
+        "seconds_ago": 30
       },
       {
         "id": 98,
         "site_id": 2,
         "site": "Karim Traders Godown",
         "zone": "Packing area",
-        "detection": "camera_only",
         "confidence": 0.47,
-        "temp": 29.8,
-        "temp_trend": "stable",
         "severity": "Low",
         "spreading": false,
         "status": "false_alarm",
-        "seconds_left": 0,
         "detected": "16:10:31",
         "camera": "CAM-PACK-01",
         "nearest_camera": null,
         "verdict_by": "Operator 1",
         "verdict_at": "16:10:43",
-        "note": "Sunlight on a red signboard"
+        "note": "Sunlight on a red signboard",
+        "seconds_ago": 30
       },
       {
         "id": 94,
         "site_id": null,
         "site": "Nur Grocery",
         "zone": "Cooking area",
-        "detection": "camera_heat",
         "confidence": 0.71,
-        "temp": 39.0,
-        "temp_trend": "+2.0 °C / min",
         "severity": "Low",
         "spreading": false,
         "status": "cancelled",
-        "seconds_left": 0,
         "detected": "15:02:10",
         "camera": "CAM-COOK-01",
         "nearest_camera": null,
         "verdict_by": "Operator 2",
         "verdict_at": "15:02:28",
-        "note": "Guard: cooking smoke, no fire"
+        "note": "Guard: cooking smoke, no fire",
+        "seconds_ago": 30
       }
     ]
   },
@@ -1444,7 +1312,7 @@
           [
             "17:36:12",
             "Detected",
-            "Camera + heat, AI confidence 0.94, 96 °C"
+            "AI camera, confidence 0.94"
           ],
           [
             "17:36:25",
@@ -1484,7 +1352,7 @@
           [
             "17:28:40",
             "Detected",
-            "Camera + heat, AI confidence 0.88"
+            "AI camera, confidence 0.88"
           ],
           [
             "17:28:58",
@@ -1514,7 +1382,7 @@
           [
             "09:12:03",
             "Detected",
-            "Camera + heat"
+            "AI camera"
           ],
           [
             "09:12:21",
@@ -1760,7 +1628,6 @@
     "payload": {
       "sites_live": 37,
       "cameras_online": "112 / 115",
-      "sensors_online": "268 / 270",
       "stations": 3,
       "alerts_30d": 412,
       "false_filtered": "86%",
@@ -1815,11 +1682,11 @@
     "payload": [
       {
         "title": "Detect",
-        "text": "AI watches the IP camera feed and a heat sensor; together they confirm a fire."
+        "text": "AI watches every camera feed and spots fire or smoke within seconds."
       },
       {
         "title": "Verify",
-        "text": "Our Safety Control Room operator checks the snapshot, live feed and temperature within 30 s."
+        "text": "Our Safety Control Room operator checks the snapshot and live feed, then confirms or dismisses it."
       },
       {
         "title": "Alert guard",
@@ -1839,13 +1706,13 @@
     "key": "hierarchy",
     "payload": [
       {
-        "who": "AI (camera + heat)",
-        "what": "Detects fire; sends snapshot and temperature to the control room",
+        "who": "AI (camera)",
+        "what": "Detects fire or smoke; sends the snapshot to the control room",
         "time": "Within 5 s"
       },
       {
         "who": "Safety Control Room",
-        "what": "Checks snapshot, feed and temperature; marks False alarm or Confirmed",
+        "what": "Checks snapshot and live feed; marks False alarm or Confirmed",
         "time": "30 s"
       },
       {
@@ -1884,7 +1751,7 @@
         "per": "/ month",
         "includes": [
           "1 site",
-          "2 cameras + heat sensors",
+          "2 AI cameras",
           "24/7 control-room verification"
         ],
         "featured": true
@@ -1895,7 +1762,7 @@
         "per": "/ month",
         "includes": [
           "3 sites",
-          "10 cameras + sensors",
+          "10 AI cameras",
           "Multi-site overview"
         ]
       },

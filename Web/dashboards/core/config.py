@@ -37,18 +37,13 @@ def setting(key, default=_REQUIRED):
 
 
 def critical_total():
-    """Zone risk score (ignition + fuel + people + value) from which a camera is added."""
+    """Zone risk score (ignition + fuel + people + value) from which a zone is high-risk."""
     return setting("critical_total", default=DEFAULT_CRITICAL_TOTAL)
 
 
 def prices():
-    """Hardware price book in taka, keyed by item (camera_node, heat_sensor, ...)."""
+    """Hardware price book in taka, keyed by item (camera, guard_box, cables)."""
     return setting("prices")
-
-
-def sensors_per_board():
-    """How many heat sensors share one ESP32 board."""
-    return setting("sensors_per_board")
 
 
 def zone_templates():

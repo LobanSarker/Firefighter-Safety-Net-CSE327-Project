@@ -10,11 +10,11 @@ uses the **same file names**, so you always know where to look.
 | Which URL runs which function                       | `urls.py` |
 | Sign-in, owner sign-up, creating accounts, roles    | `accounts/` |
 | Owner pages, the site planner, hazards, guard posts | `sites/` |
-| Cameras and heat sensors, maintenance, **hardware** | `devices/` |
+| Cameras, fire AI, maintenance, **hardware**         | `devices/` |
 | Control room decisions, guard countdowns            | `alerts/` |
 | Chat between a site and its fire station            | `chat/` |
 | Fire station dispatch board, incident log           | `incidents/` |
-| Live camera + sensor screens for each role          | `monitoring/` |
+| Live camera screens for each role                   | `monitoring/` |
 | Platform admin: verification requests, users        | `admin_panel/` |
 | Home page, language switch, offline worker          | `public/` |
 | The mobile app's sign-in, tokens and state reply    | `mobile/` |
@@ -36,7 +36,8 @@ uses the **same file names**, so you always know where to look.
 
 A few folders have one extra file with a clear name: `alerts/deadlines.py` (the 60-second
 guard countdown job), `alerts/middleware.py` (runs that job during requests),
-`devices/readings.py` (where hardware reports arrive), `admin_panel/documents.py` (the
+`devices/readings.py` (the camera heartbeat), `devices/frames.py` (camera picture uploads),
+`devices/fire_ai.py` (the fire and smoke AI), `admin_panel/documents.py` (the
 verification documents), and in `mobile/`: `middleware.py` (signs in requests that carry the
 app's token) and `throttle.py` (limits password guessing). `mobile/actions.py` saves sign-in
 tokens only; these are not business records, so they get no audit-log entry.
@@ -73,17 +74,21 @@ and `rules` never import `views` or `api`. `tests/test_architecture.py` checks t
    `get_managed_site_or_404`, `can_access_incident`, …).
 5. A rule with no database access (scores, thresholds, labels) → `<feature>/rules.py`.
 
-## Adding the hardware later (ESP32 + temperature sensor)
+## How the ESP32-CAM camera reports
 
-Everything the board sends goes through **one function**:
-`devices/readings.py → record_reading(device_identifier, temperature_c=..., at=...)`.
-It marks the device online, stores the temperature on its zone, and the monitoring
-screens show it at once (they already poll `monitoring/api.py`). The steps still to do
-are listed at the top of `devices/readings.py`:
+The camera is the only device that detects fire. Each zone of a new site gets one
+(`devices/actions.add_zone_devices`). The ESP32-CAM board (`Hardware/esp32cam/`) reports
+like this:
 
-1. a small endpoint in `devices/api.py` that the board posts to,
-2. a per-device secret token so only real boards can post,
-3. a rule in `devices/rules.py` (e.g. "above 60 °C") that creates an `Alert`,
-4. optionally a readings history table for charts.
-
-Nothing else in the site needs to change for the hardware to start reporting.
+1. It posts a JPEG about once a second to `/api/devices/<identifier>/frame/`
+   (`devices/api.upload_frame`), with its secret key in the `X-Device-Token` header.
+   Keys are listed in the `CAMERA_TOKENS` setting.
+2. `devices/frames.py` keeps only the newest picture, in a disk cache, not the database.
+3. At most every 30 seconds an upload also records a heartbeat through **one function**:
+   `devices/readings.py → record_reading(device_identifier, at=...)`. It marks the camera
+   online, updates its "last seen" time, and marks its zone reachable again.
+4. The fire AI (`devices/fire_ai.py`) checks the pictures for fire and smoke and opens an
+   alert for the duty operator (`alerts/actions.raise_camera_alert`).
+5. The monitoring screens poll `.../sites/<id>/device-status/` (`monitoring/api.py`,
+   `devices/queries.live_readings`), which returns `{"devices": [...]}` with each camera's
+   online / stale / offline status and last-seen time.

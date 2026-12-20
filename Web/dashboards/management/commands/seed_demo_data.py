@@ -25,18 +25,17 @@ from dashboards.models import (
     Zone,
 )
 from dashboards.core.roles import ROLE_NAMES
-from dashboards.sites.rules import is_critical_zone
 
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "demo_data.json"
 DISPLAY_DATASET_KEYS = {
-    "zone_templates", "critical_total", "prices", "sensors_per_board",
+    "zone_templates", "critical_total", "prices",
     "model_versions", "model_targets", "problem_stats", "steps", "hierarchy",
     "plans", "project_team",
 }
 RELATIONAL_DATASET_KEYS = {
     "sites", "zone_templates", "hazard_class_names", "critical_total", "prices",
-    "sensors_per_board", "alerts", "station", "incidents", "teams", "incident_log",
+    "alerts", "station", "incidents", "teams", "incident_log",
     "station_analytics", "pending_verifications", "roles", "users", "hazard_classes",
     "model_versions", "model_targets", "platform_analytics", "problem_stats", "steps",
     "hierarchy", "plans", "project_team",
@@ -136,41 +135,22 @@ class Command(BaseCommand):
                         "fuel": zone_data["fuel"],
                         "people": zone_data["people"],
                         "value": zone_data["value"],
-                        "temperature": zone_data.get("temp"),
                         "offline": zone_data.get("offline", False),
-                        "simulated": zone_data.get("simulated", False),
                     },
                 )
                 zone_by_source_site_and_name[(source["id"], zone.name)] = zone
+                # Every zone has a camera; its AI watches the zone for fire.
                 Device.objects.update_or_create(
-                    demo_key=f"heat:{source['id']}:{index}",
+                    demo_key=f"camera:{source['id']}:{index}",
                     defaults={
                         "site": site,
                         "zone": zone,
-                        "identifier": f"HS-{source['id']}-{index}",
-                        "kind": Device.Kind.HEAT_SENSOR,
+                        "identifier": f"CAM-{source['id']}-{index}",
+                        "kind": Device.Kind.CAMERA,
                         "online": not zone.offline,
                         "last_seen": now if not zone.offline else None,
                     },
                 )
-                if is_critical_zone(
-                    ignition=zone.ignition, fuel=zone.fuel, people=zone.people, value=zone.value,
-                    threshold=data["critical_total"],
-                ):
-                    Device.objects.update_or_create(
-                        demo_key=f"camera:{source['id']}:{index}",
-                        defaults={
-                            "site": site,
-                            "zone": zone,
-                            "identifier": f"CAM-{source['id']}-{index}",
-                            "kind": Device.Kind.CAMERA,
-                            "online": not zone.offline,
-                            "last_seen": now if not zone.offline else None,
-                        },
-                    )
-                else:
-                    # If a fixture edit lowers a zone's risk, remove its old seeded camera.
-                    Device.objects.filter(demo_key=f"camera:{source['id']}:{index}").delete()
             for index, hazard_data in enumerate(source["hazards"], start=1):
                 zone = zone_by_source_site_and_name.get((source["id"], hazard_data["zone"]))
                 Hazard.objects.update_or_create(
@@ -200,23 +180,18 @@ class Command(BaseCommand):
         alert_by_source_id = {}
         for source in data["alerts"]:
             site = site_by_source_id.get(source.get("site_id"))
-            seconds_left = source.get("seconds_left", 0)
-            detected_at = now - timedelta(seconds=max(0, 30 - seconds_left))
+            detected_at = now - timedelta(seconds=source.get("seconds_ago", 0))
             alert, _ = Alert.objects.update_or_create(
                 demo_key=f"alert:{source['id']}",
                 defaults={
                     "site": site,
                     "site_name": source["site"],
                     "zone_name": source["zone"],
-                    "detection": source["detection"],
                     "confidence": source.get("confidence"),
-                    "temperature": source.get("temp"),
-                    "temp_trend": source.get("temp_trend", ""),
                     "severity": source["severity"],
                     "spreading": source.get("spreading", False),
                     "status": source["status"],
                     "detected_at": detected_at,
-                    "verification_deadline": now + timedelta(seconds=seconds_left) if source["status"] == Alert.Status.PENDING else None,
                     "guard_deadline": now + timedelta(seconds=source.get("guard_seconds_left", 60)) if source["status"] == Alert.Status.GUARD else None,
                     "camera": source.get("camera") or "",
                     "nearest_camera": source.get("nearest_camera") or "",

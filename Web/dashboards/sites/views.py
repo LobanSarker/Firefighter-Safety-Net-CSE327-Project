@@ -49,7 +49,6 @@ def owner_add_site(request):
         "active": "owner_add",
         "templates": config.zone_templates(),
         "prices": config.prices(),
-        "sensors_per_board": config.sensors_per_board(),
         "critical_total": config.critical_total(),
     })
 
@@ -67,7 +66,6 @@ def owner_site_detail(request, site_id):
         "critical_total": config.critical_total(),
         "hazard_classes": queries.hazard_class_names(),
         "cameras": device_queries.site_cameras(site_id),
-        "heat_sensors": device_queries.site_heat_sensors(site_id),
         "devices": device_queries.site_devices(site_id),
         "maintenance_history": device_queries.maintenance_history(site_id),
         "guard_access": queries.guard_accounts(site_id),

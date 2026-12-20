@@ -2,8 +2,8 @@
 //
 // 1. GPS pin: click the map to drop a pin.
 // 2. Zones: add / remove rows, or load the starting list for the business type.
-// 3. Scoring: every change re-scores each zone with the critical-point rule (slide 14)
-//    and recomputes the placement plan and hardware cost (slide 18).
+// 3. Scoring: every change re-scores each zone with the risk rule (slide 14) and
+//    recomputes the plan and hardware cost (slide 18). Every zone gets an AI camera.
 // 4. Submit: send validated site/zone data to Django for transactional persistence.
 //
 // Uses t(), num() and showToast() from app.js.
@@ -11,14 +11,13 @@
 // Settings printed into the page by Django's json_script tag (values are stored in the database).
 const ZONE_TEMPLATES = JSON.parse(document.getElementById("zone-templates").textContent);
 const PRICES = JSON.parse(document.getElementById("prices").textContent);
-const SENSORS_PER_BOARD = JSON.parse(document.getElementById("sensors-per-board").textContent);
 const CRITICAL_TOTAL = JSON.parse(document.getElementById("critical-total").textContent);
 
 const rowsBody = document.getElementById("zone-rows");
 const rowTemplate = document.getElementById("zone-row-template");
 const FACTORS = ["ignition", "fuel", "people", "value"];
 
-// Same risk rule as sites/rules.py is_critical_zone(): total >= 9, or fuel and hazard at 3 -> camera + heat.
+// Same risk rule as sites/rules.py is_critical_zone(): total >= 9, or fuel and hazard at 3 -> high risk.
 function isCritical(scores) {
   const total = FACTORS.reduce((sum, f) => sum + scores[f], 0);
   return { total, critical: total >= CRITICAL_TOTAL || scores.fuel === 3 };
@@ -85,40 +84,34 @@ rowsBody.addEventListener("input", update);
 // 3. Scoring, placement plan and cost
 // ---------------------------------------------------------------------------
 function update() {
-  let cameras = 0;
+  let highRisk = 0;
   const rows = [...rowsBody.children];
 
-  // Score each row and update its Total and Placement cells.
+  // Score each row and update its Total and Risk cells.
   rows.forEach((row) => {
     const scores = {};
     FACTORS.forEach((f) => { scores[f] = Number(row.querySelector(`[data-field="${f}"]`).value); });
     const { total, critical } = isCritical(scores);
-    if (critical) cameras += 1;
+    if (critical) highRisk += 1;
 
     row.querySelector("[data-total]").textContent = num(total);
-    const placement = row.querySelector("[data-placement]");
-    placement.textContent = critical ? t("Camera + heat sensor") : t("Heat sensor only");
-    placement.className = "chip " + (critical ? "chip-fire" : "chip-teal");
+    const risk = row.querySelector("[data-placement]");
+    risk.textContent = critical ? t("High risk") : t("Normal");
+    risk.className = "chip " + (critical ? "chip-fire" : "chip-teal");
   });
 
+  // Every zone gets one AI camera.
   const zones = rows.length;
-  const heatOnly = zones - cameras;
   document.getElementById("no-zones").classList.toggle("hidden", zones > 0);
   document.getElementById("sum-zones").textContent = num(zones);
-  document.getElementById("sum-cameras").textContent = num(cameras);
-  document.getElementById("sum-heat").textContent = num(heatOnly);
+  document.getElementById("sum-cameras").textContent = num(zones);
+  document.getElementById("sum-high-risk").textContent = num(highRisk);
 
-  // Owners with their own IP cameras only need heat sensors in the critical zones too.
+  // Same line items as sites/rules.py hardware_estimate() / slide 18. Owners with their
+  // own IP cameras do not buy ours.
   const ownCameras = document.getElementById("s-cameras").value === "own";
-  const boards = Math.ceil((ownCameras ? zones : heatOnly) / SENSORS_PER_BOARD);
-
-  // Same line items as sites/rules.py hardware_estimate() / slide 18.
   const lines = zones === 0 ? [] : [
-    ownCameras
-      ? { label: t("Heat sensor for camera zones × {n}", { n: cameras }), cost: cameras * PRICES.heat_sensor }
-      : { label: t("Camera + heat node × {n}", { n: cameras }), cost: cameras * PRICES.camera_node },
-    { label: t("Heat sensor × {n}", { n: heatOnly }), cost: heatOnly * PRICES.heat_sensor },
-    { label: t("ESP32 board for sensors × {n}", { n: boards }), cost: boards * PRICES.sensor_board },
+    ...(ownCameras ? [] : [{ label: t("AI camera × {n}", { n: zones }), cost: zones * PRICES.camera }]),
     { label: t("Guard-post box"), cost: PRICES.guard_box, estimate: true },
     { label: t("Cables, power, mounting"), cost: PRICES.cables, estimate: true },
   ];
@@ -138,19 +131,6 @@ function update() {
   });
   const total = lines.reduce((sum, line) => sum + line.cost, 0);
   document.getElementById("cost-total").textContent = (zones ? "~" : "") + taka(total);
-
-  // Compare with putting a camera in every zone (the "43% less" point on slide 18).
-  const note = document.getElementById("saving-note");
-  if (!ownCameras && zones > 0 && heatOnly > 0) {
-    const everywhere = zones * PRICES.camera_node;
-    const ours = cameras * PRICES.camera_node + heatOnly * PRICES.heat_sensor
-      + Math.ceil(heatOnly / SENSORS_PER_BOARD) * PRICES.sensor_board;
-    const saved = Math.round((1 - ours / everywhere) * 100);
-    note.textContent = t("Cameras in all {zones} zones would cost {everywhere}; this plan's sensors cost {ours}, about {saved}% less.",
-      { zones, everywhere: taka(everywhere), ours: taka(ours), saved });
-  } else {
-    note.textContent = "";
-  }
 }
 
 document.getElementById("s-cameras").addEventListener("change", update);

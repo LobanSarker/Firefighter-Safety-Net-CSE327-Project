@@ -14,7 +14,7 @@ def school_hardware_cost():
     """
     threshold = config.critical_total()
     zones = [recommend(dict(zone), threshold) for zone in config.zone_templates().get(EXAMPLE_SITE_TYPE, [])]
-    return hardware_estimate(zones, config.prices(), config.sensors_per_board())["total"]
+    return hardware_estimate(zones, config.prices())["total"]
 
 
 def landing():

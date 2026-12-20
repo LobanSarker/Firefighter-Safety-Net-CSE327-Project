@@ -10,7 +10,6 @@ from django.utils import timezone
 from ..core.access import guarded_site_ids
 from ..core.display import display_name
 from ..models import Alert, AuditEvent
-from .rules import DETECTION_LABELS
 
 
 def _seconds_left(deadline, now):
@@ -24,16 +23,11 @@ def alert_card(alert, now):
         "site_id": alert.site_id,
         "site": alert.site_name,
         "zone": alert.zone_name,
-        "detection": alert.detection,
-        "detection_label": DETECTION_LABELS.get(alert.detection, "Unknown detection"),
         "confidence": alert.confidence,
-        "temp": alert.temperature,
-        "temp_trend": alert.temp_trend,
         "severity": alert.severity,
         "spreading": alert.spreading,
         "status": alert.status,
         "status_label": alert.get_status_display(),
-        "seconds_left": _seconds_left(alert.verification_deadline, now),
         "guard_seconds_left": _seconds_left(alert.guard_deadline, now),
         "detected": timezone.localtime(alert.detected_at).strftime("%H:%M:%S"),
         "detected_at": alert.detected_at,

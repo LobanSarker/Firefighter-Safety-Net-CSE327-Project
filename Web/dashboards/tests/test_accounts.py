@@ -239,17 +239,13 @@ class AccountCreationAndSignupTests(TestCase):
         })
         self.assertRedirects(response, reverse("dashboards:guard_dashboard"), fetch_redirect_response=False)
 
-    def test_owner_can_configure_camera_stream_and_view_database_sensor_readings(self):
+    def test_owner_can_configure_camera_stream_and_see_it_on_the_site_page(self):
         call_command("seed_demo_data", verbosity=0, force=True)
         zone = Zone.objects.create(
             site=self.site, name="Boiler room", ignition=3, fuel=2, people=1, value=2,
-            temperature=48.5,
         )
         camera = Device.objects.create(
             site=self.site, zone=zone, identifier="CAM-OWNER-1", kind=Device.Kind.CAMERA,
-        )
-        Device.objects.create(
-            site=self.site, zone=zone, identifier="HS-OWNER-1", kind=Device.Kind.HEAT_SENSOR,
         )
         self.client.force_login(self.owner)
         response = self.client.post(reverse("dashboards:configure_camera_stream", args=[self.site.pk]), {
@@ -269,5 +265,5 @@ class AccountCreationAndSignupTests(TestCase):
         page = self.client.get(reverse("dashboards:owner_site_detail", args=[self.site.pk]))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "https://camera.example.test/live.mjpg")
-        self.assertContains(page, "48.5")
-        self.assertContains(page, "latest readings saved in the database")
+        self.assertContains(page, "Boiler room")
+        self.assertNotContains(page, "°C")  # no temperatures anywhere: the camera AI detects fire

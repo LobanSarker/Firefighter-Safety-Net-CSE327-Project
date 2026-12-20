@@ -2,14 +2,14 @@
 {% load static %}
 {% comment %} Register a new site (FR1) and plan where cameras go (critical-point framework, slide 14).
    The owner fills in the site details, lists the zones and rates each one 1-3 on four
-   factors. js/add_site.js scores every zone live, recommends camera + heat or heat only,
-   and works out the hardware cost the same way as slide 18. Submission saves site, zones,
+   factors. js/add_site.js scores every zone live, marks the high-risk ones (every zone
+   gets an AI camera) and works out the hardware cost the same way as slide 18. Submission saves site, zones,
    devices, verification request, and audit event to the configured database.
 {% endcomment %}
 {% block title %}{% t "Add a site" %} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t "Owner / manager" %}{% endblock %}
 {% block heading %}{% t "Add a site" %}{% endblock %}
-{% block subheading %}{% t "Register your premises and plan where cameras and heat sensors go." %}{% endblock %}
+{% block subheading %}{% t "Register your premises and rate the risk in each zone." %}{% endblock %}
 {% block header_actions %}
   <a href="{% url 'dashboards:owner_sites' %}" class="btn btn-ghost btn-sm">← {% t "All sites" %}</a>
 {% endblock %}
@@ -58,8 +58,8 @@
           <div>
             <label class="field-label" for="s-cameras">{% t "Cameras" %}</label>
             <select id="s-cameras" name="camera_setup" class="field">
-              <option value="kit">{% t "Buy our camera + heat-sensor kit" %}</option>
-              <option value="own">{% t "I already have IP cameras (heat sensors only)" %}</option>
+              <option value="kit">{% t "Buy our AI camera kit" %}</option>
+              <option value="own">{% t "I already have IP cameras" %}</option>
             </select>
           </div>
         </div>
@@ -78,7 +78,7 @@
           <span class="step-number">{% num 2 %}</span>
           <div>
             <h2 class="card-title">{% t "Map and rate the zones" %}</h2>
-            <p class="card-subtitle">{% t "Rate each factor 1 (low) to 3 (high). A total of 9+ or fuel and hazard = 3 gets a camera + heat sensor." %}</p>
+            <p class="card-subtitle">{% t "Rate each factor 1 (low) to 3 (high). A total of 9+ or fuel and hazard = 3 marks a high-risk zone. Every zone gets an AI camera." %}</p>
           </div>
         </div>
         <div class="flex gap-2">
@@ -96,7 +96,7 @@
               <th class="!text-center" title="{% t 'How many people, how hard to get them out' %}">{% t "People" %}</th>
               <th class="!text-center" title="{% t 'Stock value, blocks exits, spreads fast' %}">{% t "Value & spread" %}</th>
               <th class="!text-center">{% t "Total" %}</th>
-              <th>{% t "Placement" %}</th>
+              <th>{% t "Risk" %}</th>
               <th><span class="sr-only">{% t "Remove" %}</span></th>
             </tr>
           </thead>
@@ -114,12 +114,12 @@
   {# ---------- Summary (sticks to the top while scrolling on wide screens) ---------- #}
   <aside class="space-y-4 xl:sticky xl:top-24 self-start min-w-0">
     <section class="card">
-      <div class="card-header"><h2 class="card-title">{% t "Placement plan" %}</h2><span class="chip chip-gray">{% t "Live" %}</span></div>
+      <div class="card-header"><h2 class="card-title">{% t "Camera plan" %}</h2><span class="chip chip-gray">{% t "Live" %}</span></div>
       <div class="p-5 space-y-4">
         <div class="grid grid-cols-3 gap-2 text-sm">
           <div class="stat"><span>{% t "Zones" %}</span><b id="sum-zones">{% num 0 %}</b></div>
           <div class="stat"><span>{% t "Cameras" %}</span><b id="sum-cameras">{% num 0 %}</b></div>
-          <div class="stat"><span>{% t "Heat only" %}</span><b id="sum-heat">{% num 0 %}</b></div>
+          <div class="stat"><span>{% t "High risk" %}</span><b id="sum-high-risk">{% num 0 %}</b></div>
         </div>
         <table class="w-full text-sm">
           <tbody id="cost-rows" class="divide-y divide-line"></tbody>
@@ -130,7 +130,6 @@
             </tr>
           </tfoot>
         </table>
-        <p class="text-xs text-teal font-medium" id="saving-note"></p>
         <p class="text-xs text-muted">{% t "Prices: BDTronics, TechShopBD (Oct 2026); ~ = estimate. Plans start at Tk 499 / month." %}</p>
         <button type="submit" class="btn btn-fire btn-lg w-full">{% t "Submit for verification" %}</button>
         <p class="text-xs text-muted text-center">{% t "Our admin team checks every new site before it goes live." %}</p>
@@ -156,7 +155,6 @@
 {# Settings for js/add_site.js: zone templates, prices and the scoring rule. #}
 {{ templates|json_script:"zone-templates" }}
 {{ prices|json_script:"prices" }}
-{{ sensors_per_board|json_script:"sensors-per-board" }}
 {{ critical_total|json_script:"critical-total" }}
 {% endblock %}
 

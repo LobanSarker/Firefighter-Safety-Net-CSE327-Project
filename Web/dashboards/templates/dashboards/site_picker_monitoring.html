@@ -1,13 +1,13 @@
 {% extends "dashboards/base.html" %}
 {% comment %}
-  "Pick a site, then watch its cameras and heat sensors." Shared by three roles:
+  "Pick a site, then watch its cameras." Shared by three roles:
     - Firefighter:    approved owner sites in the station's response area (views.firefighter_monitoring)
     - Duty operator and Station officer: every approved owner site
       (views.operator_monitoring, views.officer_monitoring)
   Security guards use guard_monitoring.html instead, which shows only their assigned sites.
   The view passes:
     kicker, subheading, empty_message  - role-specific wording
-    sensor_api                         - URL name of the role's live sensor-reading API
+    status_api                         - URL name of the role's camera-status API
     monitoring_sites, selected_monitoring
   All of them can use the page at any time, including while incidents are active.
 {% endcomment %}
@@ -31,12 +31,12 @@
           {% endfor %}
         </select>
       </div>
-      <button type="submit" class="btn btn-fire">{% t "View cameras and sensors" %}</button>
+      <button type="submit" class="btn btn-fire">{% t "View cameras" %}</button>
     </form>
 
     {% if selected_monitoring %}
-      {# Live panel for the chosen site; heat readings refresh through the role's sensor API. #}
-      {% url sensor_api selected_monitoring.site.id as sensor_poll_url %}
+      {# Live panel for the chosen site; camera status refreshes through the role's status API. #}
+      {% url status_api selected_monitoring.site.id as status_poll_url %}
       <section class="card overflow-hidden">
         <div class="card-header">
           <div>
@@ -52,10 +52,10 @@
             <span class="chip chip-amber chip-dot">{% t selected_monitoring.site.get_status_display %}</span>
           {% endif %}
         </div>
-        {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=selected_monitoring.cameras monitor_heat_sensors=selected_monitoring.heat_sensors sensor_poll_url=sensor_poll_url %}
+        {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=selected_monitoring.cameras status_poll_url=status_poll_url %}
       </section>
     {% else %}
-      <div class="card p-6 text-center text-sm text-muted">{% t "Choose a location to view its camera feeds and heat sensors." %}</div>
+      <div class="card p-6 text-center text-sm text-muted">{% t "Choose a location to view its camera feeds." %}</div>
     {% endif %}
   {% else %}
     <div class="card p-6 text-center text-sm text-muted">{% t empty_message %}</div>

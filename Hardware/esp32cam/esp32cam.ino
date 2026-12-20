@@ -14,10 +14,7 @@
 //      network (step 1) and restarts.
 // If Wi-Fi is lost for a minute, the camera restarts and goes through the list again.
 //
-// Temperature (optional): a DS18B20 sensor wired to the board (DATA on IO13, see README)
-// is read every 2 seconds and its temperature is sent with each picture. The website
-// saves it on the heat sensor in the camera's zone (CAM-2-1 -> HS-2-1). Without a sensor
-// the camera simply sends pictures only.
+// The website's AI looks for fire and smoke in the pictures; the camera only sends them.
 //
 // Setup: copy secrets.example.h to secrets.h and fill it in (secrets.h is not in git).
 // Serial Monitor at 115200 baud shows what the camera is doing.
@@ -26,8 +23,6 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <WiFiManager.h>  // library "WiFiManager" by tzapu
-#include <OneWire.h>            // library "OneWire"
-#include <DallasTemperature.h>  // library "DallasTemperature" (the DS18B20 sensor)
 #include "esp_camera.h"
 #include "secrets.h"
 
@@ -38,9 +33,6 @@ const unsigned long SECRETS_WIFI_WAIT_MS = 15000;  // step 2 above, per network
 const unsigned long SETUP_HOTSPOT_SECONDS = 180; // step 3: restart if nobody sets it up
 const char *SETUP_HOTSPOT_NAME = "FireNet-Camera";
 const int FLASH_LED_PIN = 4;  // the bright white LED; kept off
-const int TEMP_SENSOR_PIN = 13;                  // DS18B20 DATA wire (yellow)
-const unsigned long TEMP_READ_EVERY_MS = 2000;   // one temperature reading every 2 seconds
-const unsigned long TEMP_CONVERSION_MS = 800;    // the sensor needs 750 ms to measure
 
 // ---------- AI Thinker ESP32-CAM camera pins ----------
 #define PWDN_GPIO_NUM 32
@@ -66,43 +58,6 @@ String uploadUrl;
 unsigned long lastUpload = 0;
 unsigned long wifiLostSince = 0;
 unsigned long sent = 0, failed = 0;
-
-// ---------- DS18B20 temperature sensor ----------
-OneWire oneWire(TEMP_SENSOR_PIN);
-DallasTemperature tempSensor(&oneWire);
-float latestTempC = NAN;            // NAN = no sensor reading (nothing is sent then)
-bool measuring = false;             // true while the sensor is measuring
-unsigned long measureStartedAt = 0;
-unsigned long lastTempRead = 0;
-bool sensorWasMissing = false;      // to print "not found" only once, not every 2 seconds
-
-// Reads the sensor without stopping the pictures: ask it to measure, come back 800 ms
-// later for the result. Called from loop().
-void updateTemperature() {
-  if (!measuring) {
-    if (millis() - lastTempRead < TEMP_READ_EVERY_MS) return;
-    tempSensor.requestTemperatures();  // returns at once (setWaitForConversion(false))
-    measuring = true;
-    measureStartedAt = millis();
-    return;
-  }
-  if (millis() - measureStartedAt < TEMP_CONVERSION_MS) return;
-  measuring = false;
-  lastTempRead = millis();
-
-  float reading = tempSensor.getTempCByIndex(0);  // looks for the sensor again each time,
-                                                  // so it can be plugged in later
-  if (reading == DEVICE_DISCONNECTED_C) {
-    latestTempC = NAN;
-    if (!sensorWasMissing) Serial.println("Temperature sensor not found on IO13 (check the wiring and the 4.7k resistor)");
-    sensorWasMissing = true;
-    return;
-  }
-  if (reading == 85.0) return;  // the value a DS18B20 shows before its first measurement
-  if (isnan(latestTempC) || sensorWasMissing) Serial.printf("Temperature sensor found: %.1f C\n", reading);
-  sensorWasMissing = false;
-  latestTempC = reading;
-}
 
 bool startCamera() {
   camera_config_t config = {};
@@ -278,7 +233,6 @@ void uploadPicture() {
   http.begin(tlsClient, uploadUrl);  // keeps the HTTPS connection open between pictures
   http.addHeader("Content-Type", "image/jpeg");
   http.addHeader("X-Device-Token", CAMERA_KEY);
-  if (!isnan(latestTempC)) http.addHeader("X-Temperature-C", String(latestTempC, 2));
   int status = http.POST(picture->buf, picture->len);
   size_t bytes = picture->len;
   esp_camera_fb_return(picture);
@@ -286,8 +240,7 @@ void uploadPicture() {
   if (status == 204) {
     sent++;
     if (sent == 1 || sent % 30 == 0) {
-      if (isnan(latestTempC)) Serial.printf("Sent %lu pictures (last: %u bytes, no temperature)\n", sent, bytes);
-      else Serial.printf("Sent %lu pictures (last: %u bytes, %.1f C)\n", sent, bytes, latestTempC);
+      Serial.printf("Sent %lu pictures (last: %u bytes)\n", sent, bytes);
     }
   } else {
     failed++;
@@ -303,13 +256,6 @@ void setup() {
   Serial.println("\nFirefighter Safety Net camera " CAMERA_ID);
   pinMode(FLASH_LED_PIN, OUTPUT);
   digitalWrite(FLASH_LED_PIN, LOW);
-
-  // The ESP32's own weak pull-up on the DATA line. The 4.7k resistor is still the
-  // reliable way; this only helps short wires work without it.
-  pinMode(TEMP_SENSOR_PIN, INPUT_PULLUP);
-  tempSensor.begin();
-  tempSensor.setWaitForConversion(false);  // don't pause the pictures while it measures
-  Serial.printf("Temperature sensors found on IO%d: %d\n", TEMP_SENSOR_PIN, tempSensor.getDeviceCount());
 
   if (!startCamera()) {
     delay(5000);
@@ -341,7 +287,6 @@ void loop() {
   }
   wifiLostSince = 0;
 
-  updateTemperature();
   if (millis() - lastUpload >= UPLOAD_EVERY_MS) {
     lastUpload = millis();
     uploadPicture();

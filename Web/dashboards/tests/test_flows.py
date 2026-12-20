@@ -69,14 +69,13 @@ class FlowFixture(TestCase):
             lat=23.721, lng=90.391, guard_post="Gate", verification_status=Site.VerificationStatus.APPROVED,
         )
         SiteMembership.objects.create(site=self.site, user=self.guard, role=SiteMembership.Role.GUARD)
-        self.zone = Zone.objects.create(site=self.site, name="Boiler", ignition=3, fuel=3, people=2, value=2, temperature=41.0)
-        self.camera = Device.objects.create(site=self.site, zone=self.zone, identifier="CAM-T-1", kind=Device.Kind.CAMERA)
-        self.sensor = Device.objects.create(
-            site=self.site, zone=self.zone, identifier="HS-T-1", kind=Device.Kind.HEAT_SENSOR, last_seen=timezone.now(),
+        self.zone = Zone.objects.create(site=self.site, name="Boiler", ignition=3, fuel=3, people=2, value=2)
+        self.camera = Device.objects.create(
+            site=self.site, zone=self.zone, identifier="CAM-T-1", kind=Device.Kind.CAMERA, last_seen=timezone.now(),
         )
         self.hazard_class = HazardClass.objects.create(name="Flammable gas", examples="LPG")
         self.alert = Alert.objects.create(
-            site=self.site, site_name=self.site.name, zone_name=self.zone.name, detection="camera_heat",
+            site=self.site, site_name=self.site.name, zone_name=self.zone.name, camera="CAM-T-1",
             severity="High", status=Alert.Status.PENDING,
         )
 
@@ -140,7 +139,7 @@ class AlertFlowTests(FlowFixture):
         post_json(self.client, reverse("dashboards:api_alert_action", args=[self.alert.pk]), {"action": "confirm"})
         other_site = Site.objects.create(name="Elsewhere", site_type="Shop", address="Dhaka", lat=23.7, lng=90.4)
         other_alert = Alert.objects.create(
-            site=other_site, site_name=other_site.name, zone_name="Front", detection="heat_only",
+            site=other_site, site_name=other_site.name, zone_name="Front",
             severity="Low", status=Alert.Status.GUARD,
         )
 
@@ -175,8 +174,9 @@ class AlertFlowTests(FlowFixture):
         self.assertIn("error", response.json())
 
     def test_deadline_command_reports_processed_alerts(self):
-        self.alert.verification_deadline = timezone.now() - timedelta(seconds=1)
-        self.alert.save(update_fields=["verification_deadline"])
+        self.alert.status = Alert.Status.GUARD
+        self.alert.guard_deadline = timezone.now() - timedelta(seconds=1)
+        self.alert.save(update_fields=["status", "guard_deadline"])
         output = StringIO()
         call_command("process_alert_deadlines", stdout=output)
         self.assertIn("Processed 1 expired alert(s).", output.getvalue())
@@ -291,27 +291,25 @@ class OwnerSiteFlowTests(FlowFixture):
     def test_owner_can_log_maintenance_for_own_devices_only(self):
         url = reverse("dashboards:log_device_maintenance", args=[self.site.pk])
         self.client.force_login(self.other_owner)
-        self.assertEqual(self.client.post(url, {"device": self.sensor.pk, "kind": "inspection"}).status_code, 404)
+        self.assertEqual(self.client.post(url, {"device": self.camera.pk, "kind": "inspection"}).status_code, 404)
 
         self.client.force_login(self.owner)
-        response = self.client.post(url, {"device": self.sensor.pk, "kind": "repair", "notes": " Replaced probe "})
+        response = self.client.post(url, {"device": self.camera.pk, "kind": "repair", "notes": " Cleaned lens "})
         self.assertRedirects(response, reverse("dashboards:owner_site_detail", args=[self.site.pk]), fetch_redirect_response=False)
-        record = DeviceMaintenance.objects.get(device=self.sensor)
-        self.assertEqual((record.kind, record.notes, record.performed_by), ("repair", "Replaced probe", self.owner))
+        record = DeviceMaintenance.objects.get(device=self.camera)
+        self.assertEqual((record.kind, record.notes, record.performed_by), ("repair", "Cleaned lens", self.owner))
         self.assertTrue(AuditEvent.objects.filter(action="device_maintenance_logged", site=self.site).exists())
 
-    def test_owner_sensor_api_is_scoped_to_managed_sites(self):
-        url = reverse("dashboards:api_site_sensor_readings", args=[self.site.pk])
+    def test_owner_camera_status_api_is_scoped_to_managed_sites(self):
+        url = reverse("dashboards:api_site_device_status", args=[self.site.pk])
         self.client.force_login(self.other_owner)
         self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(self.owner)
         data = self.client.get(url).json()
-        self.assertEqual([row["id"] for row in data["sensors"]], [self.sensor.pk])
-        self.assertEqual(data["sensors"][0]["temperature"], 41.0)
-        self.assertEqual(data["sensors"][0]["health"], "online")
-        self.assertEqual({row["id"] for row in data["devices"]}, {self.camera.pk, self.sensor.pk})
+        self.assertEqual([(row["id"], row["health"]) for row in data["devices"]], [(self.camera.pk, "online")])
+        self.assertNotIn("sensors", data)
 
-    def test_new_site_gets_cameras_only_for_critical_zones(self):
+    def test_new_site_gets_a_camera_in_every_zone(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse("dashboards:api_create_site"), {
             "name": "Two Zone Site", "site_type": "Warehouse", "camera_setup": "kit", "address": "Dhaka",
@@ -323,8 +321,11 @@ class OwnerSiteFlowTests(FlowFixture):
         })
         self.assertEqual(response.status_code, 201, response.content)
         site = Site.objects.get(name="Two Zone Site")
-        self.assertEqual(site.devices.filter(kind=Device.Kind.HEAT_SENSOR).count(), 2)
-        self.assertEqual(list(site.devices.filter(kind=Device.Kind.CAMERA).values_list("zone__name", flat=True)), ["Fuel room"])
+        self.assertEqual(
+            sorted(site.devices.filter(kind=Device.Kind.CAMERA).values_list("zone__name", flat=True)),
+            ["Fuel room", "Store"],
+        )
+        self.assertEqual(site.devices.count(), 2)  # cameras only, no other sensors
         self.assertIn("2 zones", site.verification_requests.get().detail)
 
 
@@ -373,6 +374,6 @@ class FirefighterMonitoringTests(FlowFixture):
         names = [entry["site"].name for entry in page.context["monitoring_sites"]]
         self.assertEqual(names, ["Riverside Plant"])
         self.assertEqual(page.context["selected_monitoring"]["site"], self.site)
-        near = self.client.get(reverse("dashboards:api_firefighter_sensor_readings", args=[self.site.pk]))
-        far = self.client.get(reverse("dashboards:api_firefighter_sensor_readings", args=[far_site.pk]))
+        near = self.client.get(reverse("dashboards:api_firefighter_device_status", args=[self.site.pk]))
+        far = self.client.get(reverse("dashboards:api_firefighter_device_status", args=[far_site.pk]))
         self.assertEqual((near.status_code, far.status_code), (200, 404))

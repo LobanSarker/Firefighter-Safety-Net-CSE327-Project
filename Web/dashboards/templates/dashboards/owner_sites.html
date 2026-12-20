@@ -19,10 +19,9 @@
       </div>
       <span class="chip {% if s.status == 'normal' %}chip-teal{% elif s.status == 'review' %}chip-amber{% else %}chip-fire{% endif %}">{% t s.status_label %}</span>
     </div>
-    <div class="grid grid-cols-3 gap-3 mt-5 text-sm">
+    <div class="grid grid-cols-2 gap-3 mt-5 text-sm">
       <div class="stat"><span>{% t "Zones" %}</span><b>{% num s.zones|length %}</b></div>
       <div class="stat"><span>{% t "Cameras" %}</span><b>{% num s.camera_count %}</b></div>
-      <div class="stat"><span>{% t "Heat sensors" %}</span><b>{% num s.sensor_count %}</b></div>
     </div>
     <p class="text-sm mt-4"><b>{% num s.hazards|length %}</b> {% t "hazardous materials recorded" %} · {% t "guard post:" %} {{ s.guard_post }}</p>
     {% if s.offline_count or s.hazards_overdue %}

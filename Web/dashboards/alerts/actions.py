@@ -16,8 +16,7 @@ from ..incidents.actions import open_incident_for_alert
 from ..models import Alert, Device, Incident
 from ..sites.actions import refresh_site_status
 from .rules import (
-    ACTIONS, AI_OPEN_STATUSES, AI_OPERATOR_WINDOW, AI_REPEAT_AFTER, GUARD_COUNTDOWN, MAX_NOTE_LENGTH,
-    action_label, ai_detection_kind, ai_severity,
+    ACTIONS, AI_OPEN_STATUSES, AI_REPEAT_AFTER, GUARD_COUNTDOWN, MAX_NOTE_LENGTH, action_label, ai_severity,
 )
 
 
@@ -42,8 +41,7 @@ def apply_alert_action(alert_id, action, actor, note=""):
         raise ValidationError(f"Cannot {action.replace('_', ' ')} an alert in state '{old_status}'.")
 
     alert.status = rule.to_status
-    # Deadlines only make sense while their status lasts.
-    alert.verification_deadline = None
+    # The guard's deadline only makes sense while the guard countdown lasts.
     alert.guard_deadline = None
     if action == "confirm":
         alert.guard_deadline = timezone.now() + GUARD_COUNTDOWN
@@ -72,7 +70,7 @@ def apply_alert_action(alert_id, action, actor, note=""):
 def raise_camera_alert(device_identifier, *, fire_confidence, smoke_confidence, summary, now=None):
     """Open a new alert because the AI saw fire or smoke on a camera (devices/fire_ai.py).
 
-    The alert starts as PENDING for the duty operator, like every other detection, so a
+    The alert starts as PENDING and waits for the duty operator (there is no timer), so a
     person checks the live picture before anyone is dispatched. Returns the new Alert, or
     None when this camera already has an open alert or had one in the last few minutes.
     """
@@ -85,19 +83,14 @@ def raise_camera_alert(device_identifier, *, fire_confidence, smoke_confidence, 
         return None
 
     site, zone = device.site, device.zone
-    temperature = zone.temperature if zone else None
-    kind = ai_detection_kind(temperature)
     alert = Alert.objects.create(
         site=site,
         site_name=site.name,
         zone_name=zone.name if zone else "Unassigned zone",
-        detection=kind,
         confidence=round(max(fire_confidence, smoke_confidence), 2),
-        temperature=temperature,
         severity=ai_severity(fire_confidence, smoke_confidence),
         status=Alert.Status.PENDING,
         detected_at=now,
-        verification_deadline=now + AI_OPERATOR_WINDOW if kind == "camera_heat" else None,
         camera=device.identifier,
         note=summary[:MAX_NOTE_LENGTH],
     )

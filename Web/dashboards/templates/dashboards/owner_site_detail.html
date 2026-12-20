@@ -2,7 +2,7 @@
 {% load humanize %}
 {% comment %} One site, as the owner sees it:
    1. any verified alert, with snapshot and the Emergency escalate button
-   2. zones with the critical-point score, placement and live temperature (slides 14-17)
+   2. zones with their risk score; every zone has an AI camera (slides 14-17)
    3. the hazard profile sent to firefighters (user story 2, slide 23)
    4. site details and the hardware estimate (slide 18)
 {% endcomment %}
@@ -23,14 +23,14 @@
   {% endfor %}
   <p id="action-feedback" class="text-sm text-teal font-semibold hidden"></p>
 
-  {# ---------- 2. Zones and sensor placement ---------- #}
+  {# ---------- 2. Zones and their risk score ---------- #}
   <section class="card overflow-hidden">
     <div class="card-header">
       <div>
-        <h2 class="card-title">{% t "Zones and sensor placement" %}</h2>
-        <p class="card-subtitle">{% t "Each factor is rated 1 (low) to 3 (high). A total of {n}+ or fuel and hazard = 3 means a camera + heat sensor." n=critical_total %}</p>
+        <h2 class="card-title">{% t "Zones and risk" %}</h2>
+        <p class="card-subtitle">{% t "Each factor is rated 1 (low) to 3 (high). A total of {n}+ or fuel and hazard = 3 marks a high-risk zone. Every zone has an AI camera." n=critical_total %}</p>
       </div>
-      <span class="text-sm"><b>{% num site.camera_count %}</b> {% t "cameras" %} · <b>{% num site.sensor_count %}</b> {% t "heat sensors" %}</span>
+      <span class="text-sm"><b>{% num site.camera_count %}</b> {% t "cameras" %}</span>
     </div>
     <div class="overflow-x-auto">
       <table class="data-table is-dark">
@@ -38,24 +38,24 @@
           <tr>
             <th>{% t "Zone" %}</th><th class="!text-center">{% t "Ignition" %}</th><th class="!text-center">{% t "Fuel & hazard" %}</th>
             <th class="!text-center">{% t "People" %}</th><th class="!text-center">{% t "Value & spread" %}</th><th class="!text-center">{% t "Total" %}</th>
-            <th>{% t "Placement" %}</th><th class="!text-right">{% t "Now" %}</th>
+            <th>{% t "Risk" %}</th><th class="!text-right">{% t "Now" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for z in site.zones %}
           <tr class="{% if z.critical %}is-critical{% endif %}">
-            <td class="font-semibold">{{ z.name }}{% if z.simulated %} <span class="chip chip-gray ml-1">{% t "simulated" %}</span>{% endif %}</td>
+            <td class="font-semibold">{{ z.name }}</td>
             <td class="text-center tabular-nums">{% num z.ignition %}</td>
             <td class="text-center tabular-nums">{% num z.fuel %}</td>
             <td class="text-center tabular-nums">{% num z.people %}</td>
             <td class="text-center tabular-nums">{% num z.value %}</td>
             <td class="text-center tabular-nums font-bold">{% num z.total %}</td>
-            <td><span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{% t z.recommendation %}</span></td>
-            {# Temperature right now; an offline device is flagged instead (risk table, slide 8). #}
+            <td><span class="chip {% if z.critical %}chip-fire{% else %}chip-teal{% endif %}">{% if z.critical %}{% t "High risk" %}{% else %}{% t "Normal" %}{% endif %}</span></td>
+            {# Is the zone's camera reachable right now? (risk table, slide 8) #}
             {% if z.offline %}
               <td class="text-right"><span class="chip chip-amber">{% t "Offline" %}</span></td>
             {% else %}
-              <td class="text-right tabular-nums whitespace-nowrap {% if z.temp >= 40 %}text-fire font-bold{% endif %}">{% num z.temp %} °C</td>
+              <td class="text-right"><span class="chip chip-teal">{% t "Online" %}</span></td>
             {% endif %}
           </tr>
           {% endfor %}
@@ -64,16 +64,16 @@
     </div>
   </section>
 
-  {# ---------- 3. Camera streams and stored heat-sensor readings ---------- #}
+  {# ---------- 3. Camera streams ---------- #}
   <section class="card overflow-hidden">
     <div class="card-header">
       <div>
-        <h2 class="card-title">{% t "Camera and heat monitoring" %}</h2>
-        <p class="card-subtitle">{% t "Video plays only when a browser-compatible camera stream is configured. Heat values are the latest readings saved in the database." %}</p>
+        <h2 class="card-title">{% t "Camera monitoring" %}</h2>
+        <p class="card-subtitle">{% t "Video plays only when a browser-compatible camera stream is configured." %}</p>
       </div>
     </div>
-    {% url 'dashboards:api_site_sensor_readings' site.id as sensor_poll_url %}
-    {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=cameras monitor_heat_sensors=heat_sensors sensor_poll_url=sensor_poll_url %}
+    {% url 'dashboards:api_site_device_status' site.id as status_poll_url %}
+    {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=cameras status_poll_url=status_poll_url %}
 
     {% if cameras %}
     <details class="border-t border-line">
@@ -186,7 +186,7 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">{% t "Hardware estimate" %}</h2>
-          <p class="card-subtitle">{% t "Cameras only at critical points, cheap heat sensors elsewhere. ~ marks an estimate." %}</p>
+          <p class="card-subtitle">{% t "One AI camera per zone. ~ marks an estimate." %}</p>
         </div>
       </div>
       <table class="data-table">

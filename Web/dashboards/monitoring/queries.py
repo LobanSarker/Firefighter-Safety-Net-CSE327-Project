@@ -1,6 +1,6 @@
-"""Which sites each role may watch, with their cameras and heat sensors. Never changes data.
+"""Which sites each role may watch, with their cameras. Never changes data.
 
-Each entry in a returned list is {"site": Site, "cameras": [...], "heat_sensors": [...]}
+Each entry in a returned list is {"site": Site, "cameras": [...]}
 (plus "owner_name" for the operator/officer list).
 """
 from django.db.models import Prefetch
@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from ..core.access import guarded_site_ids
 from ..core.display import display_name
 from ..core.geo import nearest_station
-from ..devices.queries import split_by_kind, with_health
+from ..devices.queries import cameras_only, with_health
 from ..models import Device, FireStation, Site, StationMembership
 
 
@@ -19,8 +19,8 @@ def _with_devices(sites):
 
 
 def _entry(site, **extra):
-    cameras, heat_sensors = split_by_kind(with_health(list(site.devices.all())))
-    return {"site": site, "cameras": cameras, "heat_sensors": heat_sensors, **extra}
+    cameras = cameras_only(with_health(list(site.devices.all())))
+    return {"site": site, "cameras": cameras, **extra}
 
 
 def _approved_sites():

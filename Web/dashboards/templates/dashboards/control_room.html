@@ -27,7 +27,7 @@
   <section class="xl:col-span-2 space-y-3">
     <div class="flex items-center justify-between">
       <h2 class="font-bold">{% t "Waiting for a verdict" %} <span class="text-muted font-normal">({% num open_alerts|length %})</span></h2>
-      <span class="text-xs text-muted">{% t "Verify each alert within 30 s" %}</span>
+      <span class="text-xs text-muted">{% t "Alerts wait here until you decide" %}</span>
     </div>
 
     {% for a in open_alerts %}
@@ -38,12 +38,10 @@
           <p class="text-xs text-muted truncate">{{ a.site }} · {% num a.detected %}</p>
           <p class="font-bold">{{ a.zone }}</p>
         </div>
-        <span class="countdown text-sm font-bold tabular-nums {% if a.seconds_left <= 10 %}text-fire{% else %}text-ink{% endif %}"
-              data-seconds="{{ a.seconds_left }}" data-expired="{% t 'deadline passed' %}">{% num a.seconds_left %}{% t "s" %}</span>
       </div>
       <div class="flex flex-wrap gap-2 mt-3 text-xs">
-        <span class="chip {% if a.detection == 'camera_heat' %}chip-fire{% elif a.detection == 'heat_only' %}chip-amber{% else %}chip-gray{% endif %}">{% t a.detection_label %}</span>
-        <span class="chip chip-gray">{% num a.temp %} °C</span>
+        {% if a.camera %}<span class="chip chip-gray">{{ a.camera }}</span>{% endif %}
+        {% if a.confidence != None %}<span class="chip chip-fire">{% t "AI confidence" %}: {% num a.confidence|floatformat:2 %}</span>{% endif %}
         <span class="chip {% if a.severity == 'High' %}chip-fire{% elif a.severity == 'Medium' %}chip-amber{% else %}chip-gray{% endif %}">{% t "Severity" %}: {% t a.severity %}</span>
       </div>
     </a>
@@ -101,8 +99,8 @@
                   data-show-live="{% t 'Show live feed' %}" data-show-snapshot="{% t 'Show snapshot' %}"><span>{% t "Show live feed" %}</span></button>
         {% else %}
           <div class="text-center text-white/70 px-6">
-            <p class="text-lg font-semibold">{% t "No camera in this zone" %}</p>
-            <p class="text-sm mt-1">{% t "Heat sensor only — check the nearest camera or ask the guard to check." %}</p>
+            <p class="text-lg font-semibold">{% t "No camera picture for this alert" %}</p>
+            <p class="text-sm mt-1">{% t "Check the nearest camera or ask the guard to check." %}</p>
             {% if selected.nearest_camera %}<p class="text-sm mt-2">{% t "Nearest camera" %}: <b class="text-white">{{ selected.nearest_camera }}</b></p>{% endif %}
           </div>
         {% endif %}
@@ -115,11 +113,7 @@
             <h2 class="text-xl font-bold">{{ selected.zone }}</h2>
           </div>
           {% if selected.status == 'pending' %}
-          <div class="text-right" data-verify-timer>
-            <p class="text-xs text-muted">{% t "Time to verify" %}</p>
-            <p class="countdown text-2xl font-extrabold tabular-nums" data-seconds="{{ selected.seconds_left }}"
-               data-expired="{% t 'deadline passed' %}">{% num selected.seconds_left %}{% t "s" %}</p>
-          </div>
+          <span class="chip chip-amber chip-dot">{% t selected.status_label %}</span>
           {% elif selected.status == 'guard' %}
           <div class="text-right">
             <p class="text-xs text-muted">{% t "Guard can cancel for" %}</p>
@@ -131,10 +125,9 @@
           {% endif %}
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-          <div class="stat"><span>{% t "Detection" %}</span><b>{% t selected.detection_label %}</b></div>
-          <div class="stat"><span>{% t "Temperature" %}</span><b>{% num selected.temp %} °C</b></div>
-          <div class="stat"><span>{% t "Trend" %}</span><b>{% t selected.temp_trend %}</b></div>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+          <div class="stat"><span>{% t "Camera" %}</span><b>{% if selected.camera %}{{ selected.camera }}{% else %}—{% endif %}</b></div>
+          <div class="stat"><span>{% t "AI confidence" %}</span><b>{% if selected.confidence != None %}{% num selected.confidence|floatformat:2 %}{% else %}—{% endif %}</b></div>
           <div class="stat"><span>{% t "Severity" %}</span><b>{% t selected.severity %}{% if selected.spreading %} · {% t "spreading" %}{% endif %}</b></div>
         </div>
 
@@ -142,7 +135,6 @@
           <div class="rounded-lg bg-cream p-3 text-sm">
             <b>{% t "What happens next:" %}</b>
             {% t "Confirm sounds the siren at the guard post and alerts the owner. If the guard doesn't cancel within 60 s, the nearest fire station is alerted." %}
-            {% if selected.detection == 'camera_heat' %}{% t "Camera and heat agree, so this alert moves on by itself if you don't act in time." %}{% endif %}
           </div>
 
           <div class="flex flex-wrap gap-3" data-verdict-buttons>

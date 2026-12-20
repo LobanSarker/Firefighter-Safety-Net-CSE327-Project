@@ -1,9 +1,10 @@
-"""Live readings JSON, one endpoint per role so each can apply its own site rule.
+"""Live camera status JSON (online / stale / offline), one endpoint per role so each
+can apply its own site rule.
 
-    owner_site_readings         GET /owner/sites/<id>/sensor-readings/
-    guard_site_readings         GET /guard/sites/<id>/sensor-readings/
-    any_site_readings           GET /monitoring/sites/<id>/sensor-readings/    operators + officers
-    firefighter_site_readings   GET /firefighter/sites/<id>/sensor-readings/
+    owner_site_readings         GET /owner/sites/<id>/device-status/
+    guard_site_readings         GET /guard/sites/<id>/device-status/
+    any_site_readings           GET /monitoring/sites/<id>/device-status/    operators + officers
+    firefighter_site_readings   GET /firefighter/sites/<id>/device-status/
 
 All return devices/queries.live_readings(site). A site the user may not watch is "not found".
 """

@@ -33,7 +33,7 @@ class AuthorizationAndApiTests(TestCase):
             lat=23.72, lng=90.39,
         )
         self.alert = Alert.objects.create(
-            site=self.site, site_name=self.site.name, zone_name="Lab", detection="camera_heat",
+            site=self.site, site_name=self.site.name, zone_name="Lab",
             severity="High", status=Alert.Status.PENDING,
         )
 
@@ -144,7 +144,7 @@ class AuthorizationAndApiTests(TestCase):
         site = Site.objects.get(name="My New Site")
         self.assertEqual(site.owner, self.owner)
         self.assertEqual(site.zones.count(), 1)
-        self.assertEqual(site.devices.filter(kind=Device.Kind.HEAT_SENSOR).count(), 1)
+        self.assertEqual(site.devices.filter(kind=Device.Kind.CAMERA).count(), 1)  # every zone gets a camera
         self.assertEqual(site.verification_requests.get().status, SiteVerification.Status.PENDING)
 
     def test_superuser_role_change_is_saved_and_audited(self):

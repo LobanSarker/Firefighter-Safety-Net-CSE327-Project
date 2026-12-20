@@ -9,7 +9,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Firefighter Safety Net</title>
-  <meta name="description" content="{% t 'Camera + heat-sensor fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters.' %}">
+  <meta name="description" content="{% t 'AI camera fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters.' %}">
   {% include "dashboards/partials/theme_head.html" %}
 </head>
 <body class="bg-page text-ink font-sans antialiased">
@@ -21,7 +21,7 @@
       <nav class="hidden lg:flex items-center gap-7 text-sm text-white/70">
         <a href="#how" class="hover:text-white">{% t "How it works" %}</a>
         <a href="#roles" class="hover:text-white">{% t "For whom" %}</a>
-        <a href="#placement" class="hover:text-white">{% t "Sensors" %}</a>
+        <a href="#placement" class="hover:text-white">{% t "Cameras" %}</a>
         <a href="#plans" class="hover:text-white">{% t "Plans" %}</a>
         <a href="#team" class="hover:text-white">{% t "Team" %}</a>
       </nav>
@@ -45,7 +45,7 @@
           {% t "Spot the fire early." %}<br><span class="text-gradient">{% t "Send every team in knowing what's inside." %}</span>
         </h1>
         <p class="text-white/70 mt-6 text-lg leading-relaxed max-w-xl">
-          {% t "Camera + heat-sensor fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters." %}
+          {% t "AI camera fire detection for shops and warehouses, verified by a person, with hazard-aware dispatch for firefighters." %}
         </p>
         <div class="flex flex-wrap gap-3 mt-8">
           <a href="{% url 'dashboards:login' %}" class="btn btn-fire btn-lg">{% t "Open the dashboards" %}</a>
@@ -70,7 +70,7 @@
             <div class="relative aspect-video rounded-xl overflow-hidden">
               <div class="snapshot-placeholder"></div>
               <span class="absolute top-2 left-2 inline-flex items-center gap-1.5 text-xs font-semibold bg-black/60 text-white px-2 py-1 rounded-md"><span class="live-dot"></span>CAM-LAB-01</span>
-              <span class="absolute bottom-2 left-2 text-xs bg-fire text-white px-2 py-1 rounded-md font-semibold">{% t "AI: fire" %} {% num "0.91" %} · {% num "61.4" %} °C</span>
+              <span class="absolute bottom-2 left-2 text-xs bg-fire text-white px-2 py-1 rounded-md font-semibold">{% t "AI: fire" %} {% num "0.91" %}</span>
             </div>
             <div class="flex items-center justify-between mt-4">
               <div>
@@ -149,7 +149,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-10 mt-20">
           <div>
             <h3 class="text-2xl font-bold tracking-tight">{% t "Who acts, and how fast" %}</h3>
-            <p class="text-muted mt-3">{% t "If camera and heat both trigger and the control room doesn't respond in 30 s, the alert moves on by itself. Every cancel is logged and the control room can override it." %}</p>
+            <p class="text-muted mt-3">{% t "A person always checks the camera before anyone is sent. Every cancel is logged and the control room can override it." %}</p>
           </div>
           <ol class="lg:col-span-2 card divide-y divide-line">
             {% for h in hierarchy %}
@@ -174,12 +174,12 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-10">
         <a href="{% url 'dashboards:owner_sites' %}" class="feature-card group">
           <p class="font-semibold">{% t "Owners and managers" %}</p>
-          <p class="text-sm text-muted flex-1">{% t "Register sites, cameras and sensors, keep the hazard profile, get verified alerts, escalate in one tap." %}</p>
+          <p class="text-sm text-muted flex-1">{% t "Register sites and cameras, keep the hazard profile, get verified alerts, escalate in one tap." %}</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}</span>
         </a>
         <a href="{% url 'dashboards:control_room' %}" class="feature-card group">
           <p class="font-semibold">{% t "Safety Control Room" %}</p>
-          <p class="text-sm text-muted flex-1">{% t "Our operators verify every AI alert within 30 s: false alarm, monitor or confirmed." %}</p>
+          <p class="text-sm text-muted flex-1">{% t "Our operators check every AI alert: false alarm, monitor or confirmed." %}</p>
           <span class="inline-flex items-center gap-1 text-sm font-semibold text-fire">{% t "Open dashboard" %}</span>
         </a>
         <a href="{% url 'dashboards:dispatch' %}" class="feature-card group">
@@ -196,22 +196,22 @@
       <p class="text-sm text-muted mt-5 flex items-center gap-2">{% t "Guards and firefighters use the mobile app (siren, Cancel button, hazard briefings)." %}</p>
     </section>
 
-    {# ---------- Sensor placement ---------- #}
+    {# ---------- Camera placement ---------- #}
     <section id="placement" class="bg-card border-y border-line scroll-mt-16">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
         <div>
           <p class="section-kicker">{% t "Affordable by design" %}</p>
-          <h2 class="section-title">{% t "Cameras only at critical points" %}</h2>
+          <h2 class="section-title">{% t "An AI camera in every zone" %}</h2>
           <p class="section-lead">
-            {% t "The owner rates every zone from 1 to 3 on ignition risk, fuel and hazard, people at risk, and value and spread. A total of 9 or more, or fuel and hazard at 3, gets a camera + heat sensor. Every other zone gets a cheap heat sensor only." %}
+            {% t "Every zone gets an AI camera that spots fire and smoke. The owner also rates each zone from 1 to 3 on ignition risk, fuel and hazard, people at risk, and value and spread; a total of 9 or more, or fuel and hazard at 3, marks it high-risk for the firefighters' briefing." %}
           </p>
           <a href="{% url 'dashboards:owner_add_site' %}" class="btn btn-outline btn-lg mt-8">{% t "Try the zone planner" %}</a>
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div class="kpi"><span class="kpi-label">{% t "Typical school" %}</span><span class="kpi-value">{% t "{n} zones" n=12 %}</span><span class="kpi-note">{% t "ground floor" %}</span></div>
-          <div class="kpi"><span class="kpi-label">{% t "Camera + heat" %}</span><span class="kpi-value">{% t "{n} zones" n=5 %}</span><span class="kpi-note">{% t "panel, generator, lab, kitchen, stairs" %}</span></div>
-          <div class="kpi"><span class="kpi-label">{% t "Heat sensor only" %}</span><span class="kpi-value">{% t "{n} zones" n=7 %}</span><span class="kpi-note">{% t "classrooms, library, staff room…" %}</span></div>
-          <div class="kpi"><span class="kpi-label">{% t "Hardware" %}</span><span class="kpi-value">~{% t "Tk" %} {% num school_estimate|intcomma %}</span><span class="kpi-note">{% t "about 43% less than cameras everywhere" %}</span></div>
+          <div class="kpi"><span class="kpi-label">{% t "High-risk zones" %}</span><span class="kpi-value">{% t "{n} zones" n=5 %}</span><span class="kpi-note">{% t "panel, generator, lab, kitchen, stairs" %}</span></div>
+          <div class="kpi"><span class="kpi-label">{% t "Other zones" %}</span><span class="kpi-value">{% t "{n} zones" n=7 %}</span><span class="kpi-note">{% t "classrooms, library, staff room…" %}</span></div>
+          <div class="kpi"><span class="kpi-label">{% t "Hardware" %}</span><span class="kpi-value">~{% t "Tk" %} {% num school_estimate|intcomma %}</span><span class="kpi-note">{% t "one AI camera per zone" %}</span></div>
         </div>
       </div>
     </section>
@@ -233,7 +233,7 @@
         {% endfor %}
       </div>
       <p class="text-sm text-muted mt-6">
-        {% t "Works with existing IP cameras or a ~Tk 1,500 camera + heat-sensor kit through partner installers. Proposed pricing; payments are not part of this project." %}
+        {% t "Works with existing IP cameras or a ~Tk 1,100 AI camera kit through partner installers. Proposed pricing; payments are not part of this project." %}
       </p>
     </section>
 

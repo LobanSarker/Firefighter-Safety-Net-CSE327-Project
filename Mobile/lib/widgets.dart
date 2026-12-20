@@ -41,21 +41,6 @@ IconData hazardIcon(String hazardClass) => switch (hazardClass) {
       _ => Icons.category,
     };
 
-Color tempColor(Palette p, double? temp) {
-  if (temp == null) return p.muted;
-  if (temp >= 60) return p.fire;
-  if (temp >= 40) return p.amber;
-  return p.ink;
-}
-
-/// Cool teal → amber → red, for heat maps and heat bars.
-Color heatColor(double? temp) {
-  if (temp == null) return const Color(0xFF6B7280);
-  final t = ((temp - 25) / 55).clamp(0.0, 1.0);
-  const cool = Color(0xFF14958A), warm = Color(0xFFF2B705), hot = Color(0xFFD9360B);
-  return t < 0.4 ? Color.lerp(cool, warm, t / 0.4)! : Color.lerp(warm, hot, (t - 0.4) / 0.6)!;
-}
-
 // ======================================================================
 // Animation helpers
 // ======================================================================
@@ -528,83 +513,6 @@ class HeroBanner extends StatelessWidget {
   }
 }
 
-// ======================================================================
-// Charts
-// ======================================================================
-
-/// Line chart with a soft fill, for temperature over the last minutes.
-class Sparkline extends StatelessWidget {
-  const Sparkline({super.key, required this.values, required this.color, this.height = 64});
-  final List<double> values;
-  final Color color;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: CustomPaint(painter: _SparkPainter(values, color, Palette.of(context).line)),
-    );
-  }
-}
-
-class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.values, this.color, this.grid);
-  final List<double> values;
-  final Color color, grid;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2) return;
-    final lo = values.reduce(math.min) - 2, hi = values.reduce(math.max) + 2;
-    Offset at(int i) => Offset(
-          size.width * i / (values.length - 1),
-          size.height - 6 - (size.height - 12) * (values[i] - lo) / (hi - lo),
-        );
-    final gridPaint = Paint()
-      ..color = grid
-      ..strokeWidth = 1;
-    for (var g = 0; g < 3; g++) {
-      final y = size.height * (g + 0.5) / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-    final line = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 1; i < values.length; i++) {
-      final a = at(i - 1), b = at(i);
-      final mid = (a.dx + b.dx) / 2;
-      line.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
-    }
-    final fill = Path.from(line)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: 0.35), color.withValues(alpha: 0.0)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = color
-        ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-    final last = at(values.length - 1);
-    canvas.drawCircle(last, 7, Paint()..color = color.withValues(alpha: 0.25));
-    canvas.drawCircle(last, 4, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_SparkPainter old) => old.values != values || old.color != color;
-}
-
 /// Ring that fills to [value] (0 to 1) with text in the middle.
 class RiskRing extends StatelessWidget {
   const RiskRing({super.key, required this.value, required this.color, required this.center, this.label, this.size = 72});
@@ -670,41 +578,6 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color;
-}
-
-/// Horizontal bar, cool to hot, filled by temperature.
-class HeatBar extends StatelessWidget {
-  const HeatBar({super.key, required this.temp, this.height = 8});
-  final double? temp;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final fill = temp == null ? 0.0 : ((temp! - 20) / 100).clamp(0.04, 1.0);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height),
-      child: Stack(
-        children: [
-          Container(height: height, color: p.soft),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: fill),
-            duration: const Duration(milliseconds: 800),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, _) => FractionallySizedBox(
-              widthFactor: v,
-              child: Container(
-                height: height,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [heatColor(25), heatColor(temp)]),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Bar for a zone's risk score out of 12.
@@ -891,11 +764,11 @@ class CountdownRing extends StatelessWidget {
 }
 
 /// Animated stand-in for the live camera: flickering fire with the AI's
-/// detection box drawn on it. Without a camera it shows the heat sensor view.
+/// detection box drawn on it. If the alert has no camera name (should not happen,
+/// every alert comes from an AI camera) it shows a plain "no camera" placeholder.
 class FireCam extends StatefulWidget {
-  const FireCam({super.key, this.camera, this.nearestCamera, required this.temp, this.confidence});
+  const FireCam({super.key, this.camera, this.nearestCamera, this.confidence});
   final String? camera, nearestCamera;
-  final double temp;
   final double? confidence;
 
   @override
@@ -937,33 +810,32 @@ class _FireCamState extends State<FireCam> with SingleTickerProviderStateMixin {
             AnimatedBuilder(
               animation: _c,
               builder: (context, _) => CustomPaint(
-                painter: _FirePainter(_c.value, hasCamera, ((widget.temp - 25) / 60).clamp(0.15, 1.0), label),
+                painter: _FirePainter(_c.value, hasCamera, label),
               ),
             ),
-            Positioned(
-              top: 8,
-              left: 8,
-              child: _tag(
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (hasCamera) ...[const LiveDot(size: 6), const SizedBox(width: 4)],
-                  Text(hasCamera ? '${context.t('LIVE')} · ${widget.camera!}' : context.t('HEAT SENSOR')),
-                ]),
-                Colors.black54,
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: _tag(Text('${context.n(widget.temp)} °C'), heatColor(widget.temp).withValues(alpha: 0.9)),
-            ),
-            if (!hasCamera)
+            // "LIVE · camera name" in the top-left corner.
+            if (hasCamera)
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: 10,
+                top: 8,
+                left: 8,
+                child: _tag(
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    const LiveDot(size: 6),
+                    const SizedBox(width: 4),
+                    Text('${context.t('LIVE')} · ${widget.camera!}'),
+                  ]),
+                  Colors.black54,
+                ),
+              ),
+            // No camera: a crossed-out camera icon in the middle, and the nearest camera if known.
+            if (!hasCamera)
+              Center(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(context.t('No camera here, heat sensor only'),
+                    const Icon(Icons.videocam_off_outlined, color: Colors.white54, size: 40),
+                    const SizedBox(height: 6),
+                    Text(context.t('No camera here'),
                         style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
                     if (widget.nearestCamera != null)
                       Text(context.t('Nearest camera: {camera}', {'camera': widget.nearestCamera!}),
@@ -979,10 +851,9 @@ class _FireCamState extends State<FireCam> with SingleTickerProviderStateMixin {
 }
 
 class _FirePainter extends CustomPainter {
-  _FirePainter(this.t, this.camera, this.heat, this.label);
+  _FirePainter(this.t, this.camera, this.label);
   final double t; // 0..1, loops
-  final bool camera;
-  final double heat; // 0..1
+  final bool camera; // false = no camera: only the empty dark room is drawn
   final String label;
 
   @override
@@ -1000,7 +871,7 @@ class _FirePainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: camera
               ? const [Color(0xFF15110F), Color(0xFF2B1610)]
-              : const [Color(0xFF0E1320), Color(0xFF1B1530)],
+              : const [Color(0xFF1A1C21), Color(0xFF26282F)], // no camera: plain dark grey
         ).createShader(rect),
     );
     final line = Paint()
@@ -1098,22 +969,6 @@ class _FirePainter extends CustomPainter {
         canvas.drawRRect(RRect.fromRectAndRadius(tag, const Radius.circular(3)), Paint()..color = amber);
         tp.paint(canvas, Offset(tag.left + 5, tag.top + 2));
       }
-    } else {
-      // Heat-sensor view: a thermal blob that breathes, hotter = bigger and redder.
-      final r = base * (0.25 + 0.3 * heat) * (1 + 0.05 * math.sin(wave * 2));
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              Color.lerp(const Color(0xFFFFD166), const Color(0xFFFFFFFF), heat)!.withValues(alpha: 0.9),
-              Color.lerp(const Color(0xFF8B5CF6), const Color(0xFFEF4444), heat)!.withValues(alpha: 0.6),
-              const Color(0x003B0764),
-            ],
-            stops: const [0, 0.4, 1],
-          ).createShader(Rect.fromCircle(center: center, radius: r)),
-      );
     }
 
     // Scan line moving down the picture.

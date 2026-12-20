@@ -9,22 +9,23 @@ from ..models import Alert, Site
 from ..public.queries import school_hardware_cost
 from ..sites.rules import hardware_estimate, is_critical_zone, recommend, site_status_for
 
-PRICES = {"camera_node": 1000, "heat_sensor": 100, "sensor_board": 300, "guard_box": 500, "cables": 200}
+PRICES = {"camera": 1000, "guard_box": 500, "cables": 200}
 
 
 class SiteRuleTests(SimpleTestCase):
-    def test_camera_rule_uses_total_score_or_maximum_fuel(self):
+    def test_high_risk_rule_uses_total_score_or_maximum_fuel(self):
         self.assertTrue(is_critical_zone(ignition=3, fuel=2, people=2, value=2, threshold=9))
         self.assertFalse(is_critical_zone(ignition=2, fuel=2, people=2, value=2, threshold=9))
         self.assertTrue(is_critical_zone(ignition=1, fuel=3, people=1, value=1, threshold=9))
 
-    def test_hardware_estimate_counts_boards_per_heat_sensors(self):
+    def test_hardware_estimate_has_one_camera_per_zone(self):
         zones = [recommend({"ignition": 1, "fuel": 1, "people": 1, "value": 1}, 9) for _ in range(5)]
         zones.append(recommend({"ignition": 1, "fuel": 3, "people": 1, "value": 1}, 9))
-        estimate = hardware_estimate(zones, PRICES, sensors_per_board=4)
+        self.assertEqual([zone["critical"] for zone in zones], [False] * 5 + [True])
+        estimate = hardware_estimate(zones, PRICES)
         quantities = [line["qty"] for line in estimate["items"]]
-        self.assertEqual(quantities, [1, 5, 2, 1, 1])  # 1 camera, 5 heat sensors on 2 boards
-        self.assertEqual(estimate["total"], 1000 + 500 + 600 + 500 + 200)
+        self.assertEqual(quantities, [6, 1, 1])  # 6 cameras (one per zone), guard box, cables
+        self.assertEqual(estimate["total"], 6 * 1000 + 500 + 200)
 
     def test_site_badge_follows_most_serious_alert(self):
         self.assertEqual(site_status_for([Alert.Status.PENDING, Alert.Status.ESCALATED]), Site.Status.ESCALATED)
@@ -59,5 +60,5 @@ class ConfigTests(TestCase):
         from django.core.management import call_command
         call_command("seed_demo_data", verbosity=0, force=True)
         school = [recommend(dict(zone), config.critical_total()) for zone in config.zone_templates()["School"]]
-        expected = hardware_estimate(school, config.prices(), config.sensors_per_board())["total"]
+        expected = hardware_estimate(school, config.prices())["total"]
         self.assertEqual(school_hardware_cost(), expected)

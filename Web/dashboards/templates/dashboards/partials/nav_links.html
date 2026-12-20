@@ -20,7 +20,7 @@
 {% if request.user.is_superuser or 'Security guard' in user_roles %}
 <p class="nav-heading">{% t "Security guard" %}</p>
 <a href="{% url 'dashboards:guard_dashboard' %}" class="nav-link {% if a == 'guard' %}nav-active{% endif %}"><span class="dot bg-amber"></span>{% t "Guard alerts" %}</a>
-<a href="{% url 'dashboards:guard_monitoring' %}" class="nav-link {% if a == 'guard_monitoring' %}nav-active{% endif %}"><span class="dot bg-amber"></span>{% t "Site cameras and sensors" %}</a>
+<a href="{% url 'dashboards:guard_monitoring' %}" class="nav-link {% if a == 'guard_monitoring' %}nav-active{% endif %}"><span class="dot bg-amber"></span>{% t "Site cameras" %}</a>
 {% endif %}
 
 {% if request.user.is_superuser or 'Station officer' in user_roles or 'Firefighter' in user_roles %}

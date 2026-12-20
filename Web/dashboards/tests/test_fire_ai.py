@@ -15,8 +15,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..alerts.actions import apply_alert_action, raise_camera_alert
+from ..alerts.deadlines import process_alert_deadlines
 from ..devices import fire_ai
-from ..models import Alert, AuditEvent, Device, Zone
+from ..models import Alert, AuditEvent, Device
 
 JPEG = b"\xff\xd8\xff\xe0" + b"picture" * 50 + b"\xff\xd9"
 KEY = "test-camera-key-123"
@@ -62,7 +63,6 @@ class FireAiAlertTests(TestCase):
         patcher = mock.patch.object(fire_ai, "_load_model", return_value=object())
         patcher.start()
         self.addCleanup(patcher.stop)
-        Zone.objects.filter(pk=self.camera.zone_id).update(temperature=31.0)
 
     def run_checks(self, *results):
         """Check one picture per result, in order; return the last saved result."""
@@ -114,19 +114,13 @@ class FireAiAlertTests(TestCase):
         self.assertEqual(alert.severity, "Medium")  # smoke only
         self.assertIn("AI saw smoke", alert.note)
 
-    def test_hot_zone_makes_a_camera_and_heat_alert_with_the_operator_timer(self):
-        Zone.objects.filter(pk=self.camera.zone_id).update(temperature=55.0)
-        self.run_checks(FIRE, FIRE, FIRE)
+    def test_ai_alert_waits_for_the_operator_and_never_escalates_by_itself(self):
+        self.run_checks(FIRE)
         alert = self.ai_alerts().get()
-        self.assertEqual(alert.detection, "camera_heat")
-        self.assertEqual(alert.temperature, 55.0)
-        self.assertIsNotNone(alert.verification_deadline)
-
-    def test_cool_zone_makes_a_camera_only_alert_without_a_timer(self):
-        self.run_checks(FIRE, FIRE, FIRE)
-        alert = self.ai_alerts().get()
-        self.assertEqual(alert.detection, "camera_only")
-        self.assertIsNone(alert.verification_deadline)
+        # An hour later, with nobody pressing anything, the alert is still waiting.
+        process_alert_deadlines(now=timezone.now() + timedelta(hours=1))
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, Alert.Status.PENDING)
 
     def test_after_a_false_alarm_the_camera_waits_before_alerting_again(self):
         now = timezone.now()

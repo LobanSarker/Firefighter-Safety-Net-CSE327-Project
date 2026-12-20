@@ -49,7 +49,7 @@ class BackendWorkflowTests(TestCase):
             verification_status=Site.VerificationStatus.APPROVED,
         )
         self.zone = Zone.objects.create(
-            site=self.site, name="Science lab", ignition=2, fuel=3, people=2, value=2, temperature=31.2,
+            site=self.site, name="Science lab", ignition=2, fuel=3, people=2, value=2,
         )
         hazard_class = HazardClass.objects.create(name="Flammable liquid", examples="Ethanol")
         self.hazard = Hazard.objects.create(
@@ -57,9 +57,7 @@ class BackendWorkflowTests(TestCase):
         )
         self.alert = Alert.objects.create(
             site=self.site, site_name=self.site.name, zone_name=self.zone.name,
-            detection="camera_heat", confidence=0.93, temperature=61.4, temp_trend="rising",
-            severity="High", status=Alert.Status.PENDING,
-            verification_deadline=timezone.now() + timedelta(seconds=30),
+            camera="CAM-1-1", confidence=0.93, severity="High", status=Alert.Status.PENDING,
         )
 
     def test_confirm_starts_guard_deadline_and_audits_transition(self):
@@ -94,29 +92,17 @@ class BackendWorkflowTests(TestCase):
         self.assertEqual(process_expired_guard_alerts(), 0)
         self.assertEqual(Incident.objects.filter(alert=self.alert).count(), 1)
 
-    def test_expired_camera_and_heat_alert_escalates_without_an_operator(self):
-        self.alert.verification_deadline = timezone.now() - timedelta(seconds=1)
-        self.alert.save(update_fields=["verification_deadline"])
-        self.assertEqual(process_alert_deadlines(), 1)
-        self.assertEqual(process_alert_deadlines(), 0)
-        self.alert.refresh_from_db()
-        self.assertEqual(self.alert.status, Alert.Status.ESCALATED)
-        self.assertEqual(self.alert.verdict_label, "System (operator timeout)")
-        self.assertTrue(AuditEvent.objects.filter(alert=self.alert, action="operator_timeout").exists())
-        self.assertEqual(Incident.objects.filter(alert=self.alert).count(), 1)
-
-    def test_expired_heat_only_alert_waits_for_operator(self):
-        self.alert.detection = "heat_only"
-        self.alert.verification_deadline = timezone.now() - timedelta(seconds=1)
-        self.alert.save(update_fields=["detection", "verification_deadline"])
-        self.assertEqual(process_alert_deadlines(), 0)
+    def test_new_alert_has_no_timer_and_waits_for_the_operator(self):
+        later = timezone.now() + timedelta(hours=1)
+        self.assertEqual(process_alert_deadlines(now=later), 0)
         self.alert.refresh_from_db()
         self.assertEqual(self.alert.status, Alert.Status.PENDING)
+        self.assertFalse(Incident.objects.filter(alert=self.alert).exists())
 
     def test_resolving_one_alert_does_not_clear_another_live_site_alert(self):
         other_alert = Alert.objects.create(
             site=self.site, site_name=self.site.name, zone_name="Storage",
-            detection="heat_only", severity="Medium", status=Alert.Status.PENDING,
+            severity="Medium", status=Alert.Status.PENDING,
         )
         apply_alert_action(self.alert.pk, "confirm", self.operator)
         apply_alert_action(other_alert.pk, "false_alarm", self.operator)

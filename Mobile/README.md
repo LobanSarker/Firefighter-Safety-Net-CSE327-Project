@@ -5,7 +5,7 @@ in to the Django website in `../Web` with the same accounts and works on the sam
 
 - **Guard:** cancel a false alarm (with a reason) or report a real fire within the 60-second
   countdown.
-- **Owner:** see each site's zones, heat readings and hazards; press "Emergency escalate".
+- **Owner:** see each site's zones, AI cameras and hazards; press "Emergency escalate".
 - **Station officer / firefighter:** see active incidents, assign teams, post updates,
   close incidents (officer only).
 - **Messages tab (guard, owner, station officer):** chat about a site with its nearest fire

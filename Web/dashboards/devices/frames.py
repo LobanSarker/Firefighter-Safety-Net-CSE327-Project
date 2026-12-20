@@ -28,8 +28,6 @@ FRAME_FRESH_SECONDS = 20
 VIEW_LINK_HOURS = 12
 # Save the online/last-seen heartbeat at most this often (not for every picture).
 HEARTBEAT_EVERY_SECONDS = 30
-# Save the temperature the camera sends with its pictures at most this often.
-TEMPERATURE_EVERY_SECONDS = 5
 
 _SIGNING_SALT = "dashboards.camera-frame"
 
@@ -69,15 +67,6 @@ def store_frame(identifier, data, now=None):
     store.set(f"frame:{identifier}", (now, data), timeout=FRAME_FRESH_SECONDS * 3)
     # add() only succeeds when no heartbeat was recorded in the last HEARTBEAT_EVERY_SECONDS.
     return store.add(f"heartbeat:{identifier}", now, timeout=HEARTBEAT_EVERY_SECONDS)
-
-
-def temperature_due(identifier):
-    """True when the temperature sent with this picture should be saved (every few seconds).
-
-    The camera sends its sensor's temperature with every picture, about once a second;
-    saving it every TEMPERATURE_EVERY_SECONDS is plenty and keeps database writes low.
-    """
-    return _store().add(f"temperature:{identifier}", True, timeout=TEMPERATURE_EVERY_SECONDS)
 
 
 def latest_frame(identifier, now=None):

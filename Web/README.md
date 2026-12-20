@@ -33,7 +33,7 @@ The `dashboards` app is split into feature folders (`accounts/`, `sites/`, `devi
 `alerts/`, `incidents/`, `monitoring/`, `admin_panel/`, `public/`, `mobile/`) plus shared
 helpers in `core/`. Every feature uses the same file names (`views.py`, `api.py`, `actions.py`,
 `queries.py`, `rules.py`, `forms.py`). See [`dashboards/README.md`](dashboards/README.md)
-for the "where to find things" map, the request flow, and where sensor hardware plugs in.
+for the "where to find things" map, the request flow, and how the ESP32-CAM camera reports.
 
 ## Write API
 
@@ -70,7 +70,7 @@ round. Code: `dashboards/mobile/`.
 - GET /api/v1/state/ — everything the signed-in user's app screen shows (sites and alerts,
   or station, incidents and teams, plus chat conversations for guards, owners and station
   officers). The app polls it every 5 seconds.
-- GET or POST /api/v1/tasks/process-deadlines/ — escalates expired alerts; needs the header
+- GET or POST /api/v1/tasks/process-deadlines/ — escalates alerts whose guard countdown ran out; needs the header
   `X-Cron-Secret: <CRON_SECRET>` (see "Deadline processing").
 
 After sign-in the app sends `Authorization: Bearer <token>` with every request. Such requests
@@ -217,9 +217,10 @@ applying production migrations or reseeding demonstration data.
 
 ## Deadline processing
 
-The app's two automatic transitions run in the `process_alert_deadlines` management
-command: unattended camera-plus-heat alerts escalate after their verification deadline,
-and a confirmed alert escalates when its guard countdown expires. Run the command repeatedly
+New alerts have no timer: they wait for the duty operator to decide. The app's only
+automatic transition is the guard countdown. After the operator confirms an alert, the
+site's guard has 60 seconds to cancel it; if the guard does not, the alert escalates to the
+fire station. This check runs in the `process_alert_deadlines` management command. Run it repeatedly
 in a separate local PowerShell window for an interactive demonstration:
 
 ```powershell
@@ -269,9 +270,8 @@ a station, and security guards a site, so their dashboards are scoped from the f
 The admin can change an existing user's role from the same list; the user is not notified.
 
 Owners can configure a camera URL and view MJPEG image streams or browser-compatible
-MP4/WebM video on their site detail page. The page also shows the latest heat reading and
-device heartbeat stored in the database. Camera and sensor health becomes stale after
-15 minutes without a heartbeat. Owners can add inspection, cleaning, repair, and replacement
+MP4/WebM video on their site detail page. The page also shows each camera's last heartbeat
+stored in the database. A camera shows as stale after 15 minutes without a heartbeat. Owners can add inspection, cleaning, repair, and replacement
 records from the same page. An ESP32-CAM can upload its own pictures to the website
 (`Hardware/esp32cam/`, `dashboards/devices/frames.py`): a camera listed in the
 `CAMERA_TOKENS` setting is shown from its uploads, refreshed every second, on every
@@ -280,9 +280,9 @@ The website also checks those pictures for fire and smoke with the project's tra
 YOLOv8 model (`AI/weights/best.onnx`, run with OpenCV by `dashboards/devices/fire_ai.py`):
 about every 1.5 seconds. Clear fire (50% or more) opens an alert for the duty operator at
 once; weaker fire and smoke need 3 of the last 5 checks (`alerts/actions.raise_camera_alert`). The camera tile shows
-the AI's latest result and a box around what it saw. There is no
-RTSP-to-browser gateway, and the heat sensors are not connected yet, so other live streams
-and live sensor telemetry need those services to be configured separately.
+the AI's latest result and a box around what it saw. The camera AI is the only fire
+detector; there are no temperature sensors. There is no RTSP-to-browser gateway, so other
+live streams need one to be configured separately.
 
 ## Incident updates, offline briefings, and closeout
 
@@ -313,7 +313,8 @@ python manage.py test dashboards
 The tests live in `dashboards/tests/`, one file per area. They cover the alert and deadline
 state transitions, incident/hazard creation, station assignment boundaries, site verification,
 login/role enforcement, API methods, site submission persistence, end-to-end flows for each
-role, sensor readings (`devices/readings.py`), and the folder structure itself
+role, camera heartbeats and picture uploads (`devices/readings.py`, `devices/frames.py`),
+the fire AI (`devices/fire_ai.py`), and the folder structure itself
 (`test_architecture.py`).
 
 ### Continuous integration
@@ -327,11 +328,10 @@ Results appear as a check mark or red X next to each commit, with details on the
 ## Integration boundary
 
 This backend now persists the demo's sites, zones, devices, alerts, incidents, assignments,
-verifications, and audit history. It connects to one kind of physical camera, an ESP32-CAM that uploads pictures
-(`Hardware/esp32cam/`), but not yet to physical heat sensors (they will report through
-`dashboards/devices/readings.py`),
-deliver SMS/push notifications, or send dispatch messages to an
+verifications, and audit history. It connects to one kind of physical device, an ESP32-CAM
+camera that uploads pictures (`Hardware/esp32cam/`); the website's fire AI checks those
+pictures. It does not deliver SMS/push notifications or send dispatch messages to an
 external fire-service system. Camera URLs can be configured for browser playback, but a
 separate camera streaming gateway is needed for RTSP devices. Those providers need credentials,
 protocols, and device contracts before the dashboard's recorded state can represent live
-sensor data or external dispatch delivery.
+RTSP video or external dispatch delivery.

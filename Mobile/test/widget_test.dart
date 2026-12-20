@@ -26,8 +26,9 @@ Map<String, dynamic> _guardState(String alertStatus, [List<Map<String, dynamic>>
           'lat': 23.716,
           'lng': 90.402,
           'zones': [
-            {'name': 'LPG area', 'ignition': 3, 'fuel': 3, 'people': 1, 'value': 2, 'temp': 72.5, 'critical': true},
+            {'name': 'LPG area', 'ignition': 3, 'fuel': 3, 'people': 1, 'value': 2, 'critical': true, 'offline': false},
           ],
+          'camera_count': 1,
           'hazards': [
             {'material': 'LPG cylinders', 'hazard_class': 'Flammable gas', 'quantity': '3 x 12 kg', 'zone': 'LPG area'},
           ],
@@ -40,8 +41,6 @@ Map<String, dynamic> _guardState(String alertStatus, [List<Map<String, dynamic>>
           'site': 'Karim General Store',
           'zone': 'LPG area',
           'camera': 'CAM-LPG-01',
-          'temp': 72.5,
-          'trend': '+7.2 °C / min',
           'confidence': 0.86,
           'severity': 'High',
           'detected': '17:41:30',
@@ -122,6 +121,9 @@ void main() {
     expect(await state.login('guard', 'right'), isNull);
     expect(state.user?.role, Role.guard);
     expect(state.sites.single.zones.single.critical, isTrue);
+    expect(state.sites.single.zones.single.offline, isFalse);
+    expect(state.sites.single.cameraCount, 1);
+    expect(state.guardAlerts.single.confidence, 0.86);
     expect(state.guardAlerts.single.secondsLeft, inInclusiveRange(40, 45));
   });
 
@@ -160,6 +162,23 @@ void main() {
     await tester.runAsync(() => state.login('guard', 'right'));
     await tester.pump();
     expect(find.text('Security guard'), findsOneWidget);
+
+    await tester.runAsync(state.logout);
+    await tester.pump();
+  });
+
+  testWidgets("the guard's My sites tab lists each zone with its camera, no temperatures", (tester) async {
+    await tester.pumpWidget(FireSafetyApp(state: state));
+    await tester.runAsync(() => state.login('guard', 'right'));
+    await tester.pump();
+
+    await tester.tap(find.text('My sites').first);
+    // The live dots never stop moving, so pump a fixed time instead of waiting to settle.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('LPG area'), findsOneWidget);
+    expect(find.text('High risk'), findsOneWidget);
+    expect(find.text('Cameras: 1'), findsOneWidget);
+    expect(find.textContaining('°C'), findsNothing);
 
     await tester.runAsync(state.logout);
     await tester.pump();

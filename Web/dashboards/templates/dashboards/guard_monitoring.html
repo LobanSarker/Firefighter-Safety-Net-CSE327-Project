@@ -1,13 +1,13 @@
 {% extends "dashboards/base.html" %}
-{% block title %}{% t "Site cameras and sensors" %} · Firefighter Safety Net{% endblock %}
+{% block title %}{% t "Site cameras" %} · Firefighter Safety Net{% endblock %}
 {% block kicker %}{% t "Security guard" %}{% endblock %}
-{% block heading %}{% t "Site camera and heat monitoring" %}{% endblock %}
-{% block subheading %}{% t "Camera feeds and heat sensor readings for sites assigned to you." %}{% endblock %}
+{% block heading %}{% t "Site camera monitoring" %}{% endblock %}
+{% block subheading %}{% t "Camera feeds for sites assigned to you." %}{% endblock %}
 {% block content %}
 <div class="space-y-5">
-  <p class="text-sm text-muted">{% t "Open this page when you want to check a camera or review the latest heat readings." %}</p>
+  <p class="text-sm text-muted">{% t "Open this page when you want to check a camera." %}</p>
   {% for monitoring in monitored_sites %}
-    {% url 'dashboards:api_guard_sensor_readings' monitoring.site.id as sensor_poll_url %}
+    {% url 'dashboards:api_guard_device_status' monitoring.site.id as status_poll_url %}
     <section class="card overflow-hidden">
       <div class="card-header">
         <div>
@@ -16,7 +16,7 @@
         </div>
         <a href="{% url 'dashboards:guard_dashboard' %}" class="btn btn-outline btn-sm">{% t "Guard alerts" %}</a>
       </div>
-      {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=monitoring.cameras monitor_heat_sensors=monitoring.heat_sensors sensor_poll_url=sensor_poll_url %}
+      {% include "dashboards/partials/site_monitoring_feeds.html" with monitor_cameras=monitoring.cameras status_poll_url=status_poll_url %}
     </section>
   {% empty %}
     <div class="card p-8 text-center text-muted">{% t "No sites are assigned to your guard account." %}</div>

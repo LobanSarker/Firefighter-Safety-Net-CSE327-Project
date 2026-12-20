@@ -26,8 +26,7 @@
         <span class="chip chip-fire chip-dot">{% t "Incident open at station" %}</span>
       {% endif %}
     </div>
-    <div class="grid grid-cols-3 gap-2 text-sm">
-      <div class="stat"><span>{% t "Temperature" %}</span><b>{% num a.temp %} °C</b></div>
+    <div class="grid grid-cols-2 gap-2 text-sm">
       <div class="stat"><span>{% t "AI confidence" %}</span><b>{% num a.confidence|floatformat:2 %}</b></div>
       <div class="stat"><span>{% t "Severity" %}</span><b>{% t a.severity %}</b></div>
     </div>

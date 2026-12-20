@@ -7,12 +7,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from ..core import audit, config
+from ..core import audit
 from ..core.display import display_name
 from ..core.roles import Role
 from ..devices.actions import add_zone_devices
 from ..models import HazardClass, Site, SiteMembership, SiteVerification, Zone
-from .rules import is_critical_zone, site_status_for
+from .rules import site_status_for
 
 
 def refresh_site_status(site):
@@ -29,7 +29,7 @@ def refresh_site_status(site):
 def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, lat, lng, zones):
     """Save a new site from the site planner and send it to the admin for verification.
 
-    Every zone gets a heat sensor; with the camera kit, critical zones also get a camera.
+    Every zone gets a camera, whose AI watches it for fire.
     """
     site = Site.objects.create(
         owner=owner,
@@ -44,14 +44,9 @@ def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, la
         verification_status=Site.VerificationStatus.PENDING,
         hazards_reviewed=timezone.localdate(),
     )
-    threshold = config.critical_total()
     for zone_data in zones:
         zone = Zone.objects.create(site=site, **zone_data)
-        with_camera = site.camera_setup == "kit" and is_critical_zone(
-            ignition=zone.ignition, fuel=zone.fuel, people=zone.people, value=zone.value,
-            threshold=threshold,
-        )
-        add_zone_devices(site, zone, with_camera=with_camera)
+        add_zone_devices(site, zone)
     SiteVerification.objects.create(
         site=site,
         kind="Premises",

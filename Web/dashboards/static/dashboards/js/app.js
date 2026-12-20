@@ -9,7 +9,7 @@
 //   3. Countdown timers
 //   4. Safety Control Room: verdict buttons, live-feed switch
 //   5. Owner: Emergency escalate, add material, mark hazard profile reviewed,
-//      and refresh database-backed sensor readings
+//      and refresh each camera's online status
 //   6. Platform admin: approve/reject, role filter, role change
 //   7. Dialogs opened by a button
 //   8. Phone menu drawer
@@ -115,17 +115,15 @@ if (dispatchNetworkStatus) {
   window.addEventListener("offline", updateDispatchNetworkStatus);
 }
 
-// Keep the latest database-backed heat readings fresh on owner and guard pages.
-// This refreshes stored telemetry; a connected sensor service must write new readings
-// to the database for the displayed temperature to change.
-const sensorMonitors = document.querySelectorAll("[data-sensor-poll-url]");
-for (const sensorMonitor of sensorMonitors) {
-  let sensorPollInFlight = false;
-  const refreshSensorReadings = async () => {
-    if (document.hidden || sensorPollInFlight) return;
-    sensorPollInFlight = true;
+// Keep each camera's online / stale / offline chip fresh on the monitoring pages.
+const statusMonitors = document.querySelectorAll("[data-status-poll-url]");
+for (const statusMonitor of statusMonitors) {
+  let statusPollInFlight = false;
+  const refreshDeviceStatus = async () => {
+    if (document.hidden || statusPollInFlight) return;
+    statusPollInFlight = true;
     try {
-      const response = await fetch(sensorMonitor.dataset.sensorPollUrl, {
+      const response = await fetch(statusMonitor.dataset.statusPollUrl, {
         credentials: "same-origin",
         headers: { Accept: "application/json" },
         cache: "no-store",
@@ -133,7 +131,7 @@ for (const sensorMonitor of sensorMonitors) {
       if (!response.ok) return;
       const data = await response.json();
       for (const device of data.devices || []) {
-        const row = [...sensorMonitor.querySelectorAll("[data-device-row]")]
+        const row = [...statusMonitor.querySelectorAll("[data-device-row]")]
           .find((item) => item.dataset.deviceRow === String(device.id));
         if (!row) continue;
         const status = row.querySelector("[data-device-status]");
@@ -147,40 +145,14 @@ for (const sensorMonitor of sensorMonitors) {
         const lastSeen = row.querySelector("[data-device-last-seen]");
         if (lastSeen) lastSeen.textContent = device.last_seen ? new Date(device.last_seen).toLocaleString() : "—";
       }
-      for (const sensor of data.sensors || []) {
-        const row = [...sensorMonitor.querySelectorAll("[data-sensor-row]")]
-          .find((item) => item.dataset.sensorRow === String(sensor.id));
-        if (!row) continue;
-
-        const reading = row.querySelector("[data-sensor-reading]");
-        if (reading) {
-          const temperature = sensor.temperature == null ? null : Number(sensor.temperature);
-          reading.textContent = temperature == null ? "—" : `${num(temperature.toFixed(1))} °C`;
-          reading.classList.toggle("text-fire", temperature != null && temperature >= 40);
-        }
-        const status = row.querySelector("[data-sensor-status]");
-        if (status) {
-          const health = sensor.health || (sensor.online ? "online" : "offline");
-          status.dataset.health = health;
-          status.textContent = t(health === "online" ? "Device online" : health === "stale" ? "Device stale" : "Device offline");
-          status.classList.toggle("text-teal", health === "online");
-          status.classList.toggle("text-amber", health !== "online");
-        }
-        const simulated = row.querySelector("[data-sensor-simulated]");
-        if (simulated) simulated.hidden = !sensor.simulated;
-        const lastSeen = row.querySelector("[data-sensor-last-seen]");
-        if (lastSeen) {
-          lastSeen.textContent = sensor.last_seen ? new Date(sensor.last_seen).toLocaleString() : "—";
-        }
-      }
     } catch (_) {
-      // Keep the last successful reading visible during a temporary network issue.
+      // Keep the last known status visible during a temporary network issue.
     } finally {
-      sensorPollInFlight = false;
+      statusPollInFlight = false;
     }
   };
-  refreshSensorReadings();
-  window.setInterval(refreshSensorReadings, 5000);
+  refreshDeviceStatus();
+  window.setInterval(refreshDeviceStatus, 5000);
 }
 
 // Cameras that upload their own pictures (ESP32-CAM, see devices/frames.py): load the
@@ -326,14 +298,6 @@ document.querySelectorAll("[data-action]").forEach((btn) => {
       feedback.classList.remove("hidden");
     }
     showToast(message);
-
-    // Once a verdict is given, the 30 s "time to verify" countdown stops.
-    const verifyTimer = document.querySelector("[data-verify-timer] .countdown");
-    if (verifyTimer && verifyTimer.stopCountdown) {
-      verifyTimer.stopCountdown();
-      verifyTimer.textContent = t("done");
-      verifyTimer.classList.remove("text-fire");
-    }
 
     // After any verdict the verdict buttons are hidden, so the operator can't click twice.
     const verdictButtons = document.querySelector("[data-verdict-buttons]");

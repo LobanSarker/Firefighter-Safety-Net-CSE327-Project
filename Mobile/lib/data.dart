@@ -61,12 +61,12 @@ List<Map<String, dynamic>> _list(Object? v) =>
     v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
 
 class Zone {
-  const Zone(this.name, this.ignition, this.fuel, this.people, this.value, this.temp,
-      {this.critical = false});
+  const Zone(this.name, this.ignition, this.fuel, this.people, this.value,
+      {this.critical = false, this.offline = false});
   final String name;
   final int ignition, fuel, people, value; // each scored 1 to 3
-  final double? temp; // latest heat-sensor reading, null if none
-  final bool critical; // critical point = camera + heat sensor
+  final bool critical; // high-risk zone: its score reached the site's threshold, so it comes first
+  final bool offline; // the zone's camera has stopped reporting
   int get total => ignition + fuel + people + value;
 
   factory Zone.fromJson(Map<String, dynamic> j) => Zone(
@@ -75,8 +75,8 @@ class Zone {
         _toInt(j['fuel'], 1),
         _toInt(j['people'], 1),
         _toInt(j['value'], 1),
-        _toDouble(j['temp']),
         critical: j['critical'] == true,
+        offline: j['offline'] == true,
       );
 }
 
@@ -99,12 +99,14 @@ class Site {
     required this.lng,
     required this.zones,
     required this.hazards,
+    this.cameraCount = 0,
   });
   final int id;
   final String name, type, address, guardPost;
   final double lat, lng;
   final List<Zone> zones;
   final List<Hazard> hazards;
+  final int cameraCount; // real AI cameras installed at the site
 
   factory Site.fromJson(Map<String, dynamic> j) => Site(
         id: _toInt(j['id']),
@@ -116,6 +118,7 @@ class Site {
         lng: _toDouble(j['lng']) ?? 0,
         zones: _list(j['zones']).map(Zone.fromJson).toList(),
         hazards: _list(j['hazards']).map(Hazard.fromJson).toList(),
+        cameraCount: _toInt(j['camera_count']),
       );
 }
 
@@ -142,8 +145,6 @@ class FireAlert {
     required this.zone,
     this.camera,
     this.nearestCamera,
-    required this.temp,
-    required this.trend,
     this.confidence,
     required this.severity,
     required this.detected,
@@ -154,10 +155,8 @@ class FireAlert {
 
   final int id, siteId;
   final String site, zone;
-  final String? camera, nearestCamera;
-  final double temp;
-  final String trend;
-  final double? confidence; // AI confidence 0-1, null for heat-only alerts
+  final String? camera, nearestCamera; // every alert comes from an AI camera
+  final double? confidence; // the camera AI's confidence 0-1
   final String severity; // High, Medium, Low
   final String detected; // time of detection
   AlertStatus status;
@@ -182,8 +181,6 @@ class FireAlert {
       zone: _text(j['zone']),
       camera: j['camera'] as String?,
       nearestCamera: j['nearest_camera'] as String?,
-      temp: _toDouble(j['temp']) ?? 0,
-      trend: _text(j['trend']),
       confidence: _toDouble(j['confidence']),
       severity: _text(j['severity']),
       detected: _text(j['detected']),
@@ -300,13 +297,6 @@ double distanceKm(double lat1, double lng1, double lat2, double lng2) {
 
 /// Rough driving time in Dhaka traffic: about 18 km/h, plus 2 minutes to leave the station.
 int etaMinutes(double km) => (km / 18 * 60).ceil() + 2;
-
-/// Temperature readings for the last 5 minutes, rebuilt from the current value and trend.
-List<double> trendSeries(double temp, String trend) {
-  final m = RegExp(r'[+-]?\d+(\.\d+)?').firstMatch(trend);
-  final rate = m == null ? 0.0 : double.parse(m[0]!);
-  return [for (var i = 0; i <= 10; i++) temp - rate * (10 - i) / 2 + math.sin(i * 1.7) * 0.6];
-}
 
 /// One chat message between a site and its fire station.
 class ChatMessage {
