@@ -277,10 +277,12 @@ records from the same page. An ESP32-CAM can upload its own pictures to the webs
 `CAMERA_TOKENS` setting is shown from its uploads, refreshed every second, on every
 monitoring page. In the demo data that is `CAM-2-1` at Karim Traders Godown.
 The website also checks those pictures for fire and smoke with the project's trained
-YOLOv8 model (`AI/weights/best.onnx`, run with OpenCV by `dashboards/devices/fire_ai.py`):
-about every 1.5 seconds. Clear fire (50% or more) opens an alert for the duty operator at
-once; weaker fire and smoke need 3 of the last 5 checks (`alerts/actions.raise_camera_alert`). The camera tile shows
-the AI's latest result and a box around what it saw. The camera AI is the only fire
+ResNet18 model (`AI/weights/fire_resnet18.onnx`, run with OpenCV by
+`dashboards/devices/fire_ai.py`; set `FIRE_AI_KIND=yolo` to use the YOLOv8 model
+`AI/weights/best.onnx` instead): about every 1.5 seconds. Clear fire (each model has its
+own level, in `THRESHOLDS` in `fire_ai.py`) opens an alert for the duty operator at once;
+weaker fire and smoke need 3 of the last 5 checks (`alerts/actions.raise_camera_alert`).
+The camera tile shows the AI's latest result and a box around what it saw. The camera AI is the only fire
 detector; there are no temperature sensors. There is no RTSP-to-browser gateway, so other
 live streams need one to be configured separately.
 

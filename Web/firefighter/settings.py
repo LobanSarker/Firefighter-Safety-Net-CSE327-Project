@@ -123,11 +123,24 @@ CAMERA_TOKENS = dict(
 )
 
 # AI fire/smoke detection on uploaded camera pictures (dashboards/devices/fire_ai.py).
-# The model is the project's own YOLOv8 network (AI/), exported to ONNX for OpenCV.
+# Both models are the project's own (AI/), exported to ONNX so OpenCV can run them.
 FIRE_AI_ENABLED = env_flag("FIRE_AI_ENABLED", True)
-FIRE_AI_MODEL = os.getenv("FIRE_AI_MODEL", str(BASE_DIR.parent / "AI" / "weights" / "best.onnx"))
+# Which model checks the pictures:
+#   "resnet" - ResNet18 classifier (AI/resnet/): says IF there is fire or smoke. The default.
+#   "yolo"   - YOLOv8 detector (AI/train.py): also draws a tight box around it.
+# To switch back to YOLO on Render, set FIRE_AI_KIND=yolo in its Environment tab.
+# No code change is needed.
+FIRE_AI_KIND = os.getenv("FIRE_AI_KIND", "resnet").strip().lower()
+if FIRE_AI_KIND not in {"resnet", "yolo"}:
+    raise ImproperlyConfigured('FIRE_AI_KIND must be "resnet" or "yolo".')
+# The model file. Each kind has its own default; FIRE_AI_MODEL in the environment wins.
+FIRE_AI_DEFAULT_FILES = {"resnet": "fire_resnet18.onnx", "yolo": "best.onnx"}
+FIRE_AI_MODEL = os.getenv(
+    "FIRE_AI_MODEL", str(BASE_DIR.parent / "AI" / "weights" / FIRE_AI_DEFAULT_FILES[FIRE_AI_KIND])
+)
 # Check at most one picture per camera this often. 1.5 s keeps the free server's small CPU
-# (0.15 of a core; one check takes about 0.13 s of a full core) mostly free for pages.
+# (0.15 of a core; one check takes about 0.13 s of a full core with YOLO, 0.15 s with
+# ResNet) mostly free for pages.
 FIRE_AI_EVERY_SECONDS = float(os.getenv("FIRE_AI_EVERY_SECONDS", "1.5"))
 # Run checks in a background thread so the camera's upload is answered at once.
 FIRE_AI_IN_BACKGROUND = env_flag("FIRE_AI_IN_BACKGROUND", True)

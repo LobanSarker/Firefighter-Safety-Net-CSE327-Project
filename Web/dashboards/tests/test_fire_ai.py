@@ -23,6 +23,8 @@ JPEG = b"\xff\xd8\xff\xe0" + b"picture" * 50 + b"\xff\xd9"
 KEY = "test-camera-key-123"
 FRAME_DIR = tempfile.mkdtemp(prefix="fsn-test-ai-")
 
+# Fixed results for the alert rules. The rules are the same for both models; only the
+# thresholds differ, and these numbers use the YOLO ones (min 0.4, instant 0.5).
 FIRE = {"fire": 0.82, "smoke": 0.30, "box": [0.25, 0.30, 0.55, 0.80], "label": "fire"}
 SMOKE = {"fire": 0.0, "smoke": 0.71, "box": [0.1, 0.1, 0.9, 0.6], "label": "smoke"}
 # Fire the model is not sure about: counts for the 3-of-5 rule, but is not instant.
@@ -33,7 +35,7 @@ CLEAR = {"fire": 0.05, "smoke": 0.12, "box": None, "label": ""}
 @override_settings(
     DEBUG=True, SECURE_SSL_REDIRECT=False, PROCESS_DEADLINES_ON_REQUEST=False,
     CAMERA_TOKENS={"CAM-2-1": KEY},
-    FIRE_AI_ENABLED=True, FIRE_AI_IN_BACKGROUND=False, FIRE_AI_EVERY_SECONDS=3,
+    FIRE_AI_ENABLED=True, FIRE_AI_IN_BACKGROUND=False, FIRE_AI_EVERY_SECONDS=3, FIRE_AI_KIND="yolo",
     CACHES={
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
         "camera_frames": {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": FRAME_DIR},
@@ -173,9 +175,15 @@ class FireAiAlertTests(TestCase):
             self.assertEqual(fire_ai.ai_status("CAM-2-1"), {"state": "off"})
         detect.assert_not_called()
 
-
-MODEL = Path(settings.FIRE_AI_MODEL)
-FIRE_PICTURES = Path(settings.BASE_DIR).parent / "AI" / "results" / "val_batch0_labels.jpg"
+    def test_resnet_uses_its_own_thresholds(self):
+        # Fire between ResNet's "min" and "instant": it counts, but does not alert at once.
+        limits = fire_ai.THRESHOLDS["resnet"]
+        unsure = {**WEAK_FIRE, "fire": round((limits["min"] + limits["instant"]) / 2, 3)}
+        with self.settings(FIRE_AI_KIND="resnet"):
+            self.run_checks(unsure, unsure)
+            self.assertFalse(self.ai_alerts().exists())
+            self.run_checks(unsure)
+        self.assertIn("in 3 of the last 3 checks", self.ai_alerts().get().note)
 
 
 def _opencv_installed():
@@ -186,10 +194,107 @@ def _opencv_installed():
     return True
 
 
-@skipUnless(MODEL.exists() and FIRE_PICTURES.exists() and _opencv_installed(), "needs AI/weights/best.onnx and OpenCV")
-@override_settings(FIRE_AI_ENABLED=True)
-class FireAiModelTests(SimpleTestCase):
-    """The real model on real pictures."""
+def _picture(width=640, height=480, colour=(0, 0, 0)):
+    """A plain picture (BGR colour), the same size as the ESP32-CAM's."""
+    import numpy as np
+    return np.full((height, width, 3), colour, np.uint8)
+
+
+def _jpeg(picture):
+    import cv2
+    return cv2.imencode(".jpg", picture)[1].tobytes()
+
+
+class FakeNet:
+    """Stands in for the OpenCV network: remembers its input and returns a fixed output."""
+
+    def __init__(self, output):
+        self.output = output
+        self.blob = None
+
+    def setInput(self, blob):  # noqa: N802 - OpenCV's name
+        self.blob = blob
+
+    def forward(self):
+        return self.output
+
+
+@skipUnless(_opencv_installed(), "needs OpenCV")
+class FireAiViewTests(SimpleTestCase):
+    """detect() with a fake network: how each model's output becomes a result."""
+
+    def detect_with(self, output, picture=None):
+        """detect() on the picture, with the network returning output; also returns the network."""
+        import numpy as np
+        net = FakeNet(np.asarray(output, np.float32))
+        with mock.patch.object(fire_ai, "_load_model", return_value=net):
+            result = fire_ai.detect(_jpeg(picture if picture is not None else _picture()))
+        return result, net
+
+    @override_settings(FIRE_AI_KIND="resnet")
+    def test_resnet_box_is_the_quarter_where_it_saw_fire(self):
+        # Rows: whole picture, top left, top right, bottom left, bottom right; [smoke, fire].
+        result, net = self.detect_with([[0.1, 0.3], [0.0, 0.1], [0.0, 0.1], [0.2, 0.1], [0.1, 0.9]])
+        self.assertEqual(net.blob.shape, (5, 3, 224, 224))
+        self.assertEqual(result, {"fire": 0.9, "smoke": 0.2, "box": [0.4, 0.4, 1.0, 1.0], "label": "fire"})
+
+    @override_settings(FIRE_AI_KIND="resnet")
+    def test_resnet_box_for_smoke_uses_the_smoke_scores(self):
+        result, _ = self.detect_with([[0.9, 0.1], [0.95, 0.0], [0.2, 0.0], [0.1, 0.0], [0.1, 0.2]])
+        self.assertEqual(result["label"], "smoke")
+        self.assertEqual(result["smoke"], 0.95)
+        self.assertEqual(result["box"], [0.0, 0.0, 0.6, 0.6])  # top left
+
+    @override_settings(FIRE_AI_KIND="resnet")
+    def test_resnet_needs_to_be_very_sure_about_smoke(self):
+        # Bright light can look like smoke to the ResNet, so smoke has its own, higher level.
+        smoke_level = fire_ai.THRESHOLDS["resnet"]["smoke"]
+        result, _ = self.detect_with([[smoke_level - 0.05, 0.1]] * 5)
+        self.assertEqual(result["label"], "")
+        self.assertFalse(fire_ai.sees_fire(result))
+
+    @override_settings(FIRE_AI_KIND="resnet")
+    def test_resnet_sees_nothing_when_all_views_are_low(self):
+        result, _ = self.detect_with([[0.1, 0.2]] * 5)
+        self.assertEqual(result, {"fire": 0.2, "smoke": 0.1, "box": None, "label": ""})
+        self.assertFalse(fire_ai.sees_fire(result))
+
+    @override_settings(FIRE_AI_KIND="resnet")
+    def test_resnet_views_are_the_whole_picture_and_four_quarters_in_rgb(self):
+        # A red patch in the bottom-right corner, outside the other three quarters
+        # (they end at 60% of the width or height).
+        picture = _picture()
+        picture[300:, 400:] = (0, 0, 255)  # BGR red, from 62% down and 62% across
+        _, net = self.detect_with([[0.0, 0.0]] * 5, picture)
+        red = net.blob[:, 0]  # channel 0 is red: the model gets RGB
+        blue = net.blob[:, 2]
+        self.assertTrue(0 <= net.blob.min() and net.blob.max() <= 1)  # colours 0..1
+        has_red = [bool(red[view].max() > 0.5) for view in range(5)]
+        self.assertEqual(has_red, [True, False, False, False, True])  # whole picture and bottom right
+        self.assertLess(float(blue.max()), 0.1)
+
+    @override_settings(FIRE_AI_KIND="yolo")
+    def test_yolo_setting_still_uses_the_yolo_model(self):
+        import numpy as np
+        # One YOLO candidate box in IMAGE_SIZE pixels: centre (240, 240), 96 x 96,
+        # smoke 0.1, fire 0.9. Output shape [1, 6, boxes].
+        output = np.array([[240, 240, 96, 96, 0.1, 0.9]], np.float32).T[np.newaxis]
+        result, net = self.detect_with(output)
+        self.assertEqual(net.blob.shape, (1, 3, fire_ai.IMAGE_SIZE, fire_ai.IMAGE_SIZE))
+        self.assertEqual((result["fire"], result["smoke"], result["label"]), (0.9, 0.0, "fire"))
+        # The 640 x 480 picture was shrunk to 480 x 360 and padded by 60 above and below.
+        self.assertEqual(result["box"], [0.4, 0.3667, 0.6, 0.6333])
+
+
+# The real models on real pictures. Each model is tested when its file is in AI/weights/.
+WEIGHTS = Path(settings.BASE_DIR).parent / "AI" / "weights"
+YOLO_MODEL = WEIGHTS / settings.FIRE_AI_DEFAULT_FILES["yolo"]
+RESNET_MODEL = WEIGHTS / settings.FIRE_AI_DEFAULT_FILES["resnet"]
+FIRE_PICTURES = Path(settings.BASE_DIR).parent / "AI" / "results" / "val_batch0_labels.jpg"
+
+
+class RealModelChecks:
+    """The same checks for both models (mixed into the two classes below)."""
 
     def test_model_finds_fire_or_smoke_in_the_validation_pictures(self):
         result = fire_ai.detect(FIRE_PICTURES.read_bytes())
@@ -198,9 +303,20 @@ class FireAiModelTests(SimpleTestCase):
         self.assertTrue(all(0 <= v <= 1 for v in result["box"]))
 
     def test_model_sees_nothing_in_a_plain_wall(self):
-        import cv2
-        import numpy as np
-        wall = np.full((480, 640, 3), (180, 190, 200), np.uint8)
-        result = fire_ai.detect(cv2.imencode(".jpg", wall)[1].tobytes())
+        result = fire_ai.detect(_jpeg(_picture(colour=(180, 190, 200))))
         self.assertFalse(fire_ai.sees_fire(result), result)
         self.assertIsNone(result["box"])
+
+
+@skipUnless(YOLO_MODEL.exists() and FIRE_PICTURES.exists() and _opencv_installed(),
+            "needs AI/weights/best.onnx, AI/results/val_batch0_labels.jpg and OpenCV")
+@override_settings(FIRE_AI_ENABLED=True, FIRE_AI_KIND="yolo", FIRE_AI_MODEL=str(YOLO_MODEL))
+class YoloModelTests(RealModelChecks, SimpleTestCase):
+    """The real YOLO model on real pictures."""
+
+
+@skipUnless(RESNET_MODEL.exists() and FIRE_PICTURES.exists() and _opencv_installed(),
+            "needs AI/weights/fire_resnet18.onnx (not trained yet), AI/results/val_batch0_labels.jpg and OpenCV")
+@override_settings(FIRE_AI_ENABLED=True, FIRE_AI_KIND="resnet", FIRE_AI_MODEL=str(RESNET_MODEL))
+class ResnetModelTests(RealModelChecks, SimpleTestCase):
+    """The real ResNet model on real pictures."""

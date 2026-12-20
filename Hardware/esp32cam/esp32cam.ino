@@ -249,6 +249,11 @@ void uploadPicture() {
     Serial.printf("Upload failed: %d %s\n", status, status > 0 ? http.getString().c_str() : http.errorToString(status).c_str());
   }
   http.end();
+  if (status < 0) {
+    // The kept-open HTTPS connection broke (e.g. "send payload failed"). Close it, so
+    // the next picture opens a fresh one instead of failing on the dead one forever.
+    tlsClient.stop();
+  }
 }
 
 void setup() {

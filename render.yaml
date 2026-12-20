@@ -13,11 +13,13 @@ services:
     branch: main
     buildCommand: bash Web/render_build.sh
     startCommand: cd Web && gunicorn firefighter.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
-    # Rebuild only when the website changes. Pushes that touch only Mobile/, AI/ or the docs
-    # do not use any of the free plan's 500 monthly build minutes.
+    # Rebuild only when the website or its fire AI model changes. Pushes that touch only
+    # Mobile/, the AI training scripts or the docs do not use any of the free plan's 500
+    # monthly build minutes. A new model file in AI/weights/ does start a deploy.
     buildFilter:
       paths:
         - Web/**
+        - AI/weights/**
         - requirements.txt
         - render.yaml
       ignoredPaths:

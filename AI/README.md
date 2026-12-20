@@ -55,9 +55,22 @@ python detect.py --source path\to\video.mp4
 python detect.py --source rtsp://camera-ip/stream
 ```
 
+## Two models
+
+The website can use one of two models; the `FIRE_AI_KIND` setting picks which:
+
+- `resnet` (the default): a ResNet18 classifier, `weights/fire_resnet18.onnx`. It says
+  whether a picture shows fire or smoke, and copes better with the ESP32-CAM's
+  low-quality pictures. It looks at the whole picture and at 4 overlapping quarters
+  (a small flame is 4 times bigger in a quarter); the quarter that scores highest is the
+  box shown on the website. Its training scripts are in `resnet/` (see below).
+- `yolo`: the YOLOv8 detector described below, `weights/best.onnx`. It draws a tight
+  box around each flame. Set `FIRE_AI_KIND=yolo` (on Render: in the Environment tab) to
+  switch back to it; no code change is needed.
+
 ## On the website (ESP32-CAM pictures)
 
-The website runs this model on the pictures the ESP32-CAM uploads
+With `FIRE_AI_KIND=yolo`, the website runs this model on the pictures the ESP32-CAM uploads
 (`Web/dashboards/devices/fire_ai.py`). It uses `weights/best.onnx`, the same model in ONNX
 format, exported at 480 px (twice as fast as 640, and it finds a flame as well), so the
 server needs only OpenCV, not PyTorch. On one CPU core a check takes about 0.13 s.
@@ -82,3 +95,38 @@ Pedro Vinícius Almeida Borges de Venâncio, Adriano Chaves Lisboa, Adriano Vile
 "An automatic fire detection system based on deep convolutional neural networks for
 low-power, resource-constrained devices." *Neural Computing and Applications*, 2022.
 Dataset: https://github.com/gaiasd/DFireDataset
+
+## ResNet18 classifier (`resnet/`)
+
+Trained on D-Fire with every picture made to look like an ESP32-CAM picture (640x480,
+heavy JPEG compression, blur, noise, tinted or washed-out colours, overexposed flames),
+in random views of 45-75% of the picture so it learns the website's 4 quarters too.
+
+Results on pictures it never trained on (fire found / false alarms, per picture):
+
+| Test pictures | Old YOLO (480 px, 0.5) | ResNet18 (5 views, 0.4) |
+|---|---|---|
+| Our ESP32-CAM: 27 fire, 47 no-fire pictures (lighter, match) | 11% / 0% | 93% / 0% |
+| D-Fire test, 4,306 pictures made to look like ESP32-CAM ones | 71% / 0.3% | 97% / 3.2% |
+
+Smoke is less certain (ceiling-light glare can look like smoke), so the website only
+counts smoke from 0.9. The thresholds are in `THRESHOLDS` in
+`Web/dashboards/devices/fire_ai.py`.
+
+A second run that also trained on our own camera's clips (`train.py --start`) found every
+fire picture but called an empty wall "fire": every wall picture it trained on had a
+flame in it, so it learned the wall instead of the flame. Our own clips must show the
+same places with and without fire before they help. The website uses the first run.
+
+To retrain (PyTorch with CUDA, plus `pip install ultralytics pyarrow`):
+
+```
+python resnet/prepare_data.py <folder with D-Fire .parquet files> <data folder>
+python resnet/train.py <data folder> --epochs 15 --name v1
+python resnet/evaluate.py <data folder> <data folder>/runs/v1/best.pt weights/best.pt
+python resnet/export_onnx.py <data folder>/runs/v1/best.pt
+```
+
+D-Fire as Parquet: https://huggingface.co/datasets/badsaarow/d-fire . Our own clips go
+in `<data folder>/esp32/<fire|smoke|nofire>/<clip>/*.jpg`; clips named `test_...` are
+only used for testing.
