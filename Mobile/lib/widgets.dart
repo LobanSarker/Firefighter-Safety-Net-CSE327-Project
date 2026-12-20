@@ -652,6 +652,169 @@ class HazardTile extends StatelessWidget {
   }
 }
 
+/// The floor plan the owner uploaded, loaded from the website with the user's sign-in.
+/// Pinch to zoom. A PDF plan cannot be shown here, so the user is sent to the website.
+class UploadedFloorPlan extends StatelessWidget {
+  const UploadedFloorPlan({super.key, required this.url});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final api = context.app.api;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            color: p.soft,
+            height: 240,
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: Image.network(
+                api.fileUrl(url),
+                headers: api.authHeaders,
+                fit: BoxFit.contain,
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : const Center(child: CircularProgressIndicator()),
+                errorBuilder: (context, error, stack) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      context.t('This floor plan is a PDF or could not load. Open it on the website.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.muted),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(context.t('Uploaded by the owner. Pinch to zoom.'), style: TextStyle(color: p.muted, fontSize: 11)),
+      ],
+    );
+  }
+}
+
+/// Simple floor plan drawn from the site's zone list: the burning room in red,
+/// rooms holding hazardous materials in amber, and the way in at the bottom.
+class FloorPlan extends StatelessWidget {
+  const FloorPlan({
+    super.key,
+    required this.fireZone,
+    required this.zones,
+    required this.hazardZones,
+    required this.exits,
+  });
+  final String fireZone;
+  final List<String> zones;
+  final Set<String> hazardZones;
+  final String exits;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final rooms = <String>[];
+    for (final z in zones) {
+      if (!rooms.contains(z)) rooms.add(z);
+    }
+    Widget room(String name) {
+      final fire = name == fireZone;
+      final hazard = hazardZones.contains(name);
+      final color = fire ? p.fire : (hazard ? p.amber : p.muted);
+      return Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: fire ? p.fire.withValues(alpha: 0.18) : (hazard ? p.amber.withValues(alpha: 0.12) : p.soft),
+          border: Border.all(color: color.withValues(alpha: fire ? 0.9 : 0.4), width: fire ? 2 : 1),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(fire ? Icons.local_fire_department : (hazard ? Icons.warning_amber_rounded : Icons.crop_square),
+                size: 18, color: color),
+            const SizedBox(height: 4),
+            Text(context.t(name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fire ? p.fire : p.ink, height: 1.15)),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: Border.all(color: p.ink, width: 2.5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                childAspectRatio: 1.9,
+                children: [for (final r in rooms) room(r)],
+              ),
+              const SizedBox(height: 6),
+              // Corridor with the entrance.
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: p.teal.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.door_front_door, size: 18, color: p.teal),
+                    const SizedBox(width: 6),
+                    Text(context.t('Way in'), style: TextStyle(color: p.teal, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            _legend(Icons.local_fire_department, p.fire, context.t('Fire here')),
+            _legend(Icons.warning_amber_rounded, p.amber, context.t('Hazardous materials')),
+            _legend(Icons.door_front_door, p.teal, context.t(exits)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(context.t('No floor plan uploaded yet, so this one is drawn from the owner\'s zone list.'),
+            style: TextStyle(color: p.muted, fontSize: 11)),
+      ],
+    );
+  }
+
+  Widget _legend(IconData icon, Color color, String text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(child: Text(text, style: const TextStyle(fontSize: 11))),
+        ],
+      );
+}
+
 /// One entry in a vertical timeline.
 class TimelineEntry extends StatelessWidget {
   const TimelineEntry({

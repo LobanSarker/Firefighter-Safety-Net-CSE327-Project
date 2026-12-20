@@ -1,6 +1,8 @@
 """The JSON endpoint behind every alert button.
 
     alert_action   POST /api/alerts/<id>/actions/   body: {"action": "confirm"}
+                   the operator's {"action": "trigger_alarm"} sounds the site's local alarm
+                   without changing the alert's status
                    a guard's "cancel" may add a reason:  {"action": "cancel", "note": "Cooking"}
 
 Flow: read the action -> look it up in alerts/rules.ACTIONS -> check the user's role and,
@@ -11,9 +13,10 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 
 from ..core.access import api_post, can_guard_site, can_manage_site, has_role
+from ..core.roles import Role
 from ..core.http import json_body, json_error
 from ..models import Alert
-from .actions import apply_alert_action
+from .actions import apply_alert_action, trigger_local_alarm
 from .rules import ACTIONS, MAX_NOTE_LENGTH
 
 
@@ -36,6 +39,11 @@ def alert_action(request, alert_id):
     if not isinstance(note, str) or len(note) > MAX_NOTE_LENGTH:
         return json_error(f"note must be text of at most {MAX_NOTE_LENGTH} characters.")
     alert = get_object_or_404(Alert.objects.select_related("site"), pk=alert_id)
+    if action == "trigger_alarm":
+        if not has_role(request.user, Role.DUTY_OPERATOR):
+            raise PermissionDenied
+        trigger_local_alarm(alert.pk, request.user)
+        return JsonResponse({"id": alert.pk, "status": alert.status, "message": "Alarm command logged."})
     # isinstance: a list or object from a bad request must give 400, not a server error.
     rule = ACTIONS.get(action) if isinstance(action, str) else None
     if rule is None:

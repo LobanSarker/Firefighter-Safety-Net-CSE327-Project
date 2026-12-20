@@ -177,9 +177,21 @@
         <div class="stat"><span>{% t "GPS pin" %}</span><b class="tabular-nums">{% num site.lat %}, {% num site.lng %}</b></div>
         <div class="stat"><span>{% t "Devices offline" %}</span><b>{% num site.offline_count %}</b></div>
       </div>
-      <div class="floorplan-placeholder rounded-xl h-44 relative">
-        <span class="absolute bottom-2 left-2 text-xs bg-black/60 text-white px-2 py-1 rounded-md">{% t "Floor plan (uploaded by owner)" %}</span>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div class="stat"><span>{% t "Alarm relay" %}</span><b class="tabular-nums">{% if site.relay_address %}{{ site.relay_address }}{% else %}{% t "Not added" %}{% endif %}</b></div>
+        <div class="stat"><span>{% t "Alarm location" %}</span><b>{% if site.alarm_location %}{{ site.alarm_location }}{% else %}{% t "Not added" %}{% endif %}</b></div>
       </div>
+      {% if site.floor_plan_url and not site.floor_plan_is_pdf %}
+        <a href="{{ site.floor_plan_url }}" target="_blank" rel="noopener" class="block rounded-xl overflow-hidden border border-line">
+          <img src="{{ site.floor_plan_url }}" alt="{% t 'Floor plan' %}" class="w-full h-44 object-contain bg-soft">
+        </a>
+      {% elif site.floor_plan_url %}
+        <a href="{{ site.floor_plan_url }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">{% t "Open floor plan (PDF)" %}</a>
+      {% else %}
+        <div class="floorplan-placeholder rounded-xl h-44 relative">
+          <span class="absolute bottom-2 left-2 text-xs bg-black/60 text-white px-2 py-1 rounded-md">{% t "No floor plan uploaded yet" %}</span>
+        </div>
+      {% endif %}
     </section>
 
     <section class="card overflow-hidden">

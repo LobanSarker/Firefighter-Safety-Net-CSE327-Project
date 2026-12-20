@@ -18,7 +18,7 @@ from .forms import HazardForm, SiteSubmissionForm
 
 @api_post(Role.OWNER)
 def create_site(request):
-    form = SiteSubmissionForm(request.POST)
+    form = SiteSubmissionForm(request.POST, request.FILES)
     if not form.is_valid():
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     site = actions.submit_site(request.user, **form.cleaned_data)

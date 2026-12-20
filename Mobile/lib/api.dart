@@ -85,6 +85,28 @@ class ApiClient {
   Future<void> closeIncident(int incidentId, String outcome) =>
       _send('POST', '/api/incidents/$incidentId/close/', body: {'outcome': outcome});
 
+  /// The firefighter's "I have read it" for one incident update (a read receipt).
+  Future<void> acknowledgeUpdate(int updateId) =>
+      _send('POST', '/api/incident-updates/$updateId/acknowledge/');
+
+  // ---------- Owner: hazard list ----------
+
+  Future<void> addHazard(int siteId, {required String material, required String hazardClass,
+          required String quantity, required String zone}) =>
+      _send('POST', '/api/sites/$siteId/hazards/', body: {
+        'material': material,
+        'hazard_class': hazardClass,
+        'quantity': quantity,
+        'zone': zone,
+      });
+
+  /// "The hazard list is still correct" (resets the 90-day reminder).
+  Future<void> markReviewed(int siteId) => _send('POST', '/api/sites/$siteId/reviewed/');
+
+  /// Full address and sign-in header for a protected file such as a floor plan.
+  String fileUrl(String path) => path.startsWith('http') ? path : '$baseUrl$path';
+  Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
+
   // ---------- Chat with the fire station ----------
 
   /// Send a chat message about one site (the conversations come with state()).

@@ -18,6 +18,12 @@ def private_owner_document_path(instance, filename):
     return f"private/owner-verification/{instance.user_id}/{uuid.uuid4().hex}{suffix}"
 
 
+def private_floor_plan_path(instance, filename):
+    """Store floor plans under an opaque name; they are served only through a permission-checked view."""
+    suffix = Path(filename).suffix.lower()
+    return f"private/floor-plans/{uuid.uuid4().hex}{suffix}"
+
+
 class DemoDataset(models.Model):
     """Seeded presentation/configuration data that is not operational state."""
 
@@ -66,6 +72,10 @@ class Site(models.Model):
         max_length=16, choices=VerificationStatus.choices, default=VerificationStatus.PENDING,
     )
     hazards_reviewed = models.DateField(null=True, blank=True)
+    # Proposal FR1: floor plan and the Ethernet IP relay that drives the local alarm.
+    floor_plan = models.FileField(upload_to=private_floor_plan_path, blank=True)
+    relay_address = models.CharField(max_length=120, blank=True)
+    alarm_location = models.CharField(max_length=160, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

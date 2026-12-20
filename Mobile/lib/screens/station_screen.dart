@@ -179,6 +179,11 @@ class _IncidentCard extends StatelessWidget {
                             ),
                         ],
                       ),
+                      // Firefighters see at a glance which briefings they have not read yet.
+                      if (!incident.closed && app.user?.role == Role.firefighter && incident.unreadBriefing != null) ...[
+                        const SizedBox(height: 10),
+                        Pill(context.t('New: open the briefing'), p.fire, icon: Icons.priority_high, solid: true),
+                      ],
                       if (!incident.closed) ...[
                         const SizedBox(height: 10),
                         Container(
