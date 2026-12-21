@@ -64,12 +64,13 @@ THRESHOLDS = {
     "yolo": {"min": 0.4, "smoke": 0.4, "instant": 0.5},
     # ResNet: from AI/resnet/evaluate.py on pictures it never trained on.
     #  - Our own ESP32-CAM clips: at 0.4 it found 93% of fire pictures with no false
-    #    alarms; at 0.7 about half of them, so a clear flame usually alerts at once.
+    #    alarms; at 0.5, 81%; at 0.7 about half. "instant" is 0.6, between the two, so a
+    #    clear flame usually alerts at once from a single picture.
     #  - D-Fire's test pictures made to look like ESP32-CAM pictures: at 0.4 it found 97%
     #    of fire pictures with 3% false alarms; at 0.7, 95% with 2%.
     #  - Smoke is much less certain: bright ceiling-light glare scored as smoke in a third
     #    of our camera's pictures at 0.5, but only 1.4% at 0.9 (D-Fire: 88% of smoke found).
-    "resnet": {"min": 0.4, "smoke": 0.9, "instant": 0.7},
+    "resnet": {"min": 0.4, "smoke": 0.9, "instant": 0.6},
 }
 
 # YOLO: the ONNX model takes square pictures of this size; it must match IMAGE_SIZE in
