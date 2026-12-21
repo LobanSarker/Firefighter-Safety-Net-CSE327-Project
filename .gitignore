@@ -33,3 +33,6 @@ Web/staticfiles/
 
 # ESP32-CAM Wi-Fi password and camera key (copy secrets.example.h to make it)
 Hardware/esp32cam/secrets.h
+
+# Files people upload (floor plans, owner documents): private, never commit
+Web/private_uploads/

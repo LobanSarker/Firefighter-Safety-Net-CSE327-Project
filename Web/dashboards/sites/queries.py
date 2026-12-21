@@ -5,6 +5,7 @@ with their risk score, hazards, hazard-review age and a cost estimate.
 """
 from django.contrib.auth import get_user_model
 from django.db.models import Count
+from django.urls import reverse
 from django.utils import timezone
 
 from ..core import config
@@ -13,6 +14,13 @@ from ..core.display import display_name
 from ..core.roles import Role
 from ..models import Device, HazardClass, Site, SiteMembership
 from .rules import HAZARD_REVIEW_OVERDUE_DAYS, SITE_STATUS_LABELS, hardware_estimate, recommend
+
+
+def floor_plan_url(site):
+    """Link to the permission-checked floor plan view, or "" when none was uploaded."""
+    if site is None or not site.floor_plan:
+        return ""
+    return reverse("dashboards:site_floor_plan", args=[site.pk])
 
 
 def _site_card(site, threshold, price_book):
@@ -57,6 +65,10 @@ def _site_card(site, threshold, price_book):
         "zones": zones,
         "hazards": hazards,
         "camera_count": sum(1 for device in site.devices.all() if device.kind == Device.Kind.CAMERA),
+        "floor_plan_url": floor_plan_url(site),
+        "floor_plan_is_pdf": site.floor_plan.name.lower().endswith(".pdf") if site.floor_plan else False,
+        "relay_address": site.relay_address,
+        "alarm_location": site.alarm_location,
         "offline_count": sum(1 for zone in zones if zone["offline"]),
         "estimate": hardware_estimate(zones, price_book),
     }

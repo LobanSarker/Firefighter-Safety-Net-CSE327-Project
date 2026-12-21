@@ -38,6 +38,8 @@ dependencies:
   # Talking to the website's API, and keeping the sign-in token safely on the phone.
   http: ^1.5.0
   flutter_secure_storage: ^10.0.0
+  # Opening Google Maps for a firefighter's "Navigate" button.
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

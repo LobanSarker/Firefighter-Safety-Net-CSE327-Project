@@ -23,7 +23,7 @@ from ..core.access import guarded_site_ids, managed_sites, role_of, user_station
 from ..core.display import display_name
 from ..incidents.queries import station_summary, station_teams
 from ..models import Alert, Incident, IncidentUpdate, Site
-from ..sites.queries import guard_site_cards, site_cards
+from ..sites.queries import floor_plan_url, guard_site_cards, site_cards
 from .rules import APP_ROLES, MAX_ROWS, RECENT_HOURS, UPDATES_PER_INCIDENT, source_label
 
 # Alerts that still need someone (they stay in the list however old they are).
@@ -84,15 +84,22 @@ def _alerts_at(site_ids):
     return [_alert_row(alert, now) for alert in query]
 
 
-def _incident_row(incident):
+def _incident_row(incident, user=None):
     hazards = [
         {"material": h.material, "hazard_class": h.hazard_class, "quantity": h.quantity, "zone": h.zone_name}
         for h in incident.hazards.all()
     ]
+    user_id = getattr(user, "pk", None)
     updates = [
-        {"id": u.pk, "time": _clock(u.created_at), "author": display_name(u.author), "text": u.message}
+        {
+            "id": u.pk, "time": _clock(u.created_at), "author": display_name(u.author), "text": u.message,
+            # Whether the signed-in user has acknowledged this update ("I have read it").
+            "acknowledged": any(ack.user_id == user_id for ack in u.acknowledgements.all()),
+            "mine": u.author_id == user_id,
+        }
         for u in incident.recent_updates[:UPDATES_PER_INCIDENT]
     ]
+    alert = incident.alert
     return {
         "id": incident.pk,
         "site": incident.site_name,
@@ -107,23 +114,31 @@ def _incident_row(incident):
         "lng": incident.lng,
         "hazards": hazards,
         "updates": updates,
+        # What the camera saw when the alert was raised.
+        "has_alert": alert is not None,
+        "camera": (alert.camera or None) if alert else None,
+        "confidence": alert.confidence if alert else None,
+        "floor_plan_url": floor_plan_url(incident.site) if incident.site_id else "",
         "closed": incident.status == Incident.Status.CLOSED,
         "outcome": incident.get_closeout_outcome_display() if incident.closeout_outcome else None,
     }
 
 
-def station_incidents(station_id):
+def station_incidents(station_id, user=None):
     """Active incidents and those closed in the last RECENT_HOURS at one station."""
     recent = timezone.now() - timedelta(hours=RECENT_HOURS)
-    updates = IncidentUpdate.objects.select_related("author").order_by("-created_at", "-id")
+    updates = (
+        IncidentUpdate.objects.select_related("author").prefetch_related("acknowledgements")
+        .order_by("-created_at", "-id")
+    )
     query = (
         Incident.objects.filter(station_id=station_id)
         .filter(Q(status=Incident.Status.ACTIVE) | Q(closed_at__gte=recent))
-        .select_related("site")
+        .select_related("site", "alert")
         .prefetch_related("hazards", Prefetch("updates", queryset=updates, to_attr="recent_updates"))
         .order_by("-created_at")[:MAX_ROWS]
     )
-    return [_incident_row(incident) for incident in query]
+    return [_incident_row(incident, user) for incident in query]
 
 
 def app_state(user):
@@ -142,7 +157,7 @@ def app_state(user):
         station = user_station(user)  # PermissionDenied when not linked to a station yet
         state |= {
             "station": station_summary(station),
-            "incidents": station_incidents(station.pk),
+            "incidents": station_incidents(station.pk, user),
             "teams": station_teams(station.pk),
         }
     if role in ("guard", "owner", "officer"):

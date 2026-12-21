@@ -26,7 +26,8 @@ def refresh_site_status(site):
 
 
 @transaction.atomic
-def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, lat, lng, zones):
+def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, lat, lng, zones,
+                floor_plan=None, relay_address="", alarm_location=""):
     """Save a new site from the site planner and send it to the admin for verification.
 
     Every zone gets a camera, whose AI watches it for fire.
@@ -43,7 +44,11 @@ def submit_site(owner, *, name, site_type, camera_setup, address, guard_post, la
         status=Site.Status.REVIEW,
         verification_status=Site.VerificationStatus.PENDING,
         hazards_reviewed=timezone.localdate(),
+        relay_address=relay_address,
+        alarm_location=alarm_location,
     )
+    if floor_plan:
+        site.floor_plan.save(floor_plan.name, floor_plan, save=True)
     for zone_data in zones:
         zone = Zone.objects.create(site=site, **zone_data)
         add_zone_devices(site, zone)

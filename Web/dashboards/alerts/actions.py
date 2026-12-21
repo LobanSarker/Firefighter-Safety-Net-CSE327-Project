@@ -100,3 +100,25 @@ def raise_camera_alert(device_identifier, *, fire_confidence, smoke_confidence, 
         details={"camera": device.identifier, "fire": round(fire_confidence, 2), "smoke": round(smoke_confidence, 2)},
     )
     return alert
+
+
+@transaction.atomic
+def trigger_local_alarm(alert_id, actor):
+    """Record the operator's command to sound the site's local alarm (proposal FR5).
+
+    The command is logged with the site's relay address, so the relay module can act
+    on it. The alert's status does not change: the alarm warns the people on site,
+    it is not a verdict.
+    """
+    alert = Alert.objects.select_for_update(of=("self",)).select_related("site").get(pk=alert_id)
+    if not alert.site_id:
+        raise ValidationError("This alert is not linked to a registered site.")
+    if alert.status in (Alert.Status.FALSE_ALARM, Alert.Status.CANCELLED):
+        raise ValidationError("This alert was marked as a false alarm, so the alarm was not sounded.")
+    audit.record(
+        "alarm_triggered", actor=actor, site=alert.site, alert=alert,
+        from_status=alert.status, to_status=alert.status, label="Local alarm triggered",
+        description=f"{display_name(actor)} sounded the local alarm.",
+        details={"relay": alert.site.relay_address},
+    )
+    return alert

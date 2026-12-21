@@ -169,6 +169,21 @@
           {% endif %}
         {% endif %}
 
+        {# Local alarm through the site's Ethernet IP relay (proposal FR5). Not shown once an alert is ruled false. #}
+        {% if selected.site_id and selected.status != 'false_alarm' and selected.status != 'cancelled' %}
+        <div class="rounded-lg border border-line p-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-sm">
+            <p class="font-semibold">{% t "Local alarm at the site" %}</p>
+            <p class="text-muted">
+              {% if selected.relay_address %}{% t "Relay" %} <span class="tabular-nums">{{ selected.relay_address }}</span>{% if selected.alarm_location %} · {{ selected.alarm_location }}{% endif %}
+              {% else %}{% t "No relay registered for this site yet" %}{% endif %}
+              {% if selected.alarm_sent_at %} · <b class="text-fire">{% t "Alarm sounded at {time}" time=selected.alarm_sent_at %}</b>{% endif %}
+            </p>
+          </div>
+          <button class="btn btn-fire btn-sm" data-action="trigger_alarm" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% t "Sound local alarm" %}</button>
+        </div>
+        {% endif %}
+
         <p id="action-feedback" class="text-sm text-teal font-semibold hidden"></p>
       </div>
     </div>

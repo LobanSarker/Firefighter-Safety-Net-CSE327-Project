@@ -100,6 +100,9 @@ class Site {
     required this.zones,
     required this.hazards,
     this.cameraCount = 0,
+    this.reviewedDaysAgo = 0,
+    this.reviewOverdue = false,
+    this.floorPlanUrl = '',
   });
   final int id;
   final String name, type, address, guardPost;
@@ -107,6 +110,9 @@ class Site {
   final List<Zone> zones;
   final List<Hazard> hazards;
   final int cameraCount; // real AI cameras installed at the site
+  final int reviewedDaysAgo; // days since the owner last checked the hazard list
+  final bool reviewOverdue; // more than 90 days: the owner should check it
+  final String floorPlanUrl; // "" when no floor plan was uploaded
 
   factory Site.fromJson(Map<String, dynamic> j) => Site(
         id: _toInt(j['id']),
@@ -119,8 +125,23 @@ class Site {
         zones: _list(j['zones']).map(Zone.fromJson).toList(),
         hazards: _list(j['hazards']).map(Hazard.fromJson).toList(),
         cameraCount: _toInt(j['camera_count']),
+        reviewedDaysAgo: _toInt(j['hazards_age_days']),
+        reviewOverdue: j['hazards_overdue'] == true,
+        floorPlanUrl: _text(j['floor_plan_url']),
       );
 }
+
+/// The hazard classes an owner can pick from (the same list as the website's catalogue).
+const hazardClasses = [
+  'Flammable liquid',
+  'Flammable gas',
+  'Flammable solid',
+  'Oxidizer',
+  'Corrosive',
+  'Toxic',
+  'Water-reactive',
+  'Ordinary goods',
+];
 
 /// Where an alert is, in the app's words.
 ///   withControlRoom  the duty operator is still checking it (website)
@@ -192,11 +213,20 @@ class FireAlert {
 }
 
 class IncidentUpdate {
-  IncidentUpdate(this.time, this.author, this.text);
+  IncidentUpdate(this.time, this.author, this.text, {this.id = 0, this.acknowledged = false, this.mine = false});
+  final int id;
   final String time, author, text;
+  final bool acknowledged; // the signed-in user tapped "I have read it" for this update
+  final bool mine; // written by the signed-in user
 
-  factory IncidentUpdate.fromJson(Map<String, dynamic> j) =>
-      IncidentUpdate(_text(j['time']), _text(j['author']), _text(j['text']));
+  factory IncidentUpdate.fromJson(Map<String, dynamic> j) => IncidentUpdate(
+        _text(j['time']),
+        _text(j['author']),
+        _text(j['text']),
+        id: _toInt(j['id']),
+        acknowledged: j['acknowledged'] == true,
+        mine: j['mine'] == true,
+      );
 }
 
 class Incident {
@@ -216,9 +246,25 @@ class Incident {
     List<IncidentUpdate>? updates,
     this.closed = false,
     this.outcome,
+    this.fromCamera = false,
+    this.camera,
+    this.confidence,
+    this.floorPlanUrl = '',
   }) : updates = updates ?? [];
 
   final double lat, lng;
+  final bool fromCamera; // the incident started from a camera alert
+  final String? camera; // the camera that saw it, if any
+  final double? confidence; // the AI's confidence, if a camera saw it
+  final String floorPlanUrl; // "" when the site has no uploaded floor plan
+
+  /// The newest update from someone else that the signed-in user has not read yet.
+  IncidentUpdate? get unreadBriefing {
+    for (final u in updates) {
+      if (!u.mine) return u.acknowledged ? null : u;
+    }
+    return null;
+  }
 
   final int id;
   final String site, type, zone, severity, source, exits;
@@ -247,6 +293,10 @@ class Incident {
         updates: _list(j['updates']).map(IncidentUpdate.fromJson).toList(),
         closed: j['closed'] == true,
         outcome: j['outcome'] as String?,
+        fromCamera: j['has_alert'] == true,
+        camera: j['camera'] as String?,
+        confidence: _toDouble(j['confidence']),
+        floorPlanUrl: _text(j['floor_plan_url']),
       );
 }
 

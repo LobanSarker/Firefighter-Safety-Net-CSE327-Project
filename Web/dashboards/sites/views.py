@@ -8,14 +8,17 @@
     guard_posts               /control-room/guards/             duty operator: which guard is at which site
     post_guard                /control-room/guards/sites/<id>/post/                 form post: add a guard
     remove_guard_post         /control-room/guards/sites/<id>/remove/<user id>/     form post: remove a guard
+    site_floor_plan           /sites/<id>/floor-plan/           the uploaded floor plan (owner, control room, crews, admin)
 
 Flow: check role (decorator) -> check the owner manages this site (core/access.py)
 -> read with queries / change with devices/actions.py -> render or redirect.
 """
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.core.exceptions import PermissionDenied, ValidationError
+from pathlib import Path
+
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -23,7 +26,7 @@ from django.views.decorators.http import require_POST
 from ..accounts.forms import AddSecurityGuardForm
 from ..alerts import queries as alert_queries
 from ..core import config
-from ..core.access import get_managed_site_or_404, role_required
+from ..core.access import can_manage_site, get_managed_site_or_404, has_role, role_required
 from ..core.display import display_name
 from ..core.http import form_error_text
 from ..core.roles import Role
@@ -145,3 +148,19 @@ def remove_guard_post(request, site_id, user_id):
     else:
         messages.success(request, f"{display_name(guard)} is no longer posted at {site.name}.")
     return redirect(f"{reverse('dashboards:guard_posts')}#site-{site.pk}")
+
+
+@role_required(Role.OWNER, Role.DUTY_OPERATOR, Role.STATION_OFFICER, Role.FIREFIGHTER, Role.PLATFORM_ADMIN)
+def site_floor_plan(request, site_id):
+    """Show a site's floor plan to its owner, the control room, fire crews and admins."""
+    site = get_object_or_404(Site, pk=site_id)
+    staff = has_role(request.user, Role.DUTY_OPERATOR, Role.STATION_OFFICER, Role.FIREFIGHTER, Role.PLATFORM_ADMIN)
+    if not staff and not can_manage_site(request.user, site):
+        raise PermissionDenied("This floor plan belongs to another owner.")
+    if not site.floor_plan:
+        raise Http404("No floor plan was uploaded for this site.")
+    try:
+        plan = site.floor_plan.open("rb")
+    except (OSError, ValueError) as exc:
+        raise Http404("The floor plan is unavailable.") from exc
+    return FileResponse(plan, filename=Path(site.floor_plan.name).name)

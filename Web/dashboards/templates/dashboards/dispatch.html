@@ -200,8 +200,17 @@
       <div class="grid grid-cols-2 gap-3">
         <div class="relative aspect-video rounded-lg overflow-hidden bg-side"><div class="snapshot-placeholder"></div>
           <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "Live snapshot" %}</span></div>
+        {% if inc.floor_plan_url and not inc.floor_plan_is_pdf %}
+        <a href="{{ inc.floor_plan_url }}" target="_blank" rel="noopener" class="relative aspect-video rounded-lg overflow-hidden border border-line block">
+          <img src="{{ inc.floor_plan_url }}" alt="{% t 'Floor plan' %}" class="w-full h-full object-contain bg-soft">
+          <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "Floor plan" %}</span></a>
+        {% elif inc.floor_plan_url %}
+        <a href="{{ inc.floor_plan_url }}" target="_blank" rel="noopener" class="floorplan-placeholder rounded-lg aspect-video relative flex items-center justify-center">
+          <span class="text-xs bg-black/60 text-white px-2 py-1 rounded">{% t "Open floor plan (PDF)" %}</span></a>
+        {% else %}
         <div class="floorplan-placeholder rounded-lg aspect-video relative">
-          <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "Floor plan" %}</span></div>
+          <span class="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 rounded">{% t "No floor plan uploaded" %}</span></div>
+        {% endif %}
       </div>
       <p><b>{% t "Exits:" %}</b> {{ inc.exits }}</p>
       <div class="flex justify-end"><button class="btn btn-ghost btn-sm">{% t "Close" %}</button></div>

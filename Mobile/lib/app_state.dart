@@ -243,9 +243,28 @@ class AppState extends ChangeNotifier {
   Future<String?> postUpdate(Incident incident, String text) =>
       _send(() => api.postUpdate(incident.id, text));
 
+  /// The firefighter confirms they have read the latest briefing for this incident.
+  Future<String?> acknowledgeBriefing(Incident incident) {
+    final update = incident.unreadBriefing;
+    if (update == null) return Future.value(null);
+    return _send(() => api.acknowledgeUpdate(update.id));
+  }
+
   /// [outcome] is the label from the closing sheet, e.g. "Contained".
   Future<String?> closeIncident(Incident incident, String outcome) =>
       _send(() => api.closeIncident(incident.id, outcomeCodes[outcome] ?? 'other'));
+
+  // ---------- Owner: hazard list ----------
+
+  Future<String?> addHazard(Site site, Hazard hazard) => _send(() => api.addHazard(
+        site.id,
+        material: hazard.material,
+        hazardClass: hazard.hazardClass,
+        quantity: hazard.quantity,
+        zone: hazard.zone,
+      ));
+
+  Future<String?> markReviewed(Site site) => _send(() => api.markReviewed(site.id));
 
   // ---------- Chat ----------
 

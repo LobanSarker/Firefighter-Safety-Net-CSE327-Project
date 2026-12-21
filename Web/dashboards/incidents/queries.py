@@ -12,6 +12,7 @@ from ..core import audit
 from ..core.display import add_bar_widths, display_name
 from ..core.geo import distance_km
 from ..models import AuditEvent, Hazard, Incident, IncidentUpdate, ResponseTeam
+from ..sites.queries import floor_plan_url
 
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
 # How many recent messages each incident shows.
@@ -71,6 +72,9 @@ def active_incidents(station_id, user):
             ],
             "created_at": timezone.localtime(incident.created_at),
             "exits": incident.exits,
+            "floor_plan_url": floor_plan_url(incident.site) if incident.site_id else "",
+            "floor_plan_is_pdf": bool(incident.site_id and incident.site.floor_plan
+                                      and incident.site.floor_plan.name.lower().endswith(".pdf")),
             "distance_km": distance_km(incident.station.lat, incident.station.lng, incident.lat, incident.lng),
         })
     return sorted(result, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["distance_km"]))

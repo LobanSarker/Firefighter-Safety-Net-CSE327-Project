@@ -68,6 +68,7 @@ urlpatterns = [
     path("owner/sites/<int:site_id>/", sites.owner_site_detail, name="owner_site_detail"),
     path("owner/sites/<int:site_id>/camera-stream/", sites.configure_camera_stream, name="configure_camera_stream"),
     path("owner/sites/<int:site_id>/maintenance/", sites.log_device_maintenance, name="log_device_maintenance"),
+    path("sites/<int:site_id>/floor-plan/", sites.site_floor_plan, name="site_floor_plan"),
     path("api/sites/", sites_api.create_site, name="api_create_site"),
     path("api/sites/<int:site_id>/hazards/", sites_api.add_hazard, name="api_add_hazard"),
     path("api/sites/<int:site_id>/reviewed/", sites_api.mark_reviewed, name="api_mark_reviewed"),

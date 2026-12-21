@@ -37,6 +37,8 @@ def alert_card(alert, now):
         "verdict_by": alert.verdict_label or (display_name(alert.verdict_by) if alert.verdict_by_id else "Operator"),
         "verdict_at": timezone.localtime(alert.updated_at).strftime("%H:%M:%S"),
         "note": alert.note,
+        "relay_address": alert.site.relay_address if alert.site_id else "",
+        "alarm_location": alert.site.alarm_location if alert.site_id else "",
     }
 
 
@@ -60,6 +62,10 @@ def control_room_board(selected_id=None):
     selected = next((c for c in cards if c["id"] == selected_id), None) if selected_id else None
     if selected is None and waiting:
         selected = waiting[0]
+    if selected is not None:
+        # When the operator last sounded this site's local alarm for the alert, if ever.
+        sent = AuditEvent.objects.filter(alert_id=selected["id"], action="alarm_triggered").order_by("-created_at").first()
+        selected["alarm_sent_at"] = timezone.localtime(sent.created_at).strftime("%H:%M:%S") if sent else ""
     return {
         "open_alerts": waiting,
         "guard_alerts": countdown,
