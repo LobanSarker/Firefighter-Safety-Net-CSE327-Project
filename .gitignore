@@ -36,3 +36,5 @@ Hardware/esp32cam/secrets.h
 
 # Files people upload (floor plans, owner documents): private, never commit
 Web/private_uploads/
+# Word temporary files
+~$*
