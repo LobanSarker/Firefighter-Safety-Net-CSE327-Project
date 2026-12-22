@@ -2,9 +2,11 @@
 
 Callers must already have checked that the user may see the site (core/access.py).
 """
+from django.urls import reverse
 from django.utils import timezone
 
 from ..models import Device, DeviceMaintenance
+from . import frames
 from .rules import health_status
 
 
@@ -62,3 +64,42 @@ def live_readings(site):
             for camera in cameras
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Live pictures for the mobile app (cameras that upload them: the ESP32-CAM)
+# ---------------------------------------------------------------------------
+
+def camera_feed(identifier):
+    """Signed links to one camera's newest picture and AI check, or None when it uploads none.
+
+    The token in each link is the permission to watch (see frames.py), so only call this
+    for a camera at a site the user may already see. Links stop working after
+    frames.VIEW_LINK_HOURS; the app gets fresh ones every time it polls its state.
+    """
+    if not identifier or not frames.uploads_pictures(identifier):
+        return None
+    token = frames.frame_link_token(identifier)
+    return {
+        "identifier": identifier,
+        "frame_url": reverse("dashboards:camera_frame", args=[token]),
+        "ai_url": reverse("dashboards:camera_ai_status", args=[token]),
+    }
+
+
+def camera_feeds(devices, first=None):
+    """Feeds for the picture-uploading cameras in `devices` (with zone and health).
+
+    `first` is a camera identifier to put at the front, e.g. the camera that raised an alert.
+    """
+    now = timezone.now()
+    feeds = []
+    for device in cameras_only(list(devices)):
+        feed = camera_feed(device.identifier)
+        if feed is None:
+            continue
+        feed["zone"] = device.zone.name if device.zone_id else ""
+        feed["health"] = health_status(device, now)
+        feeds.append(feed)
+    feeds.sort(key=lambda feed: feed["identifier"] != first)
+    return feeds

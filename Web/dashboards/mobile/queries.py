@@ -21,6 +21,7 @@ from ..chat.queries import conversations_with_messages
 from ..chat.rules import MESSAGES_IN_APP
 from ..core.access import guarded_site_ids, managed_sites, role_of, user_station
 from ..core.display import display_name
+from ..devices.queries import camera_feed, camera_feeds
 from ..incidents.queries import station_summary, station_teams
 from ..models import Alert, Incident, IncidentUpdate, Site
 from ..sites.queries import floor_plan_url, guard_site_cards, site_cards
@@ -62,6 +63,8 @@ def _alert_row(alert, now):
         "zone": alert.zone_name,
         "camera": alert.camera or None,
         "nearest_camera": alert.nearest_camera or None,
+        # Live picture from the camera that raised the alert (None if it uploads none).
+        "camera_feed": camera_feed(alert.camera),
         "confidence": alert.confidence,
         "severity": alert.severity,
         "detected": _clock(alert.detected_at, seconds=True),
@@ -118,6 +121,11 @@ def _incident_row(incident, user=None):
         "has_alert": alert is not None,
         "camera": (alert.camera or None) if alert else None,
         "confidence": alert.confidence if alert else None,
+        # Live pictures from the site's cameras, the alert's camera first.
+        "camera_feeds": camera_feeds(
+            incident.site.devices.all() if incident.site_id else [],
+            first=alert.camera if alert else None,
+        ),
         "floor_plan_url": floor_plan_url(incident.site) if incident.site_id else "",
         "closed": incident.status == Incident.Status.CLOSED,
         "outcome": incident.get_closeout_outcome_display() if incident.closeout_outcome else None,
@@ -135,7 +143,7 @@ def station_incidents(station_id, user=None):
         Incident.objects.filter(station_id=station_id)
         .filter(Q(status=Incident.Status.ACTIVE) | Q(closed_at__gte=recent))
         .select_related("site", "alert")
-        .prefetch_related("hazards", Prefetch("updates", queryset=updates, to_attr="recent_updates"))
+        .prefetch_related("hazards", "site__devices__zone", Prefetch("updates", queryset=updates, to_attr="recent_updates"))
         .order_by("-created_at")[:MAX_ROWS]
     )
     return [_incident_row(incident, user) for incident in query]

@@ -88,6 +88,31 @@ class Hazard {
       Hazard(_text(j['material']), _text(j['hazard_class']), _text(j['quantity']), _text(j['zone']));
 }
 
+/// A camera that uploads its own pictures (the ESP32-CAM). The links are signed by the
+/// server and need no sign-in; they stop working after some hours, but every state poll
+/// brings fresh ones.
+class CameraFeed {
+  const CameraFeed({required this.identifier, required this.frameUrl, required this.aiUrl, this.zone = '', this.health = ''});
+  final String identifier, frameUrl, aiUrl, zone, health; // health: online, stale or offline
+
+  static CameraFeed? fromJsonOrNull(Object? value) {
+    if (value is! Map) return null;
+    final j = value.cast<String, dynamic>();
+    final frame = _text(j['frame_url']);
+    if (frame.isEmpty) return null;
+    return CameraFeed(
+      identifier: _text(j['identifier']),
+      frameUrl: frame,
+      aiUrl: _text(j['ai_url']),
+      zone: _text(j['zone']),
+      health: _text(j['health']),
+    );
+  }
+
+  static List<CameraFeed> listFrom(Object? value) =>
+      [for (final item in _list(value)) ?CameraFeed.fromJsonOrNull(item)];
+}
+
 class Site {
   const Site({
     required this.id,
@@ -103,6 +128,7 @@ class Site {
     this.reviewedDaysAgo = 0,
     this.reviewOverdue = false,
     this.floorPlanUrl = '',
+    this.cameras = const [],
   });
   final int id;
   final String name, type, address, guardPost;
@@ -113,6 +139,7 @@ class Site {
   final int reviewedDaysAgo; // days since the owner last checked the hazard list
   final bool reviewOverdue; // more than 90 days: the owner should check it
   final String floorPlanUrl; // "" when no floor plan was uploaded
+  final List<CameraFeed> cameras; // cameras whose live picture the app can show
 
   factory Site.fromJson(Map<String, dynamic> j) => Site(
         id: _toInt(j['id']),
@@ -128,6 +155,7 @@ class Site {
         reviewedDaysAgo: _toInt(j['hazards_age_days']),
         reviewOverdue: j['hazards_overdue'] == true,
         floorPlanUrl: _text(j['floor_plan_url']),
+        cameras: CameraFeed.listFrom(j['cameras']),
       );
 }
 
@@ -172,6 +200,7 @@ class FireAlert {
     required this.status,
     this.note,
     this.deadline,
+    this.cameraFeed,
   });
 
   final int id, siteId;
@@ -183,6 +212,7 @@ class FireAlert {
   AlertStatus status;
   String? note;
   DateTime? deadline; // when the guard's time runs out (the server decides; this is for the clock)
+  final CameraFeed? cameraFeed; // live picture from the camera that raised it, if it uploads one
 
   int get secondsLeft {
     final d = deadline;
@@ -208,6 +238,7 @@ class FireAlert {
       status: status,
       note: note.isEmpty ? null : note,
       deadline: status == AlertStatus.withGuard ? DateTime.now().add(Duration(seconds: left)) : null,
+      cameraFeed: CameraFeed.fromJsonOrNull(j['camera_feed']),
     );
   }
 }
@@ -250,6 +281,7 @@ class Incident {
     this.camera,
     this.confidence,
     this.floorPlanUrl = '',
+    this.cameraFeeds = const [],
   }) : updates = updates ?? [];
 
   final double lat, lng;
@@ -257,6 +289,7 @@ class Incident {
   final String? camera; // the camera that saw it, if any
   final double? confidence; // the AI's confidence, if a camera saw it
   final String floorPlanUrl; // "" when the site has no uploaded floor plan
+  final List<CameraFeed> cameraFeeds; // live pictures from the site's cameras, the alert's camera first
 
   /// The newest update from someone else that the signed-in user has not read yet.
   IncidentUpdate? get unreadBriefing {
@@ -297,6 +330,7 @@ class Incident {
         camera: j['camera'] as String?,
         confidence: _toDouble(j['confidence']),
         floorPlanUrl: _text(j['floor_plan_url']),
+        cameraFeeds: CameraFeed.listFrom(j['camera_feeds']),
       );
 }
 
