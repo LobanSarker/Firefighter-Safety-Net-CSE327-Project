@@ -158,6 +158,17 @@
           </div>
           <button class="btn btn-fire" data-action="escalate" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% t "Escalate now" %}</button>
 
+        {% elif selected.status == 'monitoring' %}
+          <div class="rounded-lg bg-cream p-3 text-sm">
+            {% t "Verdict by {who} at {time}:" who=selected.verdict_by time=selected.verdict_at %} <b>{% t selected.status_label %}</b>.
+            <br>{% t "Keep watching the camera. Escalate if it is a real fire, or mark it a false alarm to close it. While it stays open, this camera cannot raise a new alert." %}
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button class="btn btn-fire" data-action="escalate" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}"
+                    title="{% t 'Skip the guard and alert the nearest fire station now' %}">{% t "Escalate now" %}</button>
+            <button class="btn btn-ghost" data-action="false_alarm" data-api-url="{% url 'dashboards:api_alert_action' selected.id %}">{% t "False alarm" %}</button>
+          </div>
+
         {% else %}
           <div class="rounded-lg bg-cream p-3 text-sm">
             {% t "Verdict by {who} at {time}:" who=selected.verdict_by time=selected.verdict_at %} <b>{% t selected.status_label %}</b>.
