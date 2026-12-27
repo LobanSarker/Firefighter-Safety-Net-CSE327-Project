@@ -1,10 +1,12 @@
 // Building blocks shared by every screen: banners, charts, animated camera view,
 // countdown, timeline, top-bar buttons and the tabbed screen frame.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'data.dart';
 import 'theme.dart';
 
 // ======================================================================
@@ -925,6 +927,187 @@ class CountdownRing extends StatelessWidget {
     );
   }
 }
+
+/// The real live picture from a camera that uploads them (the ESP32-CAM): the newest
+/// JPEG is fetched about once a second, with the AI's latest verdict in a badge.
+class LiveCamera extends StatefulWidget {
+  const LiveCamera({super.key, required this.feed});
+  final CameraFeed feed;
+
+  @override
+  State<LiveCamera> createState() => _LiveCameraState();
+}
+
+class _LiveCameraState extends State<LiveCamera> {
+  Timer? _frameTimer, _aiTimer;
+  int _tick = 0;
+  Map<String, dynamic>? _ai;
+
+  @override
+  void initState() {
+    super.initState();
+    _frameTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _tick++);
+    });
+    _readAi();
+    _aiTimer = Timer.periodic(const Duration(seconds: 3), (_) => _readAi());
+  }
+
+  Future<void> _readAi() async {
+    if (widget.feed.aiUrl.isEmpty) return;
+    final status = await context.appRead.api.cameraAiStatus(widget.feed.aiUrl);
+    if (mounted) setState(() => _ai = status);
+  }
+
+  @override
+  void dispose() {
+    _frameTimer?.cancel();
+    _aiTimer?.cancel();
+    super.dispose();
+  }
+
+  Widget _tag(Widget child, Color background) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(6)),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+          child: child,
+        ),
+      );
+
+  Widget? _aiBadge(BuildContext context) {
+    final ai = _ai;
+    if (ai == null) return null;
+    final state = ai['state'];
+    double pct(Object? v) => v is num ? v * 100 : 0;
+    return switch (state) {
+      'fire' => _tag(Text(context.t('AI: fire {pct}%', {'pct': pct(ai['fire']).round()})), const Color(0xFFDC2626)),
+      'smoke' => _tag(Text(context.t('AI: smoke {pct}%', {'pct': pct(ai['smoke']).round()})), const Color(0xFFD97706)),
+      'clear' => _tag(Text(context.t('AI: no fire')), const Color(0xFF15803D)),
+      'waiting' => _tag(Text(context.t('AI: checking')), Colors.black54),
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.app.api;
+    final feed = widget.feed;
+    final url = api.fileUrl(feed.frameUrl);
+    final zone = feed.zone.isEmpty ? '' : ' · ${context.t(feed.zone)}';
+    final badge = _aiBadge(context);
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(color: const Color(0xFF0E0F12)),
+            Image.network(
+              '$url${url.contains('?') ? '&' : '?'}t=$_tick',
+              fit: BoxFit.cover,
+              gaplessPlayback: true, // keep the last picture on screen while the next one loads
+              errorBuilder: (context, error, stack) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.videocam_off_outlined, color: Colors.white54, size: 36),
+                      const SizedBox(height: 6),
+                      Text(context.t('Waiting for the camera…'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(context.t('It shows here as soon as the camera sends a picture.'),
+                          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              left: 8,
+              child: _tag(
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const LiveDot(size: 6),
+                  const SizedBox(width: 4),
+                  Text('${context.t('LIVE')} · ${feed.identifier}$zone'),
+                ]),
+                Colors.black54,
+              ),
+            ),
+            if (badge != null) Positioned(top: 8, right: 8, child: badge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One or more live cameras, with a chip row to switch between them.
+class LiveCameraPanel extends StatefulWidget {
+  const LiveCameraPanel({super.key, required this.feeds});
+  final List<CameraFeed> feeds;
+
+  @override
+  State<LiveCameraPanel> createState() => _LiveCameraPanelState();
+}
+
+class _LiveCameraPanelState extends State<LiveCameraPanel> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final feeds = widget.feeds;
+    if (feeds.isEmpty) return const SizedBox.shrink();
+    final index = _index < feeds.length ? _index : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LiveCamera(key: ValueKey(feeds[index].identifier), feed: feeds[index]),
+        if (feeds.length > 1) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < feeds.length; i++)
+                ChoiceChip(
+                  label: Text(feeds[i].zone.isEmpty ? feeds[i].identifier : context.t(feeds[i].zone)),
+                  selected: i == index,
+                  onSelected: (_) => setState(() => _index = i),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Opens the live cameras of one site in a bottom sheet.
+Future<void> showLiveCameras(BuildContext context, String title, List<CameraFeed> feeds) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              LiveCameraPanel(feeds: feeds),
+            ],
+          ),
+        ),
+      ),
+    );
 
 /// Animated stand-in for the live camera: flickering fire with the AI's
 /// detection box drawn on it. If the alert has no camera name (should not happen,

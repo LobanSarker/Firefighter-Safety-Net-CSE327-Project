@@ -204,11 +204,14 @@ class _GuardAlertCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FireCam(
-                  camera: alert.camera,
-                  nearestCamera: alert.nearestCamera,
-                  confidence: alert.confidence,
-                ),
+                if (alert.cameraFeed != null)
+                  LiveCamera(feed: alert.cameraFeed!)
+                else
+                  FireCam(
+                    camera: alert.camera,
+                    nearestCamera: alert.nearestCamera,
+                    confidence: alert.confidence,
+                  ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -365,6 +368,14 @@ class _SiteZones extends StatelessWidget {
                 Pill(context.t('Cameras: {n}', {'n': site.cameraCount}), p.teal, icon: Icons.videocam_outlined),
               ],
             ),
+            if (site.cameras.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => showLiveCameras(context, context.t(site.name), site.cameras),
+                icon: const Icon(Icons.videocam_outlined),
+                label: Text(context.t('Watch live camera')),
+              ),
+            ],
             const SizedBox(height: 10),
             // One line per zone.
             for (final z in zones)

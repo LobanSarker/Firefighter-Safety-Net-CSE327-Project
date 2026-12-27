@@ -12,6 +12,7 @@ from ..core import config
 from ..core.access import guarded_site_ids, managed_sites
 from ..core.display import display_name
 from ..core.roles import Role
+from ..devices.queries import camera_feeds
 from ..models import Device, HazardClass, Site, SiteMembership
 from .rules import HAZARD_REVIEW_OVERDUE_DAYS, SITE_STATUS_LABELS, hardware_estimate, recommend
 
@@ -65,6 +66,8 @@ def _site_card(site, threshold, price_book):
         "zones": zones,
         "hazards": hazards,
         "camera_count": sum(1 for device in site.devices.all() if device.kind == Device.Kind.CAMERA),
+        # Live pictures from cameras that upload them, for the mobile app.
+        "cameras": camera_feeds(site.devices.all()),
         "floor_plan_url": floor_plan_url(site),
         "floor_plan_is_pdf": site.floor_plan.name.lower().endswith(".pdf") if site.floor_plan else False,
         "relay_address": site.relay_address,
@@ -75,7 +78,7 @@ def _site_card(site, threshold, price_book):
 
 
 def _with_details(query):
-    return query.prefetch_related("zones", "devices", "hazards__zone", "hazards__hazard_class")
+    return query.prefetch_related("zones", "devices__zone", "hazards__zone", "hazards__hazard_class")
 
 
 def site_cards(user):

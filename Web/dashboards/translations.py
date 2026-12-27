@@ -119,6 +119,7 @@ BANGLA = {
     "Monitor": "নজরে রাখুন",
     "False alarm": "মিথ্যা সতর্কতা",
     "Escalate now": "এখনই স্টেশনে পাঠান",
+    "Keep watching the camera. Escalate if it is a real fire, or mark it a false alarm to close it. While it stays open, this camera cannot raise a new alert.": "ক্যামেরায় নজর রাখুন। সত্যিই আগুন হলে স্টেশনে পাঠান, না হলে মিথ্যা সতর্কতা হিসেবে বন্ধ করুন। এটি খোলা থাকা পর্যন্ত এই ক্যামেরা নতুন সতর্কতা পাঠাতে পারবে না।",
     "Skip the guard and alert the nearest fire station now": "গার্ডকে বাদ দিয়ে এখনই নিকটতম ফায়ার স্টেশনকে জানান",
     "Confirmation saved · guard can cancel for": "নিশ্চিতকরণ সংরক্ষিত · গার্ড বাতিল করতে পারবেন",
     "Confirmed by {who} at {time}.": "{time}-এ {who} নিশ্চিত করেছেন।",

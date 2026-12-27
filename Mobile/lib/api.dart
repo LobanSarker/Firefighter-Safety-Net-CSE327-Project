@@ -107,6 +107,19 @@ class ApiClient {
   String fileUrl(String path) => path.startsWith('http') ? path : '$baseUrl$path';
   Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
 
+  /// A camera's latest AI check ({"state": "fire" | "smoke" | "clear" | "waiting" | "off", ...}),
+  /// or null when it cannot be read right now. The signed link is the permission.
+  Future<Map<String, dynamic>?> cameraAiStatus(String path) async {
+    try {
+      final response = await _http.get(Uri.parse(fileUrl(path))).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final value = jsonDecode(utf8.decode(response.bodyBytes));
+      return value is Map ? value.cast<String, dynamic>() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // ---------- Chat with the fire station ----------
 
   /// Send a chat message about one site (the conversations come with state()).

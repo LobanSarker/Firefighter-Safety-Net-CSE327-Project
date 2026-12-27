@@ -278,8 +278,18 @@ class _IncidentScreenState extends State<IncidentScreen> {
 
             TwoColumn(
               left: [
-            // ---- Live snapshot: what the camera saw ----
-            if (incident.fromCamera)
+            // ---- Live camera: the site's real cameras, the one that saw the fire first ----
+            if (incident.cameraFeeds.isNotEmpty)
+              FadeIn(
+                index: 1,
+                child: Panel(
+                  title: context.t('Live camera'),
+                  icon: Icons.videocam_outlined,
+                  child: LiveCameraPanel(feeds: incident.cameraFeeds),
+                ),
+              )
+            // ---- No live camera: what the camera saw when the alert was raised ----
+            else if (incident.fromCamera)
               FadeIn(
                 index: 1,
                 child: Panel(

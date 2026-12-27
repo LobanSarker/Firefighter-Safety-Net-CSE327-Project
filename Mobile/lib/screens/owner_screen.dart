@@ -310,6 +310,15 @@ class SiteScreen extends StatelessWidget {
             const SizedBox(height: 12),
             TwoColumn(
               left: [
+            if (s.cameras.isNotEmpty)
+              FadeIn(
+                index: 1,
+                child: Panel(
+                  title: context.t('Live camera'),
+                  icon: Icons.videocam_outlined,
+                  child: LiveCameraPanel(feeds: s.cameras),
+                ),
+              ),
             FadeIn(
               index: 1,
               child: Panel(

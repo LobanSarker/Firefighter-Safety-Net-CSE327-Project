@@ -7,6 +7,9 @@ Every alert comes from a camera's AI seeing fire or smoke (devices/fire_ai.py).
         monitor      -> MONITORING
         false_alarm  -> FALSE_ALARM
         escalate     -> ESCALATED   an incident is opened at the nearest fire station
+    MONITORING (the operator keeps watching the camera)
+        escalate     -> ESCALATED
+        false_alarm  -> FALSE_ALARM (closes it, so the camera can raise a new alert)
     GUARD
         cancel       -> CANCELLED   (the site's guard, with an optional reason)
         guard_confirm -> ESCALATED  (the site's guard reports a real fire, mobile app)
@@ -44,7 +47,7 @@ class AlertAction:
 ACTIONS = {
     "confirm": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING,), S.GUARD),
     "monitor": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING,), S.MONITORING),
-    "false_alarm": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING,), S.FALSE_ALARM),
+    "false_alarm": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING, S.MONITORING), S.FALSE_ALARM),
     "escalate": AlertAction(Role.DUTY_OPERATOR, "", (S.PENDING, S.GUARD, S.MONITORING), S.ESCALATED, True),
     "override": AlertAction(Role.DUTY_OPERATOR, "", (S.CANCELLED,), S.ESCALATED, True),
     "cancel": AlertAction(Role.SECURITY_GUARD, "guard", (S.GUARD,), S.CANCELLED),
